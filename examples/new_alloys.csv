@@ -1,0 +1,14 @@
+# Example input for `python -m mpeaml.predict --input examples/new_alloys.csv`.
+# Lines starting with '#' are comments and are skipped by predict.
+# rt_ys: room-temperature 0.2% yield strength (MPa) of the same alloy state and test type; used by ys_ht only.
+# The rt_ys value below is an ILLUSTRATIVE EXAMPLE VALUE, NOT A MEASURED VALUE.
+# Rows are chosen so that every input-coverage state can appear: an alloy inside the data
+# (Al0.3CoCrFeNi), a refractory alloy (HfNbTaTiZr), a test temperature outside the development
+# range, alloys with elements that are unseen or not learned on the development side, and a row with rt_ys.
+alloy_id,formula,processing,test_type,test_temperature,rt_ys
+ex01_al03cocrfeni,Al0.3 Co1 Cr1 Fe1 Ni1,CAST,T,25,
+ex02_hfnbtatizr_rt,Hf1 Nb1 Ta1 Ti1 Zr1,CAST,C,25,
+ex03_hfnbtatizr_800c,Hf1 Nb1 Ta1 Ti1 Zr1,CAST,C,800,1000
+ex04_monbtaw_1800c,Mo1 Nb1 Ta1 W1,POWDER,C,1800,
+ex05_cocrfemnni_nd,Co1 Cr1 Fe1 Mn1 Ni1 Nd0.1,CAST,T,25,
+ex06_almglisc_ti_light,Al1 Li0.5 Mg0.5 Sc0.2 Ti1,CAST,C,25,
