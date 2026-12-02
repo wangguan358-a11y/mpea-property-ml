@@ -1,0 +1,65 @@
+# Local development PostgreSQL and an optional run environment.
+# The database is a disposable local one, not exposed to other machines. Connection values
+# are not written here: they come from .env at the repository root (copy .env.example; .env is
+# never committed).
+#
+# Usage (from the repository root):
+#   cp .env.example .env                                   # fill in local values
+#   docker compose -f db/docker-compose.yml up -d db       # start the database only
+#   docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres --notebooks
+#
+# Note: the password goes into DATABASE_URL as it is, so keep to URL-safe characters (letters, digits).
+# Note: the app image has no .git, so runs inside the container record no code_commit.
+#       Committed results are produced by running run_all on the host (CSV mode by default;
+#       PostgreSQL mode is optional).
+
+name: mpeaml
+
+services:
+  db:
+    image: postgres:16
+    env_file: ../.env                     # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+    ports:
+      - "127.0.0.1:5432:5432"             # reachable from this machine only
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # named volume (down -v to start over)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Optional: runs everything in containers. Started only when asked for explicitly.
+  # The image is built from the root Dockerfile.
+  app:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    env_file: ../.env
+    environment:
+      MPEAML_ROOT: /app                   # repository root for the non-editable install
+    # DATABASE_URL is rebuilt inside the container from the .env values to point at the db service
+    # (the DATABASE_URL in .env points at localhost, so it is overridden).
+    entrypoint:
+      - sh
+      - -c
+      - 'export DATABASE_URL="postgresql+psycopg://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@db:5432/$${POSTGRES_DB}"; exec "$$@"'
+      - app
+    command: ["python", "-m", "mpeaml.run_all", "--source", "postgres"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:                              # run-time outputs
+      - ../data:/app/data
+      - ../runs:/app/runs
+      - ../models:/app/models
+      - ../reports:/app/reports
+      - ../figures:/app/figures
+      - ../predictions:/app/predictions
+      # Also: keep the notebooks executed with --notebooks and the README results blocks on the host
+      - ../notebooks:/app/notebooks
+      - ../README.md:/app/README.md
+
+volumes:
+  pgdata:

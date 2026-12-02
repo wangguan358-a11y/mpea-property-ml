@@ -1,0 +1,6 @@
+# For the tests and for executing the notebooks. Install together with requirements.txt:
+#   pip install -r requirements.txt -r requirements-dev.txt && pip install -e .
+pytest>=8.0,<10
+jupyter>=1.0,<2
+nbconvert>=7.0,<8
+ipykernel>=6.29,<8

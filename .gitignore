@@ -1,0 +1,16 @@
+# run-time outputs, secrets and caches
+data/
+runs/
+models/
+predictions/
+.env
+*.joblib
+.ipynb_checkpoints/
+__pycache__/
+.pytest_cache/
+
+# Also: package builds and local virtual environments
+*.egg-info/
+build/
+dist/
+.venv*/

@@ -1,0 +1,139 @@
+spec_version: "2.2"
+
+data:
+  commit: d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e      # master of CitrineInformatics/MPEA_dataset
+  url_template: https://raw.githubusercontent.com/CitrineInformatics/MPEA_dataset/{commit}/MPEA_dataset.csv
+  sha256: c5504d93fd324d1be26cf814d0694ee9ee95578d68a0b38aba6813b939fa2c5d
+  raw_file: data/raw/MPEA_dataset.csv                   # relative to ROOT
+  column_map:                                           # original column name -> standard name (renamed once)
+    'IDENTIFIER: Reference ID': ref_id
+    'FORMULA': formula
+    'PROPERTY: Microstructure': microstructure
+    'PROPERTY: Processing method': processing
+    'PROPERTY: BCC/FCC/other': phase_class
+    'PROPERTY: grain size ($\mu$m)': grain_size_um
+    'PROPERTY: Exp. Density (g/cm$^3$)': density_exp
+    'PROPERTY: Calculated Density (g/cm$^3$)': density_calc_src
+    'PROPERTY: HV': hv
+    'PROPERTY: Type of test': test_type
+    'PROPERTY: Test temperature ($^\circ$C)': test_temperature
+    'PROPERTY: YS (MPa)': ys
+    'PROPERTY: UTS (MPa)': uts
+    'PROPERTY: Elongation (%)': elongation
+    'PROPERTY: Elongation plastic (%)': elongation_plastic
+    'PROPERTY: Exp. Young modulus (GPa)': e_exp
+    'PROPERTY: Calculated Young modulus (GPa)': e_calc_src
+    'PROPERTY: O content (wppm)': o_wppm
+    'PROPERTY: N content (wppm)': n_wppm
+    'PROPERTY: C content (wppm)': c_wppm
+    'REFERENCE: doi': doi
+    'REFERENCE: year': year
+    'REFERENCE: title': title
+  rt_range: [15.0, 30.0]                                # room temperature (°C, closed interval)
+  processing_vocab: [CAST, ANNEAL, WROUGHT, POWDER, OTHER]
+  test_type_vocab: [C, T]                               # compression / tension
+
+tasks:
+  hv:      {target: hv,         unit: HV,  select: {test_temperature: rt},     condition_inputs: [],                            base: null}
+  ys:      {target: ys,         unit: MPa, select: {},                         condition_inputs: [test_type, test_temperature], base: null}
+  uts_t:   {target: uts,        unit: MPa, select: {test_type: T},             condition_inputs: [test_temperature],            base: null}
+  elong_t: {target: elongation, unit: "%", select: {test_type: T},             condition_inputs: [test_temperature],            base: null}
+  ys_ht:   {target: ys,         unit: MPa, select: {test_temperature: non_rt}, condition_inputs: [test_type, test_temperature], base: reference_rt}
+  e_exp:   {target: e_exp,      unit: GPa, select: {},                         condition_inputs: [test_temperature],            base: physics_rom_e}
+positive_targets: [hv, ys, uts, e_exp]                  # values <= 0 are invalid; elongation allows 0
+missing_temperature_as_rt: {}                           # e.g. {hv: true}; set only after checking the sources
+
+reference:                                              # matching for reference_rt
+  keys: [doi, comp_key, processing, test_type]
+  by_record: {}                                         # e.g. {r00123: r00120}; only pairs from the candidate table
+
+elements:
+  extra: []                                             # elements absent from the data but used in prediction
+  categories: [tm_3d, tm_4d5d, sp_metal, metalloid_nonmetal, lanthanide]
+descriptors: [d_smix, d_delta, d_vec, d_dchi, d_tm, d_e_rom]
+
+split:
+  group_keys: [comp_key]                                # strict version: [comp_key, doi]
+  date_col: null                                        # "year" holds out by publication year
+  test_size: 0.2
+  random_state: 42
+  test_group_ids: []
+  max_folds: 5
+  cv_repeats: 5                                         # number of saved fold sets; set 0 is the main one
+  min_element_groups: 2                                 # keep element columns used by at least this many groups of the training fold
+
+modeling:
+  repeats: 5                                            # uses fold sets 0..repeats-1 of folds.csv
+  modes_with_base: [direct, delta, ratio]
+  modes_no_base: [direct]
+  feature_hypothesis:                                   # only versions with a written hypothesis are compared
+    engineered: >-
+      HEA rules of thumb tie phase stability and strength to the mixing entropy, atomic-size mismatch, valence
+      electron concentration and electronegativity difference (high VEC favours FCC, low VEC BCC; a larger size
+      mismatch gives more lattice-distortion strengthening). The homologous temperature summarizes softening with
+      temperature. Descriptors condense the information of rare elements into continuous variables.
+    grouped: >-
+      A model that does not tell individual elements apart is simple, and it also applies to alloys with elements
+      absent from the development records (but present in the element dictionary).
+  simple_tie_pct: 2.0                                   # within this % of the best MAE, the simpler scheme wins
+  stable_std_ratio: 1.5
+  assessment_weights: {accuracy: 1.0, floor_gain: 1.0, stability: 1.0}   # descriptive overall assessment
+  optuna: {trials: 40, seed: 42, inner_max_folds: 4, one_se_rule: true}
+  learning_curve: {enabled: true, repeats: 3}
+  bound_tol: 0.02
+  param_stable_spread: 0.5
+  split_sensitivity: true
+  rf_params: {n_estimators: 500}                        # the rest are sklearn defaults; not tuned
+  et_params: {n_estimators: 500}                        # the rest are sklearn defaults (bootstrap=False); not tuned
+  lgbm_untuned: {n_estimators: 300, learning_rate: 0.05, num_leaves: 15, min_child_samples: 5,
+                 subsample: 0.8, subsample_freq: 1, colsample_bytree: 0.8}
+  lgbm_fixed: {n_jobs: 1, deterministic: true, force_row_wise: true, verbose: -1}
+  ridge_alphas: {log10_min: -3, log10_max: 3, num: 25}  # rounded to 3 significant figures
+  gp: {nu: 2.5, n_restarts_optimizer: 3, noise_init: 0.1,
+       bounds: {constant: [1.0e-3, 1.0e+3], length_scale: [1.0e-2, 1.0e+3], noise: [1.0e-6, 10.0]}}
+  monotone_rules:                                       # +1: the property does not fall as the column rises; -1: does not rise
+    hv: {}
+    ys: {test_temperature: -1, d_homologous_t: -1}
+    uts_t: {test_temperature: -1, d_homologous_t: -1}
+    elong_t: {}
+    ys_ht: {test_temperature: -1, d_homologous_t: -1}
+    e_exp: {test_temperature: -1, d_homologous_t: -1}
+  monotone_by_element: {}                               # {task_id: {element: +1/-1}}
+  monotone_base_y: true                                 # base_y is +1 in direct mode
+  monotone_hypothesis:
+    test_temperature: >-
+      Thermally activated processes lower the yield and tensile strength as the test temperature rises; Young's
+      modulus also falls with temperature through lattice anharmonicity. Some alloys show a yield-stress plateau or
+      an anomalous rise at intermediate temperatures, so this is not confirmed by default.
+    d_homologous_t: The homologous temperature is the test temperature divided by the melting point; its direction is that of the test temperature.
+    base_y: >-
+      For the same alloy state, a higher room-temperature strength does not give a lower strength at other
+      temperatures, and a higher rule-of-mixtures modulus does not give a lower measured modulus.
+  monotone_confirmed: {hv: false, ys: false, uts_t: false, elong_t: false, ys_ht: false, e_exp: false}
+
+evaluation:
+  strong_min_flags: 2                                   # Strong extrapolation from this many coverage flags
+  shap_kernel_background: 20                            # background points of the KernelExplainer for GP
+  independent_check_samples: 5
+  importance: {n_repeats: 10, top_n: 5, ale_bins: 10}    # permutation importance and ALE; descriptive only, never used for selection or the check
+
+report:
+  tasks_per_page: 3
+  highlight_systems: 6
+  reference_only_below_pct: 20.0                        # descriptive note; does not change the check
+
+bo:                                                     # retrospective Bayesian-optimization simulation
+  task: hv                              # the one task of the retrospective simulation
+  fixed: {processing: CAST}             # candidates share one processing category
+  feature_version: grouped              # columns from feature_groups of task.json (fixed columns excluded)
+  aggregate: median                     # a composition with several records takes their median
+  top_pct: 5.0                          # the top top_pct % are the compositions to find
+  n_init: 10                            # random initial designs (shared by all strategies)
+  budget: 50                            # experiment budget (n_init included)
+  n_seeds: 30                           # repeats with different initial designs
+  seed: 42
+  strategies: [random, gp_mean, gp_qlognei]
+  acq_mc_samples: 512                   # Sobol samples of qLogNEI
+  report_at: [20, 30]                   # experiment counts shown in the tables (budget is always added)
+  change_log: []                        # every change after the first production run must be logged here
+                                        # e.g. {date: 2026-12-05, change: "n_seeds 30->20", reason: "run time", seen_results: false}

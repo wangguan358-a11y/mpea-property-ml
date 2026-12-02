@@ -1,0 +1,31 @@
+-- Table records for `prepare --source postgres` (column order = mpeaml.normalize.TABLES).
+-- COLLATE "C" sorts by code point, the same order as Python's sorted().
+SELECT record_id,
+       raw_row,
+       formula,
+       comp_key,
+       system_key,
+       composition_valid,
+       composition_error,
+       doi,
+       processing,
+       test_type,
+       test_temperature,
+       hv,
+       ys,
+       uts,
+       elongation,
+       e_exp,
+       microstructure,
+       phase_class,
+       grain_size_um,
+       density_exp,
+       density_calc_src,
+       e_calc_src,
+       elongation_plastic,
+       o_wppm,
+       n_wppm,
+       c_wppm,
+       numeric_invalid
+FROM mpea.records
+ORDER BY record_id COLLATE "C";

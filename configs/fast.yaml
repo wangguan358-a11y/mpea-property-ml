@@ -1,0 +1,9 @@
+extends: default.yaml          # mappings are merged recursively; lists and scalars are replaced
+split: {cv_repeats: 2}
+modeling:
+  repeats: 1
+  optuna: {trials: 5}
+  learning_curve: {enabled: false}
+  rf_params: {n_estimators: 100}
+  et_params: {n_estimators: 100}
+bo: {n_seeds: 3, budget: 20}
