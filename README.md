@@ -8,7 +8,7 @@ Predicts six mechanical properties of multi-principal element alloys from compos
 
 > Personal technical project using public data only. Not affiliated with any employer. Code, reports and notebooks are in English; this page also has a [Japanese version](README-日本語.md).
 
-## In 30 seconds
+## Summary
 
 - **What:** six mechanical properties of high-entropy alloys, predicted from composition, processing route and test conditions: about 1,500 public literature records, scored only on compositions the models never saw.
 - **Finding 1: the split decides what you believe.** Random folds flatter some properties, and alloys from publications the model has not seen are harder for every property ([Figure 2](#2-how-the-split-choice-changes-the-estimate)). Published random-split scores need reading with that in mind.
