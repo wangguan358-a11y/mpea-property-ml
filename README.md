@@ -8,6 +8,15 @@ Predicts six mechanical properties of multi-principal element alloys from compos
 
 > Personal technical project using public data only. Not affiliated with any employer. Code, reports and notebooks are in English; this page also has a [Japanese version](README-日本語.md).
 
+## In 30 seconds
+
+- **What:** six mechanical properties of high-entropy alloys, predicted from composition, processing route and test conditions: about 1,500 public literature records, scored only on compositions the models never saw.
+- **Finding 1: the split decides what you believe.** Random folds flatter some properties, and alloys from publications the model has not seen are harder for every property ([Figure 2](#2-how-the-split-choice-changes-the-estimate)). Published random-split scores need reading with that in mind.
+- **Finding 2: what is usable and what is not.** Hardness, yield strength and high-temperature yield strength are predicted well enough to rank candidate alloys, and Young's modulus beats the rule of mixtures on little data. Tensile strength and elongation stay weak: the inputs lack grain size and heat treatment, so the gap points at the data more than at the model.
+- **Finding 3: Bayesian optimization pays off here.** In a retrospective simulation on cast-alloy hardness, a GP surrogate found the hardest compositions in far fewer experiments than random selection ([Figure 4](#4-retrospective-bayesian-optimization)).
+- **Why it carries over:** group by whatever repeats (composition, batch, formulation), beat a physics or reference baseline, fix the rules before the test set, flag every prediction's input coverage. Industrial materials and formulation data are just as small and clustered, and the same workflow applies to them directly.
+- **Start here:** [Key results](#key-results) → [Figure 2](#2-how-the-split-choice-changes-the-estimate) → the author's reading at the end of [What the models learned](#what-the-models-learned).
+
 ## Why this much process for about 1,500 records
 
 Small, clustered literature data make it easy to fool yourself; each rule below closes one specific way of doing so.
@@ -120,8 +129,9 @@ Optional extras, PostgreSQL mode, Docker and how committed results are produced:
 
 - **Literature data.** Systematic differences between laboratories; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate, and test type tracks the family (refractory alloys are mostly compression-tested).
 - **Internal hold-out only.** The test set comes from the same dataset; predictions are not measurements, and the input-coverage status is a risk flag, not a confidence level.
+- **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, by the same rule for every task. Group sizes are uneven, so for `e_exp` one alloy's temperature series, about half of its records, fell into the test set: the test R² there describes that series more than the property, and the grouped CV is the better estimate. The split was fixed before any model was trained and is left as drawn.
 - **Importance is not causation.** Effect directions describe the fitted models; the reasons offered are hypotheses.
-- **Retrospective BO.** It chooses among alloys already reported, a small and selectively reported pool rather than continuous compositions, for one dataset, property and processing route.
+- **Retrospective BO.** It chooses among alloys already reported, a small and selectively reported pool rather than continuous compositions, for one dataset, property and processing route. In this pool, picking by the GP mean alone did as well as qLogNEI, so the value of exploration is not shown here.
 <!-- limitations:start -->
 - **Indicative only.** `uts_t` passes the baseline check, but its test MAE (218 MPa) is only +13.4% better than the mean baseline (252 MPa), short of the 20% this project asks of a useful model: the error is still large relative to the target, so treat its predictions as indicative only. This note does not change the check.
 <!-- limitations:end -->
