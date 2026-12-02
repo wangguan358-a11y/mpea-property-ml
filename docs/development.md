@@ -1,0 +1,153 @@
+# Development notes
+
+Details moved out of the README: installation variants, the optional PostgreSQL mode, Docker, environment variables, tests and CI, pinned requirements, and how the committed results are produced.
+
+## Install
+
+Python 3.11 or newer. The committed results are made with Python 3.14 and the exact pins below; CI also runs the tests on Python 3.11 with the version ranges of `pyproject.toml`. All commands run from the repository root.
+
+```bash
+pip install -r requirements-bo.txt -r requirements-dev.txt   # exact pins (Python 3.14): requirements.txt + CPU torch, BoTorch, GPyTorch
+pip install -e ".[bo]"
+```
+
+On another Python version, install from the version ranges instead: `pip install -e ".[bo]" -r requirements-dev.txt`. The pinned files are resolved for Python 3.14 on Linux and may not install elsewhere.
+
+| Extra | Packages | Needed for |
+|---|---|---|
+| none | numpy, pandas, scikit-learn, LightGBM, Optuna, SHAP, matplotlib, pymatgen, PyYAML, joblib | the whole pipeline in CSV mode (the default) |
+| `bo` | torch, BoTorch, GPyTorch | the Bayesian-optimization step (`python -m mpeaml.bo`) |
+| `db` | SQLAlchemy, psycopg 3 | PostgreSQL mode only (`load_db`, `prepare --source postgres`) |
+
+Without `bo`, `run_all` skips the `bo` step and prints the install command; committed results must include it. Without `db`, PostgreSQL mode stops with the install command and the `db` tests are skipped; CSV mode is unaffected. The pinned `requirements.txt` includes the `db` packages so that CI and Docker can run both modes from one lock.
+
+## Run
+
+```bash
+python -m mpeaml.run_all --notebooks                                # CSV mode (default, no database)
+python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp   # smoke test only; never commit its results
+```
+
+`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`.
+
+### PostgreSQL mode (optional)
+
+PostgreSQL mode exists to show the database design: the normalized schema with constraints (`db/schema.sql`), the quality-check views (`db/views.sql`) and the queries `prepare` reads through (`db/queries/`). `prepare --source postgres` also compares every view with the same aggregation in pandas and writes `data/processed/sql_checks.json`. The `db` test `test_prepare_gives_identical_files_for_both_sources` proves that both modes write byte-identical prepared files (records, task datasets, folds and groups), so the results do not depend on the mode.
+
+```bash
+pip install -e ".[db]"            # SQLAlchemy and psycopg 3 (already in the pinned requirements.txt)
+cp .env.example .env              # fill in local values; .env is never committed
+docker compose -f db/docker-compose.yml up -d db
+set -a; . ./.env; set +a          # export DATABASE_URL: mpeaml reads only the environment, not .env
+python -m mpeaml.load_db
+python -m mpeaml.run_all --source postgres --notebooks
+```
+
+In PowerShell, set the variable directly instead of `set -a`: `$env:DATABASE_URL = "postgresql+psycopg://mpea:<password>@localhost:5432/mpea"`.
+
+### Docker (optional)
+
+```bash
+docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres --notebooks
+```
+
+The optional `app` service builds the root `Dockerfile`, mounts the output folders plus `notebooks/` and `README.md`, and points `DATABASE_URL` at the `db` service. The image carries no git metadata, so a container run records the code commit as unrecorded and `report --update-readme` refuses to write the README; produce committed results on the host.
+
+## Environment variables
+
+| Variable | Used for |
+|---|---|
+| `DATABASE_URL` | PostgreSQL mode only, e.g. `postgresql+psycopg://mpea:<password>@localhost:5432/mpea`. Never committed or logged. |
+| `MPEAML_ROOT` | Optional repository root for non-editable installs (Docker). Defaults to two levels above `src/mpeaml/`. |
+
+Numeric settings live in `configs/default.yaml` (production) and `configs/fast.yaml` (CI and smoke tests only; results from it are not committed).
+
+## Producing the committed results
+
+1. Commit every code, config and documentation change; `git status` must be clean.
+2. Run `python -m pytest -m "not db"` (and `-m db` with a database) and check that it passes.
+3. Run `python -m mpeaml.run_all --notebooks` with the default config.
+4. `report --update-readme` (called by `run_all`) refuses to write the README when the code commit is unrecorded or the working tree has uncommitted changes, so the README, reports and model cards always name the commit that produced them.
+5. Commit the regenerated `README.md`, `reports/`, `figures/` and `notebooks/`.
+
+`spec_version` (in `configs/default.yaml` and `mpeaml.SPEC_VERSION`) is the version of the pipeline's rules: splits, model selection and checks. Every result file records it, and a step refuses results made under another version, so the reports never mix results produced by different rules.
+
+The settings of the BO simulation (`bo` in `configs/default.yaml`) were fixed before its first production run; any later change goes into `bo.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/05_bo.md`.
+
+## Tests and CI
+
+```bash
+python -m mpeaml.fetch
+pytest -m "not db"                # unit tests and the slow end-to-end run with configs/fast.yaml
+pytest -m db                      # needs the db extra, DATABASE_URL and python -m mpeaml.load_db; skipped otherwise
+pytest -m bo                      # BO simulation; needs the bo dependencies, skipped otherwise
+```
+
+CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs the three commands as separate jobs — the second against a `postgres:16` service, the third with CPU torch from `requirements-bo.txt` — and never commits results. The first runs twice: on Python 3.14 with the exact pins, and on Python 3.11 with the version ranges and no optional extras (the oldest supported Python, and a check that CSV mode needs no database packages).
+
+## Predict new alloys
+
+```bash
+python -m mpeaml.predict --input examples/new_alloys.csv            # appends to predictions/prediction_log.csv
+python -m mpeaml.predict --input my_alloys.csv --output out.csv --no-log
+```
+
+The input has the columns `alloy_id, formula, processing, test_type, test_temperature, rt_ys`; lines starting with `#` are comments. Only models that passed the baseline check in `evaluate` are used, and every prediction carries an input-coverage status (In-domain / Partial / Strong extrapolation), which is a risk indicator, not a confidence level. `rt_ys` (room-temperature yield strength of the same alloy state) is used by `ys_ht` only. **The `rt_ys` value in `examples/new_alloys.csv` is an illustrative example value, not a measured value.**
+
+## Pinned requirements
+
+`pyproject.toml` declares version ranges; `requirements.txt` holds the exact versions resolved in a clean environment, including the optional `db` extra so that one lock serves both CSV and PostgreSQL mode. Generate it with [pip-tools](https://pip-tools.readthedocs.io/) on Linux with Python 3.14, the platform used by CI and Docker. A lock resolved on Windows or macOS can contain platform-specific packages.
+
+```bash
+docker run --rm -v "$PWD":/work -w /work python:3.14-slim sh -c \
+  "pip install --quiet pip-tools && \
+   pip-compile --extra db --strip-extras --no-emit-index-url --output-file requirements.txt pyproject.toml"
+```
+
+Without Docker, use a fresh virtual environment:
+
+```bash
+python3.14 -m venv .venv-lock
+.venv-lock/bin/python -m pip install --upgrade pip pip-tools
+.venv-lock/bin/python -m piptools compile --extra db --strip-extras --no-emit-index-url \
+  --output-file requirements.txt pyproject.toml
+rm -rf .venv-lock
+```
+
+Without Docker or Linux, [uv](https://docs.astral.sh/uv/) can resolve for the Linux target from any OS (the committed file was produced this way):
+
+```bash
+uv pip compile pyproject.toml --extra db --python-version 3.14 --python-platform x86_64-manylinux_2_28 \
+  --output-file requirements.txt
+```
+
+Commit `requirements.txt`. Regenerate it after changing the ranges in `pyproject.toml`; add `--upgrade` to move to the newest versions allowed by the ranges.
+
+`requirements-bo.txt` is the same lock (with `db`) plus the optional `bo` extra (the CPU build of torch, BoTorch, GPyTorch). It is resolved with `requirements.txt` as constraints, so every shared package keeps its pinned version, and it carries the PyTorch CPU index line that pip needs:
+
+```bash
+uv pip compile pyproject.toml --extra bo --extra db --constraint requirements.txt --python-version 3.14 \
+  --python-platform x86_64-manylinux_2_28 --extra-index-url https://download.pytorch.org/whl/cpu \
+  --index-strategy unsafe-best-match --emit-index-url --output-file requirements-bo.txt
+```
+
+Regenerate it whenever `requirements.txt` or the `bo` ranges change.
+
+## Repository layout
+
+```text
+README.md, LICENSE (MIT), pyproject.toml, requirements.txt, requirements-bo.txt, requirements-dev.txt, Dockerfile, .env.example
+configs/        default.yaml (production), fast.yaml (CI and smoke tests; extends default.yaml)
+db/             docker-compose.yml (db and the optional app service), schema.sql, views.sql, queries/
+src/mpeaml/     package; each pipeline step is `python -m mpeaml.<step>`
+src/mpeaml/reporting/  report and README texts: loading, one module per report, README blocks, figure inputs
+tests/          pytest
+notebooks/      executed display notebooks (Japanese)
+examples/       new_alloys.csv, example input for prediction
+docs/           design_decisions.md, development.md
+reports/        generated step reports and model cards
+figures/        generated figures (figures/readme/ holds the README figures)
+.github/        workflows/ci.yml
+```
+
+Created at run time and never committed: `data/`, `runs/` (including `runs/bo/`), `models/`, `predictions/`.

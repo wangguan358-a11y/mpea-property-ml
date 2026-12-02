@@ -1,0 +1,178 @@
+"""reports/summary.md, and the identifier tables that the notebooks check their inputs against."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from ..export import DATA_CITATION
+from .text import (
+    bullets, code, dec, figure_links, integer, md_table, MISSING, num, pct, pm, r2_pm, report_file, REPORT_STEMS,
+    scheme_text,
+)
+from .results import Results
+from .header import header, section
+from .data import conclusions_data
+from .selection import conclusions_leakage, conclusions_model_selection
+from .evaluation import conclusions_evaluation
+from .bo import conclusions_bo
+from .readme import reference_only
+
+
+def summary_rows(results: Results) -> list[dict]:
+    rows = []
+    for t in results.selected():
+        info, s, e = t.info, t.selection, t.evaluation
+        l1 = (e or {}).get("layer1") or {}
+        rows.append({
+            "task_id": code(t.task_id), "scope": code(t.scope),
+            "records": f"{integer(info['eligibility_summary']['n_eligible'])} / {integer(info['split']['n_eligible_groups'])}"
+            if info else MISSING,
+            "selected": scheme_text(s["scheme_id"]) if s else MISSING,
+            "cv": pm(s["cv_metrics"]["mae_mean"], s["cv_metrics"]["mae_std"]) if s else MISSING,
+            "cv_r2": r2_pm(s["cv_metrics"]) if s else MISSING, "test_r2": dec(l1.get("test_r2")),
+            "test": num(l1.get("test_mae")), "floor": f"{s['floor_control']} {num(l1.get('floor_mae_test'))}" if s else MISSING,
+            "improvement": pct(l1.get("mae_improvement_vs_floor_pct")),
+            "usable": MISSING if not t.evaluated else ("yes" if e["usable"] else "no"),
+        })
+    return rows
+
+
+SUMMARY_COLUMNS = (
+    ("task_id", "task_id"), ("scope", "evaluation_scope"), ("records", "records / groups"),
+    ("selected", "selected scheme"),
+    ("cv", "CV MAE ± SD"), ("cv_r2", "CV R² ± SD"), ("test", "test MAE"), ("test_r2", "test R²"),
+    ("floor", "floor (test)"), ("improvement", "improvement"),
+    ("usable", "usable"),
+)
+
+
+def conclusions_summary(results: Results) -> list[str]:
+    """Overall conclusions and limitations (summary.md)."""
+    out = []
+    data = conclusions_data(results)
+    if data:
+        out.append(data[0])
+    if results.trained:
+        out.append(conclusions_model_selection(results)[0])
+        out += [f"Effect of the split method (README figure 2): {text}"
+                for text in conclusions_leakage(results)]
+    if results.evaluated:
+        out.append(conclusions_evaluation(results)[0])
+        out += [f"Indicative-only note (not used for the check): {row['en']}" for row in reference_only(results)]
+    out.append(("Limits: the data are compiled from the literature, with systematic differences between publications "
+                 "and a bias in alloy families (mainly 3d transition-metal and refractory systems). The test set is an "
+                 "internal hold-out from the same data, not prospective validation. Development-side CV scores are not "
+                 "independent test scores."))
+    return out
+
+
+def summary_report(results: Results, figures: Mapping[str, Sequence[str]], created_at: str, report_commit: str | None) -> str:
+    lines = header(results, "Summary", "summary", created_at, report_commit)
+    lines += section("All steps at a glance", [
+        md_table(summary_rows(results), SUMMARY_COLUMNS), "",
+        ("_Records / groups: eligible records and their validation groups. Units differ by task and are never "
+          "averaged across tasks._"),
+    ])
+    selection_report = report_file("02_model_selection")
+    lines += section("README figures", figure_links(figures, (
+        ("readme_fig5", "Figure 1 Predicted vs measured (parity; filled: test, hollow: development OOF)"),
+        ("readme_fig1", "Figure 2 How the split method changes the estimate (ratio to composition-grouped CV)"),
+        ("readme_fig3", "Figure 3 Physics baseline vs machine learning (e_exp)"),
+        ("readme_fig4", "Figure 4 Retrospective Bayesian-optimization simulation"),
+    )) + [f"Box plots of the outer-fold MAE (models vs the floor) are in `{selection_report}`.", ""])
+    lines += section("Conclusions and limitations", bullets(conclusions_summary(results)))
+    lines += section("Bayesian optimization (retrospective simulation)",
+                     bullets(conclusions_bo(results)[:2]))
+    step_reports = ", ".join(f"`reports/{report_file(stem)}`" for stem in REPORT_STEMS if stem != "summary")
+    lines += section("Next steps", bullets([
+        f"Details of each step: {step_reports}.",
+        "The display notebooks (`notebooks/`) read the same results and show figures with explanations.",
+    ]))
+    lines += section(IDENTITY_SECTION, [
+        ("Each display notebook first checks this table against the files in `runs/` (`task_fingerprint` of "
+          "`task.json`, `run_id` of `deliverables.json`) and stops on a mismatch."),
+        "",
+        md_table(identity_rows(results), IDENTITY_COLUMNS),
+    ])
+    lines += section(BO_IDENTITY_SECTION, [
+        "Notebook 05 first checks this table against `run_id` and `task_fingerprint` of `runs/bo/<task_id>/bo.json`.",
+        "",
+        md_table(bo_identity_rows(results), BO_IDENTITY_COLUMNS),
+    ])
+    lines += [f"_Data source: {DATA_CITATION} (Apache-2.0)._", ""]
+    return "\n".join(lines)
+
+
+# Identity tables, read back by the notebooks.
+IDENTITY_SECTION = "Identifiers for checking"
+IDENTITY_COLUMNS = (("task_id", "task_id"), ("task_fingerprint", "task_fingerprint"), ("run_id", "run_id"),
+                    ("config", "config"))
+BO_IDENTITY_SECTION = "Identifiers for checking (BO)"
+BO_IDENTITY_COLUMNS = (("task_id", "task_id"), ("task_fingerprint", "task_fingerprint"),
+                       ("run_id", "run_id (bo)"), ("status", "status"))
+
+
+def _section_lines(lines: list[str], title: str) -> list[str] | None:
+    """The lines after the '## {title}' heading up to the next heading."""
+    start = next((i for i, line in enumerate(lines) if line == f"## {title}"), None)
+    if start is None:
+        return None
+    out = []
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line)
+    return out
+
+
+def bo_identity_rows(results: Results) -> list[dict]:
+    """The BO run the reports describe; written to summary.md and read back by `read_bo_identity`."""
+    bo = results.bo
+    record = (bo.record if bo is not None and not bo.stale else None) or {}
+    return [{"task_id": code(results.cfg["bo"]["task"]), "task_fingerprint": code(record.get("task_fingerprint")),
+             "run_id": code(record.get("run_id")), "status": code(record.get("status"))}]
+
+
+def read_bo_identity(path: str | Path) -> dict | None:
+    """The row of the BO identity table of summary.md ({task_id, task_fingerprint, run_id,
+    status}); None when the file or the section is missing (values shown as — become None)."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    body = _section_lines(path.read_text(encoding="utf-8").splitlines(), BO_IDENTITY_SECTION)
+    if body is None:
+        return None
+    for line in body:
+        if line.startswith("| `"):
+            cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+            return {key: (None if cell == MISSING else cell) for (key, _), cell in zip(BO_IDENTITY_COLUMNS, cells)}
+    return None
+
+
+def identity_rows(results: Results) -> list[dict]:
+    """One row per task: task_fingerprint (task.json), the evaluate run_id and the config of
+    the report run. Written to summary.md and read back by `read_identity`."""
+    run_id = (results.deliverables or {}).get("run_id")
+    return [{"task_id": code(t.task_id), "task_fingerprint": code((t.info or {}).get("task_fingerprint")),
+             "run_id": code(run_id), "config": code(results.cfg["config_name"])} for t in results.selected()]
+
+
+def read_identity(path: str | Path) -> dict | None:
+    """The identity table of summary.md as {"config", "run_id", "tasks": {task_id: fingerprint}};
+    None when the file or the section is missing (values shown as — become None)."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    body = _section_lines(path.read_text(encoding="utf-8").splitlines(), IDENTITY_SECTION)
+    if body is None:
+        return None
+    rows = []
+    for line in body:
+        if line.startswith("| `"):
+            cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+            rows.append({key: (None if cell == MISSING else cell) for (key, _), cell in zip(IDENTITY_COLUMNS, cells)})
+    if not rows:
+        return None
+    return {"config": rows[0]["config"], "run_id": rows[0]["run_id"],
+            "tasks": {r["task_id"]: r["task_fingerprint"] for r in rows}}

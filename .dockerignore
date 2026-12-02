@@ -1,0 +1,21 @@
+# Kept out of the docker build context: secrets, the data and run-time outputs
+# never enter the image (compose mounts the outputs at run time).
+.env
+.git
+.github
+data
+runs
+models
+predictions
+reports
+figures
+
+# Caches, build leftovers and local virtual environments
+**/__pycache__
+**/.ipynb_checkpoints
+.pytest_cache
+**/*.egg-info
+build
+dist
+.venv*
+**/*.joblib

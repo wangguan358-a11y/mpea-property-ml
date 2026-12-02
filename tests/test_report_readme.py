@@ -1,0 +1,146 @@
+"""README blocks and the checks of `report --update-readme`.
+
+The block updater rewrites only the text between the markers; --update-readme is refused when
+the code commit is unrecorded or the git working tree has uncommitted changes, before anything is
+written; the reference-only note is descriptive and never changes the baseline check.
+"""
+
+import shutil
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+
+from mpeaml import paths, report
+from mpeaml.config import resolve_config
+from mpeaml.reporting import ReadmeBlockError, Results, TaskResult, reference_only, update_readme_blocks
+
+README = """# T
+
+intro
+<!-- results:start -->
+old results
+<!-- results:end -->
+middle
+<!-- figures:start -->
+<!-- figures:end -->
+end
+"""
+
+GIT = shutil.which("git")
+
+
+def test_update_readme_blocks_rewrites_only_between_the_markers(tmp_path):
+    path = tmp_path / "README.md"
+    path.write_text(README, encoding="utf-8")
+    assert update_readme_blocks(path, {"results": "new table", "figures": "![f](x.png)"})
+    text = path.read_text(encoding="utf-8")
+    assert "old results" not in text and "new table" in text and "![f](x.png)" in text
+    assert text.startswith("# T\n\nintro\n") and "\nmiddle\n" in text and text.endswith("end\n")
+    assert not update_readme_blocks(path, {"results": "new table", "figures": "![f](x.png)"})   # unchanged
+    assert update_readme_blocks(path, {"figures": ""})                                          # empty block allowed
+    assert "<!-- figures:start -->\n<!-- figures:end -->" in path.read_text(encoding="utf-8")
+    with pytest.raises(ReadmeBlockError):
+        update_readme_blocks(path, {"learned": "x"})                                            # block missing
+    path.write_text(README + "<!-- results:start -->\n<!-- results:end -->\n", encoding="utf-8")
+    with pytest.raises(ReadmeBlockError):
+        update_readme_blocks(path, {"results": "x"})                                            # block twice
+
+
+def _git(root, *args):
+    subprocess.run([GIT, "-C", str(root), "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args],
+                   check=True, capture_output=True)
+
+
+def _results(commit):
+    return SimpleNamespace(deliverables=None if commit is False else {"code_commit": commit})
+
+
+def test_update_readme_is_refused_outside_git(tmp_path):
+    problems = report.readme_update_problems(tmp_path, _results(False), None)
+    assert problems and "unrecorded" in problems[0]
+
+
+@pytest.mark.skipif(GIT is None, reason="git is not installed")
+def test_update_readme_needs_a_clean_tree_and_recorded_results(tmp_path):
+    from mpeaml.fileio import code_commit
+
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "README.md").write_text(README, encoding="utf-8")
+    _git(tmp_path, "add", "README.md")
+    _git(tmp_path, "commit", "-q", "-m", "init")
+    head = code_commit(tmp_path)
+    assert head and not head.endswith("-dirty")
+    assert report.readme_update_problems(tmp_path, _results(head), head) == []
+    problems = report.readme_update_problems(tmp_path, _results(None), head)
+    assert len(problems) == 1 and "unrecorded" in problems[0]                  # results made outside git
+    problems = report.readme_update_problems(tmp_path, _results(f"{head}-dirty"), head)
+    assert len(problems) == 1 and "uncommitted code" in problems[0]
+    (tmp_path / "notes.txt").write_text("x", encoding="utf-8")                  # untracked file
+    problems = report.readme_update_problems(tmp_path, _results(head), head)
+    assert len(problems) == 1 and "uncommitted change" in problems[0] and "notes.txt" in problems[0]
+
+
+def test_refused_update_writes_nothing(tmp_path, monkeypatch):
+    """report.run with update_readme stops before any figure, report or README change."""
+    cfg = resolve_config()
+    (tmp_path / "README.md").write_text(README, encoding="utf-8")
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    with pytest.raises(ReadmeBlockError, match="unrecorded"):
+        report.run(cfg, ["e_exp"], update_readme=True)
+    assert not (tmp_path / "figures").exists() and not (tmp_path / "reports").exists()
+    assert (tmp_path / "README.md").read_text(encoding="utf-8") == README
+    monkeypatch.setattr("mpeaml.cli.log_dir", lambda: tmp_path / "logs")
+    assert report.main(["--update-readme", "--tasks", "e_exp"]) == 1
+
+
+def _task(task_id, improvement, usable=True):
+    return TaskResult(
+        task_id, task_id, "MPa",
+        info={"base_rule": None, "evaluation_scope": "internal_holdout"},
+        selection={"floor_control": "Mean", "improvement_vs_floor_pct": improvement, "cv_metrics": {"mae_mean": 1.0},
+                   "floor_mae": 2.0},
+        evaluation={"status": "evaluated", "usable": usable, "test": {"beats_floor": usable},
+                    "layer1": {"mae_improvement_vs_floor_pct": improvement, "test_mae": 100.0, "floor_mae_test": 120.0}},
+    )
+
+
+def test_reference_only_note_is_descriptive():
+    cfg = resolve_config()
+    threshold = cfg["report"]["reference_only_below_pct"]
+    tasks = {"a": _task("a", threshold - 5), "b": _task("b", threshold + 5), "c": _task("c", threshold - 5, usable=False)}
+    results = Results(cfg=cfg, task_ids=list(tasks), tasks=tasks, quality=None, manifest=None, sql_checks=None,
+                      deliverables=None, predictions=None, predictions_file=None)
+    rows = reference_only(results)
+    assert [r["task_id"] for r in rows] == ["a"]          # only usable tasks below the line; c is not usable at all
+    assert "does not change the check" in rows[0]["en"] and "判定は変えない" in rows[0]["ja"]
+    assert tasks["a"].evaluation["usable"] is True        # the note never touches the check
+
+
+def test_literature_rows_name_configured_tasks_and_render_without_results():
+    from mpeaml.reporting import LITERATURE, README_BLOCKS, readme_literature_block
+
+    cfg = resolve_config()
+    assert "literature" in README_BLOCKS
+    assert all(ref["task"] in cfg["tasks"] and ref["doi"].startswith("10.") for ref in LITERATURE)
+    results = Results(cfg=cfg, task_ids=[], tasks={}, quality=None, manifest=None, sql_checks=None,
+                      deliverables=None, predictions=None, predictions_file=None)
+    block = readme_literature_block(results)
+    assert all(f"https://doi.org/{ref['doi']}" in block and f"`{ref['task']}` not trained" in block for ref in LITERATURE)
+    assert "context, not a ranking" not in block                               # no split ratios, no comparison text
+
+
+def test_readme_language_switches_texts_and_headers():
+    from mpeaml import reporting as rp
+
+    assert rp.current_language() == "en" and rp.report_file("01_data") == "01_data.md"   # reports are English
+    assert rp.README_FILES == {"en": "README.md", "ja": "README-日本語.md"}
+    columns = (("a", ("列", "column")), ("b", "b"))
+    assert rp.md_table([{"a": 1, "b": 2}], columns).startswith("| column | b |")
+    with rp.readme_language("ja"):
+        assert rp.L("日本語", "English") == "日本語"
+        assert rp.md_table([{"a": 1, "b": 2}], columns).startswith("| 列 | b |")
+    assert rp.L("日本語", "English") == "English"
+    with pytest.raises(ValueError):
+        with rp.readme_language("de"):
+            pass
