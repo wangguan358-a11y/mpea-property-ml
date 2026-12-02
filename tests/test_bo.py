@@ -1,0 +1,274 @@
+"""Retrospective BO simulation: the candidate pool, shared initial designs and no
+repeated picks, the random baseline against its analytic expectation, no peeking at values that
+were not revealed, and deterministic GP strategies. Toy pools only, except the end-to-end run
+(marked bo and slow), which checks files and invariants; no value of the real data is fixed."""
+
+import inspect
+import math
+import shutil
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from mpeaml import bo_sim
+from mpeaml.bo_sim import (
+    Oracle,
+    analytic_random,
+    build_bo_pool,
+    initial_designs,
+    run_simulation,
+    summarize_bo,
+    top_set,
+    trajectory_table,
+)
+
+FEATURES = ["f1", "f2", "f3"]
+DATASET_COLUMNS = ["record_id", "comp_key", "system_key", "doi", "processing", "role", "y", *FEATURES]
+
+
+def toy_dataset() -> pd.DataFrame:
+    """Eligible records: two processing routes, a repeated composition, a missing feature, a tie."""
+    rows = [
+        ("r00001", "A:0.5;B:0.5", "A-B", "d1", "CAST", "dev", 100.0, 0.1, 1.0, 5.0),
+        ("r00002", "A:0.5;B:0.5", "A-B", "d2", "CAST", "test", 120.0, 0.1, 1.0, 5.0),
+        ("r00003", "A:0.5;B:0.5", "A-B", "d2", "CAST", "dev", 200.0, 0.1, 1.0, 5.0),
+        ("r00004", "A:0.5;B:0.5", "A-B", "d3", "ANNEAL", "dev", 999.0, 0.1, 1.0, 5.0),   # other route
+        ("r00005", "A:0.2;C:0.8", "A-C", "d1", "CAST", "dev", 300.0, 0.4, 2.0, 5.0),
+        ("r00006", "B:0.3;C:0.7", "B-C", "d4", "CAST", "test", 300.0, 0.9, 3.0, 5.0),     # tie at the top
+        ("r00007", "B:0.9;D:0.1", "B-D", "d4", "CAST", "dev", 50.0, 0.3, np.nan, 5.0),    # feature missing
+        ("r00008", "C:0.6;D:0.4", "C-D", "d5", "CAST", "dev", 80.0, 0.6, 4.0, 5.0),
+        ("r00009", "A:0.1;D:0.9", "A-D", "d5", "CAST", "dev", 90.0, 0.2, 5.0, 5.0),
+    ]
+    return pd.DataFrame(rows, columns=DATASET_COLUMNS)
+
+
+def toy_pool(n: int = 60, d: int = 3, top_pct: float = 10.0, seed: int = 0):
+    """Scaled features and a smooth target with a few high values; returns (X, pool table)."""
+    rng = np.random.default_rng(seed)
+    X = rng.random((n, d))
+    y = 300 + 200 * np.sin(3 * X[:, 0]) + 150 * X[:, 1] ** 2 - 80 * X[:, 2] + rng.normal(0, 5, n)
+    is_top, _ = top_set(y, top_pct)
+    table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, n + 1)], "y_oracle": y, "is_top": is_top})
+    return X, table
+
+
+def simulate(X, y, strategies, **overrides):
+    settings = {"n_init": 4, "budget": 9, "n_seeds": 2, "seed": 7, "acq_mc_samples": 32}
+    settings.update(overrides)
+    oracle = Oracle(y)
+    sim = run_simulation(X, oracle, strategies=strategies, features=[f"f{i}" for i in range(X.shape[1])], **settings)
+    return sim, oracle
+
+
+# ------------------------------------------------------------------ pool
+
+
+def test_pool_merges_filters_excludes_and_orders():
+    pool = build_bo_pool(toy_dataset(), FEATURES, {"processing": "CAST"}, top_pct=20.0)
+    table = pool.table.set_index("comp_key")
+    assert list(pool.table["comp_key"]) == sorted(pool.table["comp_key"])                 # candidate order
+    assert list(pool.table["candidate_id"]) == ["c0001", "c0002", "c0003", "c0004", "c0005"]
+    assert table.loc["A:0.5;B:0.5", "y_oracle"] == 120.0                                  # median, CAST only
+    assert table.loc["A:0.5;B:0.5", "n_records"] == 3
+    assert table.loc["A:0.5;B:0.5", "y_sd"] == pytest.approx(np.std([100, 120, 200], ddof=1))
+    assert table.loc["A:0.5;B:0.5", "record_ids"] == "r00001;r00002;r00003"
+    assert table.loc["A:0.5;B:0.5", "dois"] == "d1;d2"
+    assert np.isnan(table.loc["A:0.1;D:0.9", "y_sd"])                                      # one record
+    assert pool.n_records == 8 and pool.records_by_role == {"dev": 6, "test": 2}          # test records are used
+    assert pool.excluded[["comp_key", "reason", "missing_columns"]].values.tolist() == [
+        ["B:0.9;D:0.1", "feature_missing", "f2"]]
+    assert pool.features == ["f1", "f2"] and pool.dropped_constant == ["f3"]
+    assert pool.X.min(axis=0).tolist() == [0.0, 0.0] and pool.X.max(axis=0).tolist() == [1.0, 1.0]
+    assert pool.scaling == {"f1": [0.1, 0.9], "f2": [1.0, 5.0]}
+    # K = ceil(20% of 5) = 1, but two candidates tie at the threshold
+    assert (pool.top["K"], pool.top["K_actual"], pool.top["threshold"]) == (1, 2, 300.0)
+    assert set(pool.table.loc[pool.table["is_top"], "comp_key"]) == {"A:0.2;C:0.8", "B:0.3;C:0.7"}
+
+
+def test_pool_features_must_agree_within_a_composition():
+    data = toy_dataset()
+    data.loc[data["record_id"].eq("r00002"), "f1"] = 0.15
+    with pytest.raises(AssertionError, match="f1"):
+        build_bo_pool(data, FEATURES, {"processing": "CAST"}, top_pct=20.0)
+
+
+def test_pool_rejects_categorical_features():
+    with pytest.raises(TypeError, match="processing"):
+        build_bo_pool(toy_dataset(), [*FEATURES, "processing"], {}, top_pct=20.0)
+
+
+def test_top_set_is_exact_and_keeps_ties():
+    is_top, info = top_set(np.arange(200, dtype=float), 5.0)
+    assert info["K"] == 10 and is_top.sum() == 10                     # 5% of 200 is 10, not 11
+    is_top, info = top_set([1.0, 2.0, 3.0, 3.0, 3.0], 20.0)
+    assert (info["K"], info["K_actual"], info["threshold"]) == (1, 3, 3.0)
+
+
+# ----------------------------------------------------- shared initial designs
+
+
+def test_no_repeats_and_shared_initial_designs(monkeypatch):
+    """Without torch: the random baseline plus two deterministic test strategies."""
+    monkeypatch.setitem(bo_sim.SELECTORS, "first", lambda X, chosen, y_obs, remaining, **_: (int(remaining[0]), None))
+    monkeypatch.setitem(bo_sim.SELECTORS, "last", lambda X, chosen, y_obs, remaining, **_: (int(remaining[-1]), None))
+    X, table = toy_pool(n=25)
+    sim, oracle = simulate(X, table["y_oracle"], ["random", "first", "last"], n_init=5, budget=15, n_seeds=4)
+    raw = sim.raw
+    designs = initial_designs(25, 5, 4, 7)
+    for s in range(4):
+        runs = raw.loc[raw["seed"].eq(s)]
+        for name, run in runs.groupby("strategy"):
+            assert run["candidate"].is_unique and len(run) == 15
+            assert run["candidate"].iloc[:5].tolist() == designs[s].tolist()
+            assert run["phase"].tolist() == ["init"] * 5 + ["search"] * 10
+    assert oracle.log == raw["candidate"].tolist()                    # every reveal is a chosen candidate
+    assert sim.n_fits == 0
+
+
+# ------------------------------------------------------ random vs analytic
+
+
+def test_analytic_random_by_hand():
+    a = analytic_random(4, 1, 2)
+    assert a == {"n_top_found": 0.5, "found_any": 0.5, "first_hit": 2.5}
+    assert analytic_random(10, 2, 0)["found_any"] == 0.0
+
+
+def test_random_selection_matches_the_analytic_expectation():
+    X, table = toy_pool(n=60, top_pct=10.0)
+    assert table["is_top"].sum() == 6
+    sim, _ = simulate(X, table["y_oracle"], ["random"], n_init=5, budget=20, n_seeds=3000, seed=11)
+    trajectories = trajectory_table(sim.raw, table)
+    summary = summarize_bo(trajectories, n_candidates=60, n_top=6, budget=20, report_at=[5, 10], strategies=["random"])
+    s = summary["summary"]
+    assert s["n"].tolist() == [5, 10, 20]
+    assert np.max(np.abs(s["found_any_rate"] - s["random_analytic_found_any"])) <= 0.02
+    assert np.max(np.abs(s["n_top_found_mean"] - s["random_analytic_n_top_found"])) <= 0.05
+
+
+def test_summary_metrics_by_hand():
+    y = np.array([1, 2, 3, 4, 5, 6, 7, 8, 100, 90], dtype=float)
+    table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, 11)], "y_oracle": y, "is_top": y >= 90})
+    picks = {("random", 0): [0, 1, 2, 3], ("random", 1): [0, 8, 1, 2], ("x", 0): [0, 1, 8, 9], ("x", 1): [9, 0, 1, 2]}
+    raw = pd.DataFrame([{"strategy": k[0], "seed": k[1], "step": i + 1, "phase": "init" if i < 1 else "search",
+                         "candidate": c, "y": y[c]} for k, cs in picks.items() for i, c in enumerate(cs)])
+    trajectories = trajectory_table(raw, table)
+    assert trajectories.loc[trajectories["strategy"].eq("x") & trajectories["seed"].eq(0), "n_top_found"].tolist() == [0, 0, 1, 2]
+    assert trajectories.loc[trajectories["strategy"].eq("x") & trajectories["seed"].eq(1), "best_so_far"].tolist() == [90] * 4
+    out = summarize_bo(trajectories, n_candidates=10, n_top=2, budget=4, report_at=[2, 9], strategies=["random", "x"])
+    assert out["points"] == [2, 4]                                     # values above the budget are dropped
+    x = next(s for s in out["strategies"] if s["strategy"] == "x")
+    r = next(s for s in out["strategies"] if s["strategy"] == "random")
+    # target = K * budget / N = 0.8; mean curve of x: 0.5, 0.5, 1.0, 1.5 -> reached at n = 3
+    assert x["n_to_match_random"] == 3 and x["saving_pct"] == pytest.approx(25.0)
+    assert (x["d_pos"], x["d_zero"], x["d_neg"], x["d_mean"]) == (1, 1, 0, 1.0)
+    assert x["first_hit_median"] == 2.0 and x["first_hit_censored"] == 0
+    assert r["first_hit_median"] is None and r["first_hit_censored"] == 1     # median falls on a censored seed
+    assert out["paired"]["d"].tolist() == [2, 0]
+
+
+# ------------------------------------------------- GP strategies (torch)
+
+
+@pytest.fixture(scope="module")
+def gp_reference():
+    X, table = toy_pool(n=30, d=3, seed=3)
+    sim, oracle = simulate(X, table["y_oracle"].to_numpy(), ["random", "gp_mean", "gp_qlognei"])
+    return {"X": X, "y": table["y_oracle"].to_numpy(), "sim": sim, "oracle": oracle}
+
+
+@pytest.mark.bo
+def test_strategies_never_receive_the_pool_values():
+    allowed = {"X", "chosen", "y_obs", "remaining", "rng", "fit_seed", "acq_mc_samples", "_"}
+    for name, selector in bo_sim.SELECTORS.items():
+        params = set(inspect.signature(selector).parameters)
+        assert params <= allowed, (name, params - allowed)
+
+
+@pytest.mark.bo
+def test_gp_strategies_do_not_peek(gp_reference):
+    """Values of candidates that no run revealed become NaN; only the oracle keeps the rest."""
+    ref = gp_reference["sim"].raw
+    masked = np.full_like(gp_reference["y"], np.nan)
+    revealed = ref["candidate"].unique()
+    masked[revealed] = gp_reference["y"][revealed]
+    sim, oracle = simulate(gp_reference["X"], masked, ["random", "gp_mean", "gp_qlognei"])
+    pd.testing.assert_frame_equal(sim.raw, ref)
+    assert oracle.log == ref["candidate"].tolist()
+    shared = ref.loc[ref["phase"].eq("init")].groupby("seed")
+    for _, part in shared:
+        firsts = part.groupby("strategy")["candidate"].apply(list)
+        assert all(v == firsts.iloc[0] for v in firsts)
+    assert ref.groupby(["strategy", "seed"])["candidate"].apply(lambda c: c.is_unique).all()
+
+
+@pytest.mark.bo
+def test_gp_strategies_are_deterministic(gp_reference):
+    sim, _ = simulate(gp_reference["X"], gp_reference["y"], ["random", "gp_mean", "gp_qlognei"])
+    pd.testing.assert_frame_equal(sim.raw, gp_reference["sim"].raw)
+    pd.testing.assert_frame_equal(sim.hyperparameters, gp_reference["sim"].hyperparameters)
+    assert sim.n_fits == gp_reference["sim"].n_fits == 2 * 2 * (9 - 4)
+
+
+# ------------------------------------------------------------ end to end
+
+
+@pytest.mark.bo
+@pytest.mark.slow
+def test_bo_step_end_to_end(tmp_path):
+    """prepare hv -> bo -> report in a temporary ROOT with a small bo block: status-only output
+    before prepare, then the files, the 05_bo reports, figure 4 and the notebook check."""
+    from mpeaml import bo, paths, prepare, report
+    from mpeaml import reporting as rp
+    from mpeaml.config import resolve_config
+    from mpeaml.fetch import raw_path
+    from mpeaml.fileio import json_problems, read_csv, read_json
+
+    source = raw_path(resolve_config())
+    if not source.is_file():
+        pytest.skip("raw data not fetched (python -m mpeaml.fetch)")
+    configs = tmp_path / "configs"                       # the notebook check reads the config by name
+    configs.mkdir()
+    shutil.copyfile(paths.ROOT / "configs" / "default.yaml", configs / "default.yaml")
+    fast = (paths.ROOT / "configs" / "fast.yaml").read_text(encoding="utf-8")
+    assert "bo: {n_seeds: 3, budget: 20}" in fast
+    (configs / "fast.yaml").write_text(fast.replace(
+        "bo: {n_seeds: 3, budget: 20}", "bo: {n_seeds: 2, budget: 13, report_at: [12, 30], acq_mc_samples: 32}"),
+        encoding="utf-8")
+    cfg = resolve_config(configs / "fast.yaml")
+    target = tmp_path / cfg["data"]["raw_file"]
+    target.parent.mkdir(parents=True)
+    shutil.copyfile(source, target)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paths, "ROOT", tmp_path)
+        folder = paths.bo_dir("hv")
+        folder.mkdir(parents=True)
+        (folder / "bo_pool.csv").write_text("stale\n", encoding="utf-8")
+        early = bo.run(cfg, ["hv"])
+        assert early["status"] == "not_ready" and sorted(p.name for p in folder.iterdir()) == ["bo.json"]
+        assert bo.run(cfg, ["e_exp"])["status"] == "skipped"
+
+        prepare.run(cfg, "csv", ["hv"])
+        record = bo.run(cfg, ["hv"])
+        saved = read_json(folder / "bo.json")
+        assert record["status"] == "completed" and saved == record and json_problems(saved) == []
+        assert saved["task_fingerprint"] == read_json(tmp_path / "runs" / "hv" / "task.json")["task_fingerprint"]
+        assert saved["n_fits"] == 2 * 2 * (13 - 10) and saved["report_points"] == [12, 13]
+        trajectories = read_csv(folder / "bo_trajectories.csv")
+        assert len(trajectories) == 3 * 2 * 13
+        assert trajectories.groupby(["strategy", "seed"])["candidate_id"].apply(lambda c: c.is_unique).all()
+        pool = read_csv(folder / "bo_pool.csv")
+        assert pool["candidate_id"].is_unique and pool["is_top"].sum() == saved["pool"]["K_actual"]
+        assert saved["pool"]["records_by_role"].keys() == {"dev", "test"}
+
+        report.run(cfg, ["hv"])
+        text = (tmp_path / "reports" / rp.report_file("05_bo")).read_text(encoding="utf-8")
+        assert "Table 1 Strategies" in text and saved["run_id"] in text
+        assert (tmp_path / "figures" / "readme" / "fig4_bo_retrospective.png").is_file()
+        assert len(list((tmp_path / "figures" / "05_bo").glob("*.png"))) == 4
+        identity = rp.read_bo_identity(tmp_path / "reports" / rp.report_file("summary"))
+        assert identity["run_id"] == saved["run_id"] and identity["status"] == "completed"
+        _, check = rp.notebook_results("05_bo_retrospective")
+        assert check.ok, check.problems()
+        assert math.isfinite(saved["analytic_random"]["target_n_top_found"])
