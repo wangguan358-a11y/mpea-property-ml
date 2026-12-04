@@ -13,6 +13,7 @@ import pytest
 
 from mpeaml import paths, report
 from mpeaml.config import resolve_config
+from mpeaml.fileio import CODE_COMMIT_ENV
 from mpeaml.reporting import ReadmeBlockError, Results, TaskResult, reference_only, update_readme_blocks
 
 README = """# T
@@ -81,11 +82,59 @@ def test_update_readme_needs_a_clean_tree_and_recorded_results(tmp_path):
     assert len(problems) == 1 and "uncommitted change" in problems[0] and "notes.txt" in problems[0]
 
 
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_code_commit_outside_git_comes_only_from_a_valid_build_argument(tmp_path, monkeypatch):
+    from mpeaml.fileio import code_commit, git_code_commit
+
+    monkeypatch.delenv(CODE_COMMIT_ENV, raising=False)
+    assert code_commit(tmp_path) is None
+    for value in (SHA, f"{SHA}-dirty", f" {SHA}\n"):
+        monkeypatch.setenv(CODE_COMMIT_ENV, value)
+        assert code_commit(tmp_path) == value.strip() and git_code_commit(tmp_path) is None
+    for value in ("", "HEAD", SHA[:7], SHA.upper(), f"{SHA}-modified"):
+        monkeypatch.setenv(CODE_COMMIT_ENV, value)
+        assert code_commit(tmp_path) is None, value
+
+
+@pytest.mark.skipif(GIT is None, reason="git is not installed")
+def test_git_wins_over_the_build_argument(tmp_path, monkeypatch):
+    from mpeaml.fileio import code_commit, git_code_commit
+
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "README.md").write_text(README, encoding="utf-8")
+    _git(tmp_path, "add", "README.md")
+    _git(tmp_path, "commit", "-q", "-m", "init")
+    monkeypatch.setenv(CODE_COMMIT_ENV, SHA)
+    assert code_commit(tmp_path) == git_code_commit(tmp_path) != SHA
+
+
+def test_update_readme_is_refused_with_the_build_argument_outside_git(tmp_path, monkeypatch):
+    monkeypatch.setenv(CODE_COMMIT_ENV, SHA)
+    problems = report.readme_update_problems(tmp_path, _results(SHA), SHA)
+    assert len(problems) == 1 and "not a git checkout" in problems[0] and CODE_COMMIT_ENV in problems[0]
+
+
+def test_run_all_updates_the_readme_only_from_a_git_checkout(monkeypatch):
+    from mpeaml import run_all
+
+    planned = []
+    monkeypatch.setattr(run_all, "run_steps", lambda steps, root: planned.append(steps) or 0)
+    args = SimpleNamespace(config=None, tasks=["e_exp"], log_level="INFO", source="csv", notebooks=False)
+    for commit, expected in ((None, False), (SHA, True)):
+        monkeypatch.setattr(run_all, "git_code_commit", lambda root, commit=commit: commit)
+        assert run_all._main(args) == 0                      # outside git the run still completes
+        report_step = next(s for s in planned[-1] if s.name == "report")
+        assert ("--update-readme" in report_step.args) is expected
+
+
 def test_refused_update_writes_nothing(tmp_path, monkeypatch):
     """report.run with update_readme stops before any figure, report or README change."""
     cfg = resolve_config()
     (tmp_path / "README.md").write_text(README, encoding="utf-8")
     monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.delenv(CODE_COMMIT_ENV, raising=False)       # set in the Docker image
     with pytest.raises(ReadmeBlockError, match="unrecorded"):
         report.run(cfg, ["e_exp"], update_readme=True)
     assert not (tmp_path / "figures").exists() and not (tmp_path / "reports").exists()

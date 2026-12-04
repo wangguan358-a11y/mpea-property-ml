@@ -12,7 +12,8 @@ in runs/logs/. The elapsed time of every step is shown; when a step fails, run_a
 prints the commands to resume from that step.
 
 The README results block is updated only with the production config (configs/default.yaml):
-results of other configs are not committed.
+results of other configs are not committed. Outside a git checkout (the Docker image) the README
+is not updated either, and the run still completes.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from .bo_sim import INSTALL_HINT, missing_bo_dependencies
 from .cli import base_parser, close_logging, format_seconds, setup_logging
 from .config import ConfigError, find_config, resolve_config, select_tasks
 from .extras import DB_INSTALL_HINT, missing_db_dependencies
+from .fileio import code_commit, git_code_commit
 from .prepare import SOURCES
 from .reporting import EXAMPLE_PREDICTIONS, PRODUCTION_CONFIG
 
@@ -137,9 +139,15 @@ def _main(args) -> int:
         return 2
     root = paths.ROOT
     production = cfg["config_name"] == PRODUCTION_CONFIG
+    in_git = git_code_commit(root) is not None
     if not production:
         log.info("config '%s' is not the production config: the README results block is not updated, and the "
                  "reports and figures written now must not be committed", cfg["config_name"])
+    elif not in_git:
+        log.warning("the repository root is not a git checkout (Docker, for example): the README blocks are not "
+                    "updated, and the reports and figures written now are for checking, not for committing "
+                    "(committed results come from a git checkout; code_commit: %s)",
+                    code_commit(root) or "unrecorded")
     if args.notebooks and not notebooks(root):
         log.warning("--notebooks: no notebook in %s/; the notebook step is skipped", NOTEBOOK_DIR)
     config = None
@@ -156,7 +164,7 @@ def _main(args) -> int:
                     "simulation) is skipped. Install them with\n  %s\nthen run `python -m mpeaml.bo` "
                     "and `python -m mpeaml.report`. Committed results must include BO.",
                     ", ".join(missing), INSTALL_HINT)
-    steps = plan(args.source, config, args.tasks, args.log_level, update_readme=production,
+    steps = plan(args.source, config, args.tasks, args.log_level, update_readme=production and in_git,
                  run_notebooks=args.notebooks, root=root, with_bo=not missing)
     log.info("steps: %s", " -> ".join(s.name for s in steps))
     return run_steps(steps, root)

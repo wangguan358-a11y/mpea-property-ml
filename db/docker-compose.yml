@@ -6,12 +6,13 @@
 # Usage (from the repository root):
 #   cp .env.example .env                                   # fill in local values
 #   docker compose -f db/docker-compose.yml up -d db       # start the database only
-#   docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres --notebooks
+#   docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres
 #
 # Note: the password goes into DATABASE_URL as it is, so keep to URL-safe characters (letters, digits).
-# Note: the app image has no .git, so runs inside the container record no code_commit.
-#       Committed results are produced by running run_all on the host (CSV mode by default;
-#       PostgreSQL mode is optional).
+# Note: the app image (the root Dockerfile, shared with compose.yaml) has no .git: it records the
+#       build argument MPEAML_CODE_COMMIT as code_commit and never updates the README. Its outputs
+#       go to docker-out/, not to the committed reports/ and figures/. Committed results are
+#       produced by running run_all on the host (CSV mode by default; PostgreSQL mode is optional).
 
 name: mpeaml
 
@@ -36,6 +37,9 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        MPEAML_CODE_COMMIT: ${MPEAML_CODE_COMMIT:-}   # optional: the commit the image is built from
+    image: mpeaml:local
     env_file: ../.env
     environment:
       MPEAML_ROOT: /app                   # repository root for the non-editable install
@@ -50,16 +54,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    volumes:                              # run-time outputs
-      - ../data:/app/data
-      - ../runs:/app/runs
-      - ../models:/app/models
-      - ../reports:/app/reports
-      - ../figures:/app/figures
-      - ../predictions:/app/predictions
-      # Also: keep the notebooks executed with --notebooks and the README results blocks on the host
-      - ../notebooks:/app/notebooks
-      - ../README.md:/app/README.md
+    volumes:                              # run-time outputs, apart from the committed results
+      - ../docker-out/data:/app/data
+      - ../docker-out/runs:/app/runs
+      - ../docker-out/models:/app/models
+      - ../docker-out/predictions:/app/predictions
+      - ../docker-out/reports:/app/reports
+      - ../docker-out/figures:/app/figures
 
 volumes:
   pgdata:

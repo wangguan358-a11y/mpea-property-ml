@@ -3,6 +3,7 @@ data/
 runs/
 models/
 predictions/
+docker-out/
 .env
 *.joblib
 .ipynb_checkpoints/

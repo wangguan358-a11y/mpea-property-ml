@@ -1,14 +1,17 @@
-# Python environment for the optional app service.
-# Built by the app service of db/docker-compose.yml. From the repository root:
-#   docker compose -f db/docker-compose.yml build app
-#   docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres --notebooks
+# Python environment of the pipeline, built by compose.yaml (CSV mode, no database) and by the
+# optional app service of db/docker-compose.yml (PostgreSQL mode). From the repository root:
+#   docker compose build
+#   docker compose run --rm app                                   # fast pipeline (configs/fast.yaml)
+#   docker compose run --rm app python -m mpeaml.run_all          # production config
 #
 # - Dependencies come from the exact pins of requirements-bo.txt (requirements.txt with the db
 #   extra, plus the bo dependencies; how they are made: "Pinned requirements" in docs/development.md).
 # - The package is installed non-editable and the root is given by MPEAML_ROOT=/app.
-# - data/, runs/, models/, reports/, figures/, predictions/, notebooks/ and README.md are mounted at run time.
-# - The image holds no .git, so runs inside the container record no code_commit.
-#   Committed results are made on the host (CSV mode by default).
+# - Outputs (data/, runs/, models/, predictions/, reports/, figures/) are mounted at run time.
+# - The image holds no .git. The build argument MPEAML_CODE_COMMIT (the commit hash the image is
+#   built from, with "-dirty" for uncommitted changes) is recorded as code_commit; without it,
+#   code_commit is unrecorded. The README is never updated in the container: committed results
+#   are made from a git checkout on the host.
 
 FROM python:3.14-slim
 
@@ -40,11 +43,17 @@ RUN pip install --no-deps . \
     && pip check \
     && rm -rf build src/*.egg-info
 
-# Files every step reads from the root (configs, SQL, the example prediction input, notebooks)
+# Files the steps read from the root (configs, SQL, the example prediction input, notebooks), and
+# the tests, so that the image can check itself: python -m mpeaml.fetch && pytest -m "not db"
 COPY configs/ configs/
 COPY db/ db/
 COPY examples/ examples/
 COPY notebooks/ notebooks/
+COPY tests/ tests/
 
-# Prints the usage by default; the compose app service supplies the command to run
+# Last, so that a new commit does not rebuild the layers above
+ARG MPEAML_CODE_COMMIT=""
+ENV MPEAML_CODE_COMMIT=${MPEAML_CODE_COMMIT}
+
+# Prints the usage by default; compose.yaml supplies the command to run
 CMD ["python", "-m", "mpeaml.run_all", "--help"]

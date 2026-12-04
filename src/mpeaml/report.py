@@ -26,7 +26,7 @@ from . import paths, plots
 from .cli import base_parser, close_logging, setup_logging, timed
 from .config import ConfigError, resolve_config, select_tasks
 from .export import model_card
-from .fileio import code_commit, now_iso, read_joblib, working_tree_changes
+from .fileio import CODE_COMMIT_ENV, code_commit, git_code_commit, now_iso, read_joblib, working_tree_changes
 from .importance import FAMILY_LABELS
 from .models import is_control
 from .reporting import (
@@ -267,12 +267,16 @@ def write_model_cards(results: Results) -> list[Path]:
 
 def readme_update_problems(root: Path, results: Results, report_commit: str | None) -> list[str]:
     """Why the README blocks must not be written now: the code commit is unrecorded
-    (ROOT outside git, or results made outside git), the results come from uncommitted code, or
+    (ROOT outside git, or results made outside git) or comes from MPEAML_CODE_COMMIT outside a git
+    checkout (Docker), the results come from uncommitted code, or
     the git working tree has uncommitted or untracked changes. Empty when the update may go ahead."""
     problems = []
     if report_commit is None:
         problems.append("code_commit is unrecorded: the repository root is not the top level of a git repository "
                         "(or git is not installed)")
+    elif git_code_commit(root) is None:
+        problems.append(f"the repository root is not a git checkout (code_commit {report_commit} comes from "
+                        f"{CODE_COMMIT_ENV}, e.g. in Docker): the README is updated only from a git checkout")
     deliverables = results.deliverables
     if deliverables is not None and not deliverables.get("code_commit"):
         problems.append("code_commit of the evaluate results (runs/deliverables.json) is unrecorded: they were made "

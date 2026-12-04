@@ -7,6 +7,7 @@ import json
 import math
 import os
 import platform
+import re
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
@@ -31,6 +32,10 @@ SOFTWARE_PACKAGES = (
 )
 # Changes under these paths mark the code commit as dirty.
 CODE_PATHS = ("src", "configs", "db", "pyproject.toml", "requirements.txt")
+# Code commit of a checkout without git metadata (the Docker image: a build argument). Read only
+# when ROOT is not a git repository; a value that is not a full commit hash is ignored.
+CODE_COMMIT_ENV = "MPEAML_CODE_COMMIT"
+_COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}(-dirty)?")
 
 
 def now_iso() -> str:
@@ -282,6 +287,12 @@ def software_versions(packages: Iterable[str] = SOFTWARE_PACKAGES) -> dict[str, 
 
 
 def code_commit(root: str | os.PathLike[str] = ROOT) -> str | None:
+    """git_code_commit; outside git, the MPEAML_CODE_COMMIT value (Docker build argument) when
+    it is a full commit hash; else None."""
+    return git_code_commit(root) or env_code_commit()
+
+
+def git_code_commit(root: str | os.PathLike[str] = ROOT) -> str | None:
     """HEAD of the git repository at `root`, with '-dirty' if CODE_PATHS have uncommitted
     or untracked changes; None if git is missing or `root` is not a repository top level."""
     try:
@@ -293,6 +304,12 @@ def code_commit(root: str | os.PathLike[str] = ROOT) -> str | None:
     if top is None or head is None or Path(top).resolve() != Path(root).resolve():
         return None
     return head if status == "" else f"{head}-dirty"
+
+
+def env_code_commit() -> str | None:
+    """MPEAML_CODE_COMMIT when it is a 40-character commit hash (optionally '-dirty'), else None."""
+    value = os.environ.get(CODE_COMMIT_ENV, "").strip()
+    return value if _COMMIT_PATTERN.fullmatch(value) else None
 
 
 def working_tree_changes(root: str | os.PathLike[str] = ROOT) -> list[str] | None:
