@@ -2,11 +2,11 @@
 
 - spec_version: `2.2`
 - Config: `default`
-- code_commit (code that made the results): `8b53bc32c90b7c5a87285662240cb028f2e676bb`
+- code_commit (code that made the results): `75831f60f93175b9d1eb19326fee6cabaa120aaa`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (evaluate): `20261201T212711Z`
-- Results created (UTC): 2026-12-01T21:27:11+00:00
-- Report created (UTC): 2026-12-02T03:54:50+00:00 (code_commit `522e1408c2dc8949fa8dda239d4f23f4163feaeb`)
+- run_id (evaluate): `20261204T080134Z`
+- Results created (UTC): 2026-12-04T08:01:34+00:00
+- Report created (UTC): 2026-12-04T08:20:07+00:00 (code_commit `75831f60f93175b9d1eb19326fee6cabaa120aaa`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## All steps at a glance
@@ -46,8 +46,8 @@ Box plots of the outer-fold MAE (models vs the floor) are in `02_model_selection
 
 ## Bayesian optimization (retrospective simulation)
 
-- In 50 experiments, GP + qLogNEI (BO) found on average 8.50 of the target compositions (top 5%, 12); random selection found 2.80 in simulation, 2.65 expected analytically. It reached random selection's expected yield of 50 experiments after 19 (62% fewer experiments). In this pool, the descriptors and the GP focused the experiments on the target compositions.
-- Paired by seed (same initial designs), the difference d in targets found, GP + qLogNEI (BO) minus random selection: d > 0 for 30 seeds, d = 0 for 0, d < 0 for 0 (mean 5.70, median 6.00). d > 0 for a majority of seeds, so the advantage does not rest on a few lucky starts. Seeds differ only in the initial designs; no significance test is made.
+- In 50 experiments, GP + qLogNEI (BO) found on average 8.47 of the target compositions (top 5%, 12); random selection found 2.80 in simulation, 2.65 expected analytically. It reached random selection's expected yield of 50 experiments after 19 (62% fewer experiments). In this pool, the descriptors and the GP focused the experiments on the target compositions.
+- Paired by seed (same initial designs), the difference d in targets found, GP + qLogNEI (BO) minus random selection: d > 0 for 30 seeds, d = 0 for 0, d < 0 for 0 (mean 5.67, median 6.00). d > 0 for a majority of seeds, so the advantage does not rest on a few lucky starts. Seeds differ only in the initial designs; no significance test is made.
 
 ## Next steps
 
@@ -60,12 +60,12 @@ Each display notebook first checks this table against the files in `runs/` (`tas
 
 | task_id | task_fingerprint | run_id | config |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261201T212711Z` | `default` |
-| `ys` | `2d4e2a41dc62f62b05cd3ae00ea7e50e759a11aec1305a966ac0c8aa2735f1d1` | `20261201T212711Z` | `default` |
-| `uts_t` | `18087cd9b0d6ddf6ea892c282864920830977d464b54eada93f026b4b86e48e3` | `20261201T212711Z` | `default` |
-| `elong_t` | `516a90aeb3716b0b91140fb927323ad519f0c9bf0cf2bc9c85f92ce1258edcb1` | `20261201T212711Z` | `default` |
-| `ys_ht` | `81fa187b98be081c9120368db9182b7033cfa5826f6bae3d258c47dad5fbc61a` | `20261201T212711Z` | `default` |
-| `e_exp` | `4579842fe7702931d27ec6658892772f77e2b1c55070c7ac0856ca8f9753a395` | `20261201T212711Z` | `default` |
+| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261204T080134Z` | `default` |
+| `ys` | `2d4e2a41dc62f62b05cd3ae00ea7e50e759a11aec1305a966ac0c8aa2735f1d1` | `20261204T080134Z` | `default` |
+| `uts_t` | `18087cd9b0d6ddf6ea892c282864920830977d464b54eada93f026b4b86e48e3` | `20261204T080134Z` | `default` |
+| `elong_t` | `516a90aeb3716b0b91140fb927323ad519f0c9bf0cf2bc9c85f92ce1258edcb1` | `20261204T080134Z` | `default` |
+| `ys_ht` | `81fa187b98be081c9120368db9182b7033cfa5826f6bae3d258c47dad5fbc61a` | `20261204T080134Z` | `default` |
+| `e_exp` | `4579842fe7702931d27ec6658892772f77e2b1c55070c7ac0856ca8f9753a395` | `20261204T080134Z` | `default` |
 
 ## Identifiers for checking (BO)
 
@@ -73,6 +73,6 @@ Notebook 05 first checks this table against `run_id` and `task_fingerprint` of `
 
 | task_id | task_fingerprint | run_id (bo) | status |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261201T213628Z` | `completed` |
+| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261204T080637Z` | `completed` |
 
 _Data source: Borg, C. K. H. et al. Expanded dataset of mechanical properties and observed phases of multi-principal element alloys. Scientific Data 7, 430 (2020). https://doi.org/10.1038/s41597-020-00768-9 (Apache-2.0)._
