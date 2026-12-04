@@ -20,6 +20,14 @@ from .evaluation import importance_ready
 from .bo import readme_bo_line
 
 
+PROPERTY_NAMES = {   # first column of the results table: (Japanese, English); other tasks show their id
+    "hv": ("ビッカース硬さ", "Vickers hardness"),
+    "ys": ("降伏強さ", "Yield strength"),
+    "uts_t": ("引張強さ", "Tensile strength"),
+    "elong_t": ("伸び", "Elongation"),
+    "ys_ht": ("高温降伏強さ", "High-temperature yield strength"),
+    "e_exp": ("ヤング率", "Young’s modulus"),
+}
 BASE_REFERENCE_JA = {"physics_rom_e": "物理基準", "reference_rt": "室温の値"}
 BASE_REFERENCE_LONG_JA = {"physics_rom_e": "混合則のヤング率", "reference_rt": "同じ合金状態の室温の耐力"}
 MODE_TEXT_JA = {"direct": "直接", "delta": "{ref}からの残差", "ratio": "{ref}との比"}
@@ -56,11 +64,13 @@ def readme_rows(results: Results) -> list[dict]:
         info, s, e = t.info, t.selection, t.evaluation
         l1 = (e or {}).get("layer1") or {}
         task = L(f"`{t.task_id}`（{t.unit}）", f"`{t.task_id}` ({t.unit})")
+        prop = L(*PROPERTY_NAMES[t.task_id]) if t.task_id in PROPERTY_NAMES else f"`{t.task_id}`"
         if s is None:
             status = L("モデル化しない", "not ready") if t.prepared and not t.ready else L("未学習", "not trained")
-            rows.append({"task": task, "model": status})
+            rows.append({"property": prop, "task": task, "model": status})
             continue
         rows.append({
+            "property": prop,
             "task": task,
             "records": f"{integer(info['eligibility_summary']['n_eligible'])} / {integer(info['split']['n_eligible_groups'])}",
             "model": final_model_text(t),
@@ -77,7 +87,7 @@ def readme_rows(results: Results) -> list[dict]:
 
 
 README_COLUMNS = (
-    ("task", ("タスク（単位）", "Task (unit)")), ("records", ("レコード / グループ", "Records / groups")),
+    ("property", ("物性名", "Physical properties")), ("task", ("タスク（単位）", "Task (unit)")), ("records", ("レコード / グループ", "Records / groups")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
     ("test", ("テスト MAE", "Test MAE")), ("test_r2", ("テスト R²", "Test R²")), ("baseline", ("基準の MAE", "Baseline MAE")),
     ("improvement", ("改善率", "Improvement")), ("passes", ("基準との比較に合格", "Passes baseline check")),

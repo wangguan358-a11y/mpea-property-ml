@@ -130,6 +130,20 @@ def test_literature_rows_name_configured_tasks_and_render_without_results():
     assert "context, not a ranking" not in block                               # no split ratios, no comparison text
 
 
+def test_results_table_names_the_property_of_every_configured_task():
+    from mpeaml import reporting as rp
+    from mpeaml.reporting.readme import PROPERTY_NAMES, README_COLUMNS
+
+    assert set(PROPERTY_NAMES) == set(resolve_config()["tasks"])
+    assert [key for key, _ in README_COLUMNS[:2]] == ["property", "task"]
+    rows = [{"property": rp.L(*PROPERTY_NAMES["hv"]), "task": "`hv` (HV)"}]
+    assert rp.md_table(rows, README_COLUMNS).startswith("| Physical properties | Task (unit) |")
+    with rp.readme_language("ja"):
+        rows = [{"property": rp.L(*PROPERTY_NAMES["hv"]), "task": "`hv`（HV）"}]
+        assert rp.md_table(rows, README_COLUMNS).startswith("| 物性名 | タスク（単位） |")
+        assert "| ビッカース硬さ | `hv`（HV） |" in rp.md_table(rows, README_COLUMNS)
+
+
 def test_readme_language_switches_texts_and_headers():
     from mpeaml import reporting as rp
 
