@@ -31,14 +31,14 @@ Small, clustered literature data make it easy to fool yourself; each rule below 
 ## Key results
 
 <!-- results:start -->
-| Task (unit) | Records / groups | Final model | CV MAE ± SD | CV R² | Test MAE | Test R² | Baseline MAE | Improvement | Passes baseline check |
+| Task | Task (unit) | Records / groups | Final model | CV MAE ± SD | CV R² | Test MAE | Test R² | Baseline MAE | Improvement | Passes baseline check |
 |---|---|---|---|---|---|---|---|---|---|
-| `hv` (HV) | 365 / 286 | Extra Trees (direct, engineered features) | 72.0 ± 14.0 | 0.70 ± 0.09 | 69.1 | 0.67 | 163 (mean) | +57.6% | yes |
-| `ys` (MPa) | 1034 / 388 | Extra Trees (direct, original features) | 230 ± 30.5 | 0.69 ± 0.06 | 182 | 0.76 | 415 (mean) | +56.1% | yes |
-| `uts_t` (MPa) | 288 / 98 | GP (direct, original features) | 223 ± 27.2 | 0.18 ± 0.15 | 218 | -0.29 | 252 (mean) | +13.4% | yes |
-| `elong_t` (%) | 284 / 83 | LightGBM untuned (direct, engineered features) | 16.8 ± 3.11 | 0.16 ± 0.24 | 12.5 | 0.13 | 18.7 (mean) | +33.1% | yes |
-| `ys_ht` (MPa) | 285 / 83 | Extra Trees (ratio to room-temperature value, grouped features) | 109 ± 19.4 | 0.78 ± 0.09 | 136 | 0.70 | 690 (room-temperature value) | +80.3% | yes |
-| `e_exp` (GPa) | 109 / 50 | Extra Trees (residual on physics baseline, original features) | 23.2 ± 7.35 | 0.45 ± 0.43 | 16.2 | -1.28 | 35.0 (physics baseline) | +53.6% | yes |
+| Vickers hardness / ビッカース硬さ | `hv` (HV) | 365 / 286 | Extra Trees (direct, engineered features) | 72.0 ± 14.0 | 0.70 ± 0.09 | 69.1 | 0.67 | 163 (mean) | +57.6% | yes |
+| Yield strength / 降伏強さ | `ys` (MPa) | 1034 / 388 | Extra Trees (direct, original features) | 230 ± 30.5 | 0.69 ± 0.06 | 182 | 0.76 | 415 (mean) | +56.1% | yes |
+| Tensile strength / 引張強さ | `uts_t` (MPa) | 288 / 98 | GP (direct, original features) | 223 ± 27.2 | 0.18 ± 0.15 | 218 | -0.29 | 252 (mean) | +13.4% | yes |
+| Elongation / 伸び | `elong_t` (%) | 284 / 83 | LightGBM untuned (direct, engineered features) | 16.8 ± 3.11 | 0.16 ± 0.24 | 12.5 | 0.13 | 18.7 (mean) | +33.1% | yes |
+| High-temperature yield strength / 高温降伏強さ | `ys_ht` (MPa) | 285 / 83 | Extra Trees (ratio to room-temperature value, grouped features) | 109 ± 19.4 | 0.78 ± 0.09 | 136 | 0.70 | 690 (room-temperature value) | +80.3% | yes |
+| Young’s modulus / ヤング率 | `e_exp` (GPa) | 109 / 50 | Extra Trees (residual on physics baseline, original features) | 23.2 ± 7.35 | 0.45 ± 0.43 | 16.2 | -1.28 | 35.0 (physics baseline) | +53.6% | yes |
 
 **Final model**: model, target mode and feature set fixed by composition-grouped CV before the test set was opened. **Baseline**: the development mean, or a reference value (the room-temperature yield strength of the same alloy state for `ys_ht`; the rule-of-mixtures modulus for `e_exp`). **CV**: mean ± SD over composition-grouped outer folds (5 repeats × 5 folds); R² is descriptive, selection uses MAE. **Passes baseline check**: fixed before testing — more than 2% better than the baseline in CV, test MAE below the baseline's, every reproducibility check passed. A negative test R² (`uts_t`, `e_exp`) means the squared error exceeds the spread of that test set's values, although the MAE beats the baseline. Units differ by task; the test set is an internal hold-out used once, not prospective validation.
 
