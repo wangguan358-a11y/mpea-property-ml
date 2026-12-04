@@ -32,7 +32,7 @@ Small, clustered literature data make it easy to fool yourself; each rule below 
 
 <!-- results:start -->
 | Task | Task (unit) | Records / groups | Final model | CV MAE ± SD | CV R² | Test MAE | Test R² | Baseline MAE | Improvement | Passes baseline check |
-|---|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|---|
 | Vickers hardness / ビッカース硬さ | `hv` (HV) | 365 / 286 | Extra Trees (direct, engineered features) | 72.0 ± 14.0 | 0.70 ± 0.09 | 69.1 | 0.67 | 163 (mean) | +57.6% | yes |
 | Yield strength / 降伏強さ | `ys` (MPa) | 1034 / 388 | Extra Trees (direct, original features) | 230 ± 30.5 | 0.69 ± 0.06 | 182 | 0.76 | 415 (mean) | +56.1% | yes |
 | Tensile strength / 引張強さ | `uts_t` (MPa) | 288 / 98 | GP (direct, original features) | 223 ± 27.2 | 0.18 ± 0.15 | 218 | -0.29 | 252 (mean) | +13.4% | yes |
