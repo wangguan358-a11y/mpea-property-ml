@@ -1,11 +1,11 @@
 # 02 Model selection and diagnostics
 
-- spec_version: `2.2`
+- [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `bd04a891c118d78db49a28f1291dc1d6315f1c61`
+- code_commit (code that made the results): `8a1cde140694190ea710ec651c1e1da2801f1a37`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Results created (UTC): 2026-12-05T06:19:15+00:00 to 2026-12-05T07:18:50+00:00
-- Report created (UTC): 2026-12-05T07:47:27+00:00 (code_commit `bd04a891c118d78db49a28f1291dc1d6315f1c61`)
+- Results created (UTC): 2026-12-05T12:32:38+00:00 to 2026-12-05T13:28:36+00:00
+- Report created (UTC): 2026-12-05T13:58:26+00:00 (code_commit `8a1cde140694190ea710ec651c1e1da2801f1a37`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Unified metrics and selection

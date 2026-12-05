@@ -1,23 +1,23 @@
 # 01 Data overview and preprocessing
 
-- spec_version: `2.2`
+- [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `bd04a891c118d78db49a28f1291dc1d6315f1c61`
+- code_commit (code that made the results): `8a1cde140694190ea710ec651c1e1da2801f1a37`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Results created (UTC): 2026-12-05T06:11:54+00:00
-- Report created (UTC): 2026-12-05T07:47:27+00:00 (code_commit `bd04a891c118d78db49a28f1291dc1d6315f1c61`)
+- Results created (UTC): 2026-12-05T12:25:03+00:00
+- Report created (UTC): 2026-12-05T13:58:26+00:00 (code_commit `8a1cde140694190ea710ec651c1e1da2801f1a37`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Task status
 
-| task_id | target | unit | base_rule | n_eligible_records | n_eligible_groups | n_dev_groups | n_test_groups | n_folds | n_unique_partitions | evaluation_scope | readiness_reason |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `hv` | `hv` | HV | `null` | 365 | 286 | 228 | 58 | 5 | 5 | `internal_holdout` | random group hold-out |
-| `ys` | `ys` | MPa | `null` | 1034 | 388 | 310 | 78 | 5 | 5 | `internal_holdout` | random group hold-out |
-| `uts_t` | `uts` | MPa | `null` | 288 | 98 | 78 | 20 | 5 | 5 | `internal_holdout` | random group hold-out |
-| `elong_t` | `elongation` | % | `null` | 284 | 83 | 66 | 17 | 5 | 5 | `internal_holdout` | random group hold-out |
-| `ys_ht` | `ys` | MPa | `reference_rt` | 285 | 83 | 66 | 17 | 5 | 5 | `internal_holdout` | random group hold-out |
-| `e_exp` | `e_exp` | GPa | `physics_rom_e` | 109 | 50 | 40 | 10 | 5 | 5 | `internal_holdout` | random group hold-out |
+| task_id | target | unit | base_rule | n_eligible_records | n_eligible_groups | n_dev_groups | n_test_groups | test records / all records | largest composition group / test records | n_folds | n_unique_partitions | evaluation_scope | readiness_reason |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `hv` | `hv` | HV | `null` | 365 | 286 | 228 | 58 | 20.8% | 5.3% | 5 | 5 | `internal_holdout` | random group hold-out |
+| `ys` | `ys` | MPa | `null` | 1034 | 388 | 310 | 78 | 18.7% | 20.7% | 5 | 5 | `internal_holdout` | random group hold-out |
+| `uts_t` | `uts` | MPa | `null` | 288 | 98 | 78 | 20 | 13.5% | 20.5% | 5 | 5 | `internal_holdout` | random group hold-out |
+| `elong_t` | `elongation` | % | `null` | 284 | 83 | 66 | 17 | 13.7% | 17.9% | 5 | 5 | `internal_holdout` | random group hold-out |
+| `ys_ht` | `ys` | MPa | `reference_rt` | 285 | 83 | 66 | 17 | 19.6% | 12.5% | 5 | 5 | `internal_holdout` | random group hold-out |
+| `e_exp` | `e_exp` | GPa | `physics_rom_e` | 109 | 50 | 40 | 10 | 58.7% | 81.2% | 5 | 5 | `internal_holdout` | random group hold-out |
 
 ## Data quality and leakage checks
 

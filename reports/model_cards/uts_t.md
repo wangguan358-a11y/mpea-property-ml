@@ -1,8 +1,8 @@
 # Model card: `uts_t` (Ultimate tensile strength (tensile tests only))
 
-- spec_version: `2.2` / config: `default` / run_id: `20261205T071914Z`
-- code_commit: `bd04a891c118d78db49a28f1291dc1d6315f1c61` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-05T07:19:14+00:00
+- spec_version: `2.2` / config: `default` / run_id: `20261205T132844Z`
+- code_commit: `8a1cde140694190ea710ec651c1e1da2801f1a37` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-05T13:28:44+00:00
 
 ## 1. Target property and unit
 
