@@ -17,7 +17,8 @@ from .results import Results, TaskResult
 from .header import unique
 from .selection import split_ratios
 from .evaluation import importance_ready
-from .bo import readme_bo_line
+from .bo import readme_bo_finding, readme_bo_line
+from .posthoc import holdout_limitation, indicative_limitation, readme_posthoc_block, reading_text, test_below_cv_note
 
 
 PROPERTY_NAMES = {   # first column of the results table: (Japanese, English); other tasks show their id
@@ -82,15 +83,17 @@ def readme_rows(results: Results) -> list[dict]:
                            f"{num(l1.get('floor_mae_test'))} ({baseline_text(t)})") if t.has_test else MISSING),
             "improvement": pct(l1.get("mae_improvement_vs_floor_pct")) if t.has_test else MISSING,
             "passes": MISSING if not t.evaluated else (L("はい", "yes") if e["usable"] else L("いいえ", "no")),
+            "reading": reading_text(results, t),
         })
     return rows
 
 
+CHECK_HEADER = ("基準に勝つ（テスト前に固定した判定）", "Beats baseline (check fixed before testing)")
 README_COLUMNS = (
-    ("property", ("物性名", "Physical properties")), ("task", ("タスク（単位）", "Task (unit)")), ("records", ("レコード / グループ", "Records / groups")),
+    ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")), ("records", ("レコード / グループ", "Records / groups")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
     ("test", ("テスト MAE", "Test MAE")), ("test_r2", ("テスト R²", "Test R²")), ("baseline", ("基準の MAE", "Baseline MAE")),
-    ("improvement", ("改善率", "Improvement")), ("passes", ("基準との比較に合格", "Passes baseline check")),
+    ("improvement", ("改善率", "Improvement")), ("passes", CHECK_HEADER), ("reading", ("読み方（事後）", "Reading (post-hoc)")),
 )
 
 
@@ -117,11 +120,11 @@ def reference_only(results: Results) -> list[dict]:
             baseline_en = baseline_text(t)
         out.append({
             "task_id": t.task_id, "improvement": float(improvement), "threshold": float(threshold),
-            "en": (f"`{t.task_id}` passes the baseline check, but its {where_en} MAE ({num(mae)} {t.unit}) is only "
+            "en": (f"`{t.task_id}` beats the baseline (check fixed before testing), but its {where_en} MAE ({num(mae)} {t.unit}) is only "
                    f"{pct(improvement)} better than the {baseline_en} baseline ({num(base)} {t.unit}), short of the "
                    f"{threshold:g}% this project asks of a useful model: the error is still large relative to the "
                    "target, so treat its predictions as indicative only. This note does not change the check."),
-            "ja": (f"`{t.task_id}` は基準との比較に合格したが、{where_ja}の MAE（{num(mae)} {t.unit}）は基準"
+            "ja": (f"`{t.task_id}` はテスト前に固定した判定で基準に勝ったが、{where_ja}の MAE（{num(mae)} {t.unit}）は基準"
                    f"（{num(base)} {t.unit}）より {pct(improvement)} しか良くなく、有用なモデルの目安とした "
                    f"{threshold:g}% に届かない。目的変数に対して誤差がまだ大きいので、予測は参考にとどめる。"
                    "この注記は説明のためで、判定は変えない。"),
@@ -145,14 +148,16 @@ def readme_table_notes(results: Results) -> list[str]:
         "**最終モデル**：テストセットを開く前に、組成でグループ化した CV で決めたモデル・目的変数のモード・特徴量セット。"
         "**基準**：開発側の平均値、または基準値" + (f"（{'；'.join(references)}）" if references else "") + "。"
         f"**CV**：組成でグループ化した外側フォールド（{_fold_counts(results)}）の mean ± SD。R² は記述のためだけで、"
-        f"選定には MAE を使う。**基準との比較に合格**：テストの前に決めた規則で、CV で基準より {tie:g}% を超えて良く、"
-        "テストの MAE が基準より小さく、再現性のチェックをすべて通過したこと。",
+        f"選定には MAE を使う。**{CHECK_HEADER[0]}**：テストの前に決めた規則で、CV で基準より {tie:g}% を超えて良く、"
+        "テストの MAE が基準より小さく、再現性のチェックをすべて通過したこと。**読み方（事後）**：結果を見た後の "
+        "2026-12-05 に加えた報告の規則で、判定は変えない（下の「事後の追加」）。",
         "**Final model**: model, target mode and feature set fixed by composition-grouped CV before the test set was "
         "opened. **Baseline**: the development mean, or a reference value"
         + (f" ({'; '.join(references)})" if references else "") + ". "
         f"**CV**: mean ± SD over composition-grouped outer folds ({_fold_counts(results)}); R² is descriptive, "
-        f"selection uses MAE. **Passes baseline check**: fixed before testing — more than {tie:g}% better "
-        "than the baseline in CV, test MAE below the baseline's, every reproducibility check passed.")
+        f"selection uses MAE. **{CHECK_HEADER[1]}**: more than {tie:g}% better than the baseline in CV, test MAE "
+        "below the baseline's, every reproducibility check passed. **Reading (post-hoc)**: a report rule added on "
+        "2026-12-05 after the results had been seen; it does not change the check (see Post-hoc additions below).")
     if negative:
         text += L(f"テストの R² が負（{names}）なのは、二乗誤差がそのテストセットの値のばらつきより大きいためで、"
                   "MAE では基準を上回っている。",
@@ -160,6 +165,9 @@ def readme_table_notes(results: Results) -> list[str]:
                   "although the MAE beats the baseline.")
     return [text + L("単位はタスクごとに違う。テストセットは同じデータからの内部の保留評価で一度だけ使い、前向きの検証ではない。",
                      " Units differ by task; the test set is an internal hold-out used once, not prospective validation.")]
+
+
+SPEC_VERSION_DOC = "docs/development.md#spec_version"   # from the README
 
 
 def readme_commit(results: Results, report_commit: str | None) -> str | None:
@@ -178,16 +186,19 @@ def readme_block(results: Results, created_at: str, report_commit: str | None) -
     config = ", ".join(configs) or unrecorded
     run, short = d.get("run_id") or none, commit[:7] if commit else unrecorded
     summary = README_REPORT["summary"]
+    below = test_below_cv_note(results)
     lines = [
         md_table(readme_rows(results), README_COLUMNS),
         "",
         *(f"{line}\n" for line in readme_table_notes(results) if results.trained),
+        *([f"{below}\n"] if below else []),
         readme_bo_line(results),
         "",
         L(f"_`python -m mpeaml.report --update-readme` で生成（run `{run}`、コード `{short}`、設定 `{config}`、"
-          f"spec_version `{SPEC_VERSION}`、{created_at[:10]}）。すべての識別子：[{summary}]({summary})（英語）。_",
+          f"[spec_version]({SPEC_VERSION_DOC}) `{SPEC_VERSION}`、{created_at[:10]}）。すべての識別子：[{summary}]({summary})（英語）。_",
           f"_Generated by `python -m mpeaml.report --update-readme` from run `{run}` (code `{short}`, config "
-          f"`{config}`, spec_version `{SPEC_VERSION}`), {created_at[:10]}. All identifiers: [{summary}]({summary})._"),
+          f"`{config}`, [spec_version]({SPEC_VERSION_DOC}) `{SPEC_VERSION}`), {created_at[:10]}. All identifiers: "
+          f"[{summary}]({summary})._"),
     ]
     if any(c != PRODUCTION_CONFIG for c in configs):
         lines += ["", L(f"> **注意：** 本番以外の設定（{', '.join(configs)}）で生成した。コミットしない。",
@@ -259,11 +270,13 @@ def readme_figures_block(results: Results, figures: Mapping[str, Sequence[str]])
               image("readme_fig4", L("戦略ごとの見つけた目標の数と最良値",
                                      "Targets found and best value so far by selection strategy")), "",
               L("鋳造材の硬さのレコードを固定した候補池とし、同じランダムな初期候補から、ランダム、GP の予測が最も高いもの、"
-                "qLogNEI（改善が見込める度合いで選ぶ獲得関数）のいずれかで 1 組成ずつ選んで、見つけた最も硬い組成の数（a、破線はランダム選択の解析的な期待値）と"
+                "qLogNEI（改善が見込める度合いで選ぶ獲得関数）、または事後に加えた 2 つの経験則（Al の原子分率が高い順、VEC が低い順）の"
+                "いずれかで 1 組成ずつ選んで、見つけた最も硬い組成の数（a、破線はランダム選択の解析的な期待値）と"
                 "その時点の最良値（b）を数える。",
                 "Cast-alloy hardness records as a fixed candidate pool: from the same random start, each campaign picks "
-                "one composition at a time — at random, by the highest GP prediction, or by qLogNEI (the expected "
-                "improvement over the best so far) — and counts the "
+                "one composition at a time — at random, by the highest GP prediction, by qLogNEI (the expected "
+                "improvement over the best so far), or by one of two domain rules added post-hoc (highest Al fraction "
+                "first, lowest VEC first) — and counts the "
                 "hardest compositions found (a; dashed: analytic expectation for random) and the best value so far (b)."),
               "", L(f"比較した全構成の外側フォールド MAE の箱ひげ図：[{selection}]({selection})（英語）。",
                     f"Outer-fold box plots of every compared configuration: [{selection}]({selection}).")]
@@ -434,10 +447,11 @@ def readme_literature_block(results: Results) -> str:
 
 
 def readme_limitations_block(results: Results) -> str:
-    """Generated items of the README limitations: the reference-only note."""
-    lang = current_language()
-    return "\n".join(L(f"- **参考扱い。** {row['ja']}", f"- **Indicative only.** {row['en']}") for row in reference_only(results)
-                     if row[lang])
+    """Generated items of the README limitations: the group hold-out with the numbers of the tasks
+    read "CV only", and the tasks read "indicative" with their reason (post-hoc Reading)."""
+    if not results.evaluated:
+        return ""
+    return "\n".join([holdout_limitation(results), *indicative_limitation(results)])
 
 
 def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], created_at: str,
@@ -445,9 +459,11 @@ def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], create
     """Every generated block of the README in the current README language."""
     return {
         "results": readme_block(results, created_at, report_commit),
+        "bo_finding": readme_bo_finding(results),
         "literature": readme_literature_block(results),
         "figures": readme_figures_block(results, figures),
         "learned": readme_learned_block(results),
+        "posthoc": readme_posthoc_block(results),
         "limitations": readme_limitations_block(results),
     }
 

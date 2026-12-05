@@ -3,7 +3,8 @@
     python -m mpeaml.run_all [--source {csv,postgres}] [--config FILE] [--tasks TASK ...] [--notebooks]
 
 fetch -> (load_db, with --source postgres) -> prepare -> train -> evaluate -> predict (the
-example input, --no-log) -> bo -> report -> notebooks (with --notebooks). The bo step
+example input, --no-log) -> bo -> posthoc (analyses added after review; they read the results
+and feed nothing back) -> report -> notebooks (with --notebooks). The bo step
 needs the optional bo dependencies; without them it is skipped with the install command, and
 the results then lack BO, so they must not be committed. Each step runs as
 `python -m mpeaml.<step>` in its own process from the repository root, so the steps pass
@@ -83,6 +84,7 @@ def plan(source: str, config: str | None, tasks: list[str] | None, log_level: st
         Step("predict", _module("predict", "--input", EXAMPLE_INPUT, "--output",
                                 f"predictions/{EXAMPLE_PREDICTIONS}", "--no-log", *common)),
         *([Step("bo", _module("bo", *common))] if with_bo else []),
+        Step("posthoc", _module("posthoc", *common)),
         Step("report", _module("report", *(["--update-readme"] if update_readme else []), *common)),
     ]
     if run_notebooks:

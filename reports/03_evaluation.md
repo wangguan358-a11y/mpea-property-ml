@@ -1,17 +1,17 @@
 # 03 Test evaluation and interpretation
 
-- spec_version: `2.2`
+- [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `bd04a891c118d78db49a28f1291dc1d6315f1c61`
+- code_commit (code that made the results): `8a1cde140694190ea710ec651c1e1da2801f1a37`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (evaluate): `20261205T071914Z`
-- Results created (UTC): 2026-12-05T07:19:14+00:00
-- Report created (UTC): 2026-12-05T07:47:27+00:00 (code_commit `bd04a891c118d78db49a28f1291dc1d6315f1c61`)
+- run_id (evaluate): `20261205T132844Z`
+- Results created (UTC): 2026-12-05T13:28:44+00:00
+- Report created (UTC): 2026-12-05T14:45:50+00:00 (code_commit `0e6881dcbe239b497eeb89af602ddbbab9a9347b`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Test scores and usability
 
-| task_id | floor_control | evaluation_scope | selected | n_test_groups | test_r2 | test_mae | test_rmse | cv_mae ± sd / worst | cv_r2 ± sd | floor_mae_test | mae_improvement_vs_floor_pct | n_groups_improved / n_test_groups | test_position | repro_check | load_check | usable |
+| task_id | floor_control | evaluation_scope | selected | n_test_groups | test_r2 | test_mae | test_rmse | cv_mae ± sd / worst | cv_r2 ± sd | floor_mae_test | mae_improvement_vs_floor_pct | n_groups_improved / n_test_groups | test_position | repro_check | load_check | beats baseline (check fixed before testing) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `hv` | Mean | `internal_holdout` | Extra Trees (direct, engineered) | 58 | 0.67 | 69.1 | 117 | 72.0 ± 14.0 / 105 | 0.70 ± 0.09 | 163 | +57.6% | 46 / 58 | `within_cv_range` | passed | passed | yes |
 | `ys` | Mean | `internal_holdout` | Extra Trees (direct, original) | 78 | 0.76 | 182 | 248 | 230 ± 30.5 / 297 | 0.69 ± 0.06 | 415 | +56.1% | 70 / 78 | `within_cv_range` | passed | passed | yes |
@@ -245,7 +245,7 @@ Reading rules: correlated columns share importance, so families are read first a
 
 ## Conclusions
 
-- Usable models: 6/6: `hv` Extra Trees (direct, engineered), `ys` Extra Trees (direct, original), `uts_t` GP (direct, original), `elong_t` LightGBM untuned (direct, engineered), `ys_ht` Extra Trees (ratio, grouped), `e_exp` Extra Trees (delta, original).
+- Beat the baseline (check fixed before testing): 6/6: `hv` Extra Trees (direct, engineered), `ys` Extra Trees (direct, original), `uts_t` GP (direct, original), `elong_t` LightGBM untuned (direct, engineered), `ys_ht` Extra Trees (ratio, grouped), `e_exp` Extra Trees (delta, original).
 - Of the 6 tasks with a test set, the test MAE did not fall below the floor for 0. Even above the floor, whether a model can screen alloys depends on the error each property can tolerate.
 - Placed in the distribution of the selected scheme's outer-fold MAE, the test MAE is within range for 6 tasks, above the largest for 0 and below the smallest for 0. Read this comparison with care for tasks whose number of test groups lies outside the range of the validation folds (`hv`, `ys`, `e_exp`).
 - Test MAE by input-coverage status: `hv` In 67.9 (52 records), Partial 64.7 (22 records), Strong 146 (2 records); `ys` In 167 (170 records), Partial 301 (22 records), Strong 141 (1 records); `uts_t` In 237 (33 records), Partial 118 (5 records), Strong 102 (1 records); `elong_t` In 12.9 (27 records), Partial 11.4 (7 records), Strong 11.7 (5 records); `ys_ht` In 139 (43 records), Partial 127 (13 records); `e_exp` In 95.5 (7 records), Partial 10.8 (8 records), Strong 5.80 (49 records). The coverage flags are warnings only; no record was removed because of them.

@@ -1234,8 +1234,10 @@ def _importance_bars(ax, part: pd.DataFrame, labels: Sequence[str]) -> None:
 
 # ============================================ retrospective BO
 
-BO_COLORS = {"random": "#7f7f7f", "gp_mean": "#1f77b4", "gp_qlognei": "#d62728"}
-BO_LABELS = {"random": "random (baseline)", "gp_mean": "GP mean (exploit only)", "gp_qlognei": "GP + qLogNEI (BO)"}
+BO_COLORS = {"random": "#7f7f7f", "gp_mean": "#1f77b4", "gp_qlognei": "#d62728", "rule_al": "#2ca02c",
+             "rule_low_vec": "#9467bd"}
+BO_LABELS = {"random": "random (baseline)", "gp_mean": "GP mean (exploit only)", "gp_qlognei": "GP + qLogNEI (BO)",
+             "rule_al": "rule: highest Al first (post-hoc)", "rule_low_vec": "rule: lowest VEC first (post-hoc)"}
 
 
 def _bo_label(strategy: str) -> str:
@@ -1307,49 +1309,14 @@ def fig_bo_pool_distribution(pool: pd.DataFrame | None, threshold: float | None,
     return fig
 
 
-def fig_bo_first_hit(hits: pd.DataFrame | None, *, strategies: Sequence[str], budget: int, n_init: int,
-                     expected_random: float | None) -> Figure:
-    """First experiment that found a target, per strategy and seed (jittered); seeds without a
-    target within the budget are shown separately as censored (x)."""
-    fig, axes = grid(1, 1, panel=(6.4, 0.75 * max(len(strategies), 2) + 1.6))
-    ax = axes[0]
-    if hits is None or hits.empty:
-        empty_panel(ax, "BO first-hit results not available")
-        return fig
-    rng = np.random.default_rng(0)                       # jitter only
-    censored_x = budget + max(2.0, 0.06 * budget)
-    for i, name in enumerate(strategies):
-        h = hits.loc[hits["strategy"].eq(name), "first_hit"].to_numpy(dtype=float)
-        hit, miss = h[~np.isnan(h)], int(np.isnan(h).sum())
-        color = BO_COLORS.get(name, MODEL_COLOR)
-        ax.scatter(hit, i + rng.uniform(-0.18, 0.18, hit.size), s=18, color=color, alpha=0.8, lw=0, zorder=3)
-        if miss:
-            ax.scatter(np.full(miss, censored_x), i + rng.uniform(-0.18, 0.18, miss), s=26, marker="x",
-                       color=color, lw=1.1, zorder=3)
-            ax.text(censored_x, i - 0.3, f"{miss}", fontsize=7, ha="center", color=color)
-    ax.axvline(n_init + 0.5, color=GREY, lw=0.9, ls=":", label="end of initial random designs")
-    if expected_random is not None:
-        ax.axvline(expected_random, color="black", lw=1.0, ls="--",
-                   label=f"random, expected first hit {expected_random:.3g} (no budget limit)")
-    ax.axvline(budget + 0.5, color=LIGHT_GREY, lw=0.8)
-    ax.set_xlim(0, censored_x + 1.5)
-    ticks = [t for t in ax.get_xticks() if 0 <= t <= budget]
-    ax.set_xticks([*ticks, censored_x], [f"{t:g}" for t in ticks] + [f"> {budget}"])
-    ax.set_yticks(range(len(strategies)), [_bo_label(s) for s in strategies], fontsize=8)
-    ax.set_ylim(len(strategies) - 0.5, -0.5)
-    ax.set_xlabel("experiment of the first target (x: none within the budget, censored)")
-    ax.legend(fontsize=7, loc="lower right")
-    ax.set_title(f"First target found, per seed | seeds={hits['seed'].nunique()}", fontsize=10)
-    return fig
-
-
-def fig_bo_paired(paired: pd.DataFrame | None, *, budget: int) -> Figure:
-    """Paired difference d = n_top_found(strategy) - n_top_found(random) at the budget, per seed
-    (same initial designs); one panel per non-random strategy."""
+def fig_bo_paired(paired: pd.DataFrame | None, *, budget: int, reference: str = "random") -> Figure:
+    """Paired difference d = n_top_found(strategy) - n_top_found(reference) at the budget, per seed
+    (same initial designs); one panel per other strategy."""
+    paired = None if paired is None else paired.loc[paired["reference"].eq(reference)]
     names = [] if paired is None or paired.empty else list(dict.fromkeys(paired["strategy"]))
-    fig, axes = grid(max(len(names), 1), max(len(names), 1), panel=(4.3, 3.3))
+    fig, axes = grid(max(len(names), 1), 2, panel=(4.3, 3.3))
     if not names:
-        empty_panel(axes[0], "paired comparison not available (needs random and another strategy)")
+        empty_panel(axes[0], f"paired comparison not available (needs {reference} and another strategy)")
         return fig
     values = np.arange(int(min(paired["d"].min(), 0)), int(max(paired["d"].max(), 0)) + 1)
     top = int(paired.groupby("strategy")["d"].value_counts().max())
@@ -1362,11 +1329,11 @@ def fig_bo_paired(paired: pd.DataFrame | None, *, budget: int) -> Figure:
         ax.set_xticks(values)
         ax.set_ylim(0, top * 1.08)                       # same scale in every panel
         ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-        ax.set_xlabel(f"d = targets found by {name} minus by random (n={budget})", fontsize=8)
+        ax.set_xlabel(f"d = targets found by {name} minus by {reference} (n={budget})", fontsize=8)
         ax.set_ylabel("seeds")
         ax.set_title(f"{_bo_label(name)}\nd>0: {int((d > 0).sum())}, d=0: {int((d == 0).sum())}, "
                      f"d<0: {int((d < 0).sum())} of {d.size} seeds", fontsize=9)
-    fig.suptitle("Paired comparison with random selection (same initial designs per seed)", fontsize=10)
+    fig.suptitle(f"Paired comparison with {_bo_label(reference)} (same initial designs per seed)", fontsize=10)
     return fig
 
 

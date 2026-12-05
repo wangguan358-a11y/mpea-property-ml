@@ -11,6 +11,7 @@ import pandas as pd
 from .. import SPEC_VERSION, paths
 from ..bo_sim import OUTPUT_FILES as BO_FILES, RESULT_FILE as BO_RESULT_FILE, config_sha256
 from ..export import DELIVERABLES_FILE
+from ..posthoc import folder as posthoc_folder, RESULT_FILE as POSTHOC_FILE
 from ..fileio import read_csv, read_json, sha256_file
 from .text import EXAMPLE_PREDICTIONS
 
@@ -175,6 +176,8 @@ class Results:
     predictions: pd.DataFrame | None
     predictions_file: str | None
     bo: BoResult | None = None
+    posthoc: dict | None = None                           # runs/posthoc/posthoc.json when it matches the tasks
+    posthoc_stale: list[str] = field(default_factory=list)
     _cache: dict = field(default_factory=dict, repr=False)
 
     def selected(self, predicate=None) -> list[TaskResult]:
@@ -224,6 +227,29 @@ class Results:
         return system_palette(self.system_counts(), int(self.cfg["report"]["highlight_systems"]))
 
 
+def load_posthoc(tasks: Mapping[str, TaskResult]) -> tuple[dict | None, list[str]]:
+    """posthoc.json, or None with the reasons when it was made under another spec_version or from
+    task data that differ from the current task.json, or its tables changed after it was written."""
+    record = _read_json(posthoc_folder() / POSTHOC_FILE)
+    if record is None:
+        return None, []
+    stale = []
+    if record.get("spec_version") != SPEC_VERSION:
+        stale.append(f"posthoc.json spec_version {record.get('spec_version')} is not {SPEC_VERSION}")
+    entries = [(k, v) for k, v in record.get("scaled_reference", {}).items()]
+    if record.get("blank_temperature"):
+        entries.append((record["blank_temperature"]["task_id"], record["blank_temperature"]))
+    for task_id, entry in entries:
+        info = tasks[task_id].info if task_id in tasks else None
+        if info is not None and entry.get("task_fingerprint") != info.get("task_fingerprint"):
+            stale.append(f"posthoc.json {task_id} task_fingerprint differs from runs/{task_id}/task.json")
+    for name, entry in (record.get("files") or {}).items():
+        path = posthoc_folder() / name
+        if not path.is_file() or sha256_file(path) != entry.get("sha256"):
+            stale.append(f"{name} differs from the sha256 in posthoc.json")
+    return (None, stale) if stale else (record, [])
+
+
 def load_results(cfg: Mapping, task_ids: Iterable[str] | None = None, predictions: str | Path | None = None) -> Results:
     """Read the recorded results of the selected tasks (all configured tasks by default).
     `predictions`: a predict output CSV (default predictions/example_predictions.csv)."""
@@ -257,6 +283,7 @@ def load_results(cfg: Mapping, task_ids: Iterable[str] | None = None, prediction
     # mode); a file left by an earlier PostgreSQL run is not shown for a CSV-mode preparation.
     sql_checks = (_read_json(paths.processed_dir() / "sql_checks.json")
                   if "sql_checks.json" in ((manifest or {}).get("files") or {}) else None)
+    posthoc, posthoc_stale = load_posthoc(tasks)
     return Results(
         cfg=dict(cfg), task_ids=ids, tasks=tasks,
         quality=_read_json(paths.processed_dir() / "quality_report.json"),
@@ -265,7 +292,7 @@ def load_results(cfg: Mapping, task_ids: Iterable[str] | None = None, prediction
         deliverables=deliverables, predictions=table,
         predictions_file=(paths.rel_to_root(path) if path.is_file() and _inside_root(path) else
                           (str(path) if path.is_file() else None)),
-        bo=load_bo(cfg),
+        bo=load_bo(cfg), posthoc=posthoc, posthoc_stale=posthoc_stale,
     )
 
 
