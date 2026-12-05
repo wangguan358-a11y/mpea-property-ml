@@ -6,10 +6,10 @@ from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
-from ..bo_sim import analytic_random, curve_table, first_hits
+from ..bo_sim import analytic_random, BO_REFERENCE, curve_table, RULE_STRATEGIES
 from ..export import DATA_CITATION
 from .text import (
-    bullets, code, current_language, dec, figure_links, integer, joined, L, md_table, MISSING, missing, num,
+    bullets, code, current_language, dec, figure_links, integer, joined, L, md_table, MISSING, num,
     report_file, share, tx,
 )
 from .results import Results
@@ -18,8 +18,11 @@ from .header import header, section
 
 BO_NAMES = {"random": "random selection (baseline)",
             "gp_mean": "GP mean (exploitation only)",
-            "gp_qlognei": "GP + qLogNEI (BO)"}
-BO_NAMES_EN = {"random": "random", "gp_mean": "GP mean", "gp_qlognei": "GP + qLogNEI"}
+            "gp_qlognei": "GP + qLogNEI (BO)",
+            "rule_al": "rule: highest Al first (post-hoc)",
+            "rule_low_vec": "rule: lowest VEC first (post-hoc)"}
+BO_NAMES_EN = {"random": "random", "gp_mean": "GP mean", "gp_qlognei": "GP + qLogNEI", "rule_al": "Al-first rule (post-hoc)",
+               "rule_low_vec": "low-VEC rule (post-hoc)"}
 BO_RUN_HINT = "Run `python -m mpeaml.bo` (dependencies: `pip install -r requirements-bo.txt`)."
 
 
@@ -48,9 +51,8 @@ def bo_unavailable(results: Results) -> str | None:
     return None
 
 
-def _first_hit_text(median, censored: int, horizon: int) -> str:
-    head = num(median) if not missing(median) else f"> {horizon}"
-    return f"{head} ({censored} censored)"
+def _paired_text(d: Mapping | None) -> str:
+    return MISSING if d is None or d["d_pos"] is None else f"{d['d_pos']} / {d['d_zero']} / {d['d_neg']}"
 
 
 def bo_strategy_rows(results: Results) -> tuple[list[dict], list[tuple[str, str]]]:
@@ -66,25 +68,24 @@ def bo_strategy_rows(results: Results) -> tuple[list[dict], list[tuple[str, str]
         row.update({f"found_{n}": dec(part.loc[n, "n_top_found_mean"]) for n in points})
         row.update({
             "found_any": share(s["found_any_rate"]),
-            "first_hit": _first_hit_text(s["first_hit_median"], s["first_hit_censored"], budget),
             "best": num(s["best_so_far_median"]),
-            "paired": MISSING if s["d_pos"] is None else f"{s['d_pos']} / {s['d_zero']} / {s['d_neg']}",
+            "paired": _paired_text(s),
+            "paired_ref": _paired_text(s.get(f"vs_{BO_REFERENCE}")),
             "match": integer(s["n_to_match_random"]),
             "saving": MISSING if s["saving_pct"] is None else f"{s['saving_pct']:.0f}%",
         })
         rows.append(row)
     a = rec["analytic_random"]
     by_n = {p["n"]: p for p in a["points"]}
-    expected = num(a["first_hit_expected"])
     rows.append({"strategy": "random selection (analytic)",
                  **{f"found_{n}": dec(by_n[n]["n_top_found"]) for n in points},
-                 "found_any": share(by_n[budget]["found_any"]),
-                 "first_hit": f"expected {expected} (no censoring)"})
+                 "found_any": share(by_n[budget]["found_any"])})
     columns = [("strategy", "strategy"),
                *((f"found_{n}", f"n_top_found@{n}" + (" (budget)" if n == budget else "")) for n in points),
-               ("found_any", f"found_any@{budget}"), ("first_hit", "first_hit median (censored)"),
+               ("found_any", f"found_any@{budget}"),
                ("best", f"best_so_far@{budget} median ({unit})"),
                ("paired", "paired with random d>0 / =0 / <0"),
+               ("paired_ref", f"paired with {BO_NAMES_EN[BO_REFERENCE]} d>0 / =0 / <0"),
                ("match", "n_to_match_random"), ("saving", "saving_pct")]
     return rows, columns
 
@@ -123,6 +124,7 @@ def bo_setting_lines(results: Results) -> list[str]:
           f"(`seed` = {c['seed']})."),
         (f"Strategies: {strategies}. Sobol samples of qLogNEI: {c['acq_mc_samples']}. Experiment counts in the "
           f"tables: {points} (`report_at` = {c['report_at']}; values above the budget are not shown)."),
+        *rule_lines(rec),
         f"Config hash `config_sha256` = `{rec['config_sha256'][:16]}…` (recorded in full in bo.json).",
     ]
 
@@ -159,6 +161,29 @@ def bo_pool_lines(results: Results) -> list[str]:
         (f"Computation: {rec['n_fits']} GP fits, {rec['n_fit_warnings']} warnings during fitting, "
           f"{num(rec['elapsed_s'])} s."),
     ]
+
+
+def rule_lines(record: Mapping) -> list[str]:
+    """The domain-rule strategies of the run (added after review, logged in change_log)."""
+    rules = record.get("rules") or {}
+    if not rules:
+        return []
+    listed = joined(f"`{s}`: `{r['column']}`, {r['order']}" for s, r in rules.items())
+    return [(f"Domain rules (added on {RULE_DATE} after the results above had been seen; see change_log): {listed}. "
+             "After the shared initial designs each picks the remaining candidate by its rule, one at a time; ties go "
+             "to the smaller `candidate_id`. Al fraction: Kao et al. 2009; low VEC favours BCC: Guo et al. 2011.")]
+
+
+RULE_DATE = "2026-12-05"
+
+
+def init_hit_text(record: Mapping) -> str | None:
+    k, n = record.get("init_hit_seeds"), record["config"]["n_seeds"]
+    if k is None:
+        return None
+    return (f"Seeds whose shared initial design ({record['config']['n_init']} random candidates) already contains a "
+            f"target: {k}/{n}. On those seeds every strategy has found a target before choosing anything, so the "
+            "experiment of the first target found cannot separate the strategies and is not reported.")
 
 
 def bo_lengthscale_rows(record: Mapping) -> list[dict]:
@@ -223,6 +248,10 @@ def conclusions_bo(results: Results) -> list[str]:
             text += (" No difference: the high-value compositions may cluster in feature space, so picking the "
                       "highest prediction was enough.")
         out.append(text)
+    out += rule_conclusions(results)
+    hits = init_hit_text(rec)
+    if hits:
+        out.append(hits)
     if random is not None:
         by_n = {p["n"]: p for p in a["points"]}
         out.append((f"Simulated random selection ({c['n_seeds']} seeds): {dec(random['n_top_found_mean'])} found on "
@@ -241,12 +270,30 @@ def conclusions_bo(results: Results) -> list[str]:
     return out
 
 
+def rule_conclusions(results: Results) -> list[str]:
+    """GP + qLogNEI against each domain rule (post-hoc), from the recorded paired d."""
+    q = results.bo.strategy(BO_REFERENCE)
+    out = []
+    for name in RULE_STRATEGIES:
+        s = results.bo.strategy(name)
+        if s is None or q is None:
+            continue
+        d = s[f"vs_{BO_REFERENCE}"]
+        out.append((f"{bo_name(name)}: {dec(s['n_top_found_mean'])} targets found on average in "
+                    f"{results.bo.record['config']['budget']} experiments, against {dec(q['n_top_found_mean'])} for "
+                    f"{bo_name(BO_REFERENCE)} and {dec(results.bo.strategy('random')['n_top_found_mean'])} for random "
+                    f"selection. Paired by seed, the rule minus {BO_NAMES_EN[BO_REFERENCE]}: d > 0 for {d['d_pos']} "
+                    f"seeds, d = 0 for {d['d_zero']}, d < 0 for {d['d_neg']} (mean {dec(d['d_mean'])})."))
+    return out
+
+
 def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at: str, report_commit: str | None) -> str:
     lines = header(results, "05 Retrospective Bayesian-optimization simulation",
                    "bo", created_at, report_commit)
     lines += [("> A simulation of choosing, one step at a time, which alloy to test next, with the alloys already in the "
                 "data as candidates. The \"experimental result\" of a chosen candidate is its measured value in the data: "
-                "no new experiment or new alloy. Random selection is the baseline."), ""]
+                "no new experiment or new alloy. Random selection is the baseline. The two domain-rule strategies were "
+                f"added on {RULE_DATE}, after the results had been seen (post-hoc; see change_log)."), ""]
     reason = bo_unavailable(results)
     if reason:
         lines += section("Status", [reason])
@@ -265,12 +312,13 @@ def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at
     rows, columns = bo_strategy_rows(results)
     lines += section("Table 1 Strategies", [
         md_table(rows, columns), "",
-        ("_n_top_found@n: target compositions found in n experiments (mean over seeds). found_any: share of seeds that "
-          "found at least one. first_hit: median experiment of the first target found; seeds without a find by the "
-          "budget are censored, and a censored median reads \"> budget\". d: difference in targets found against "
-          "random selection with the same seed. n_to_match_random: first experiment at which the mean number found "
-          "reaches random selection's expected number at the budget (— if never). saving_pct = 100 × (1 − "
+        (f"_n_top_found@n: target compositions found in n experiments (mean over seeds). found_any: share of seeds that "
+          f"found at least one. d: difference in targets found at the budget against random selection, or against "
+          f"{BO_NAMES_EN[BO_REFERENCE]}, with the same seed. n_to_match_random: first experiment at which the mean number "
+          "found reaches random selection's expected number at the budget (— if never). saving_pct = 100 × (1 − "
           "n_to_match_random / budget)._"),
+        "",
+        *([init_hit_text(rec), ""] if init_hit_text(rec) else []),
     ])
     lines += section("Table 2 Target set", [
         md_table(bo_target_rows(results), BO_TARGET_COLUMNS), "",
@@ -280,8 +328,8 @@ def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at
     lines += section("Main figures", figure_links(figures, (
         ("readme_fig4", "Figure 4 Retrospective simulation: targets found and best value"),
         ("bo_pool", "Distribution of the pool values and the threshold"),
-        ("bo_first_hit", "Experiment of the first target found (censored seeds shown apart)"),
         ("bo_paired", "Distribution of d paired with random selection"),
+        ("bo_paired_reference", f"Distribution of d paired with {BO_NAMES_EN[BO_REFERENCE]}"),
         ("bo_lengthscales", "Length scales of the qLogNEI GP"),
     )))
     lines += section("Length scales (gp_qlognei, last step of each seed)", [
@@ -332,14 +380,14 @@ def bo_figure_inputs(results: Results) -> dict | None:
                  "unit": unit, "fixed": fixed},
         "pool": {"pool": bo.table("pool"), "threshold": pool["threshold"], "task_id": bo.task_id, "unit": unit,
                  "fixed": fixed},
-        "first_hit": {"hits": first_hits(trajectories), "strategies": c["strategies"], "budget": budget,
-                      "n_init": c["n_init"], "expected_random": rec["analytic_random"]["first_hit_expected"]},
-        "paired": {"paired": bo.table("paired"), "budget": budget},
+        "paired": {"paired": bo.table("paired"), "budget": budget, "reference": "random"},
+        "paired_reference": {"paired": bo.table("paired"), "budget": budget, "reference": BO_REFERENCE},
         "lengthscales": {"hyper": bo.table("lengthscales")},
     }
 
 
-BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP 平均", "gp_qlognei": "GP + qLogNEI"}
+BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP 平均", "gp_qlognei": "GP + qLogNEI", "rule_al": "Al 優先の規則（事後）",
+               "rule_low_vec": "低 VEC の規則（事後）"}
 
 
 def readme_bo_line(results: Results) -> str:

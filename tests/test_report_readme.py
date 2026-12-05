@@ -186,10 +186,10 @@ def test_results_table_names_the_property_of_every_configured_task():
     assert set(PROPERTY_NAMES) == set(resolve_config()["tasks"])
     assert [key for key, _ in README_COLUMNS[:2]] == ["property", "task"]
     rows = [{"property": rp.L(*PROPERTY_NAMES["hv"]), "task": "`hv` (HV)"}]
-    assert rp.md_table(rows, README_COLUMNS).startswith("| Physical properties | Task (unit) |")
+    assert rp.md_table(rows, README_COLUMNS).startswith("| Property | Task (unit) |")
     with rp.readme_language("ja"):
         rows = [{"property": rp.L(*PROPERTY_NAMES["hv"]), "task": "`hv`（HV）"}]
-        assert rp.md_table(rows, README_COLUMNS).startswith("| 物性名 | タスク（単位） |")
+        assert rp.md_table(rows, README_COLUMNS).startswith("| 特性 | タスク（単位） |")
         assert "| ビッカース硬さ | `hv`（HV） |" in rp.md_table(rows, README_COLUMNS)
 
 

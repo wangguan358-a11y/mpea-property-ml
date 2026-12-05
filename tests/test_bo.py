@@ -1,6 +1,6 @@
 """Retrospective BO simulation: the candidate pool, shared initial designs and no
 repeated picks, the random baseline against its analytic expectation, no peeking at values that
-were not revealed, and deterministic GP strategies. Toy pools only, except the end-to-end run
+were not revealed, and deterministic GP and domain-rule strategies. Toy pools only, except the end-to-end run
 (marked bo and slow), which checks files and invariants; no value of the real data is fixed."""
 
 import inspect
@@ -16,7 +16,9 @@ from mpeaml.bo_sim import (
     Oracle,
     analytic_random,
     build_bo_pool,
+    init_hit_seeds,
     initial_designs,
+    RULE_STRATEGIES,
     run_simulation,
     summarize_bo,
     top_set,
@@ -131,7 +133,7 @@ def test_no_repeats_and_shared_initial_designs(monkeypatch):
 
 def test_analytic_random_by_hand():
     a = analytic_random(4, 1, 2)
-    assert a == {"n_top_found": 0.5, "found_any": 0.5, "first_hit": 2.5}
+    assert a == {"n_top_found": 0.5, "found_any": 0.5}
     assert analytic_random(10, 2, 0)["found_any"] == 0.0
 
 
@@ -150,10 +152,8 @@ def test_random_selection_matches_the_analytic_expectation():
 def test_summary_metrics_by_hand():
     y = np.array([1, 2, 3, 4, 5, 6, 7, 8, 100, 90], dtype=float)
     table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, 11)], "y_oracle": y, "is_top": y >= 90})
-    picks = {("random", 0): [0, 1, 2, 3], ("random", 1): [0, 8, 1, 2], ("x", 0): [0, 1, 8, 9], ("x", 1): [9, 0, 1, 2]}
-    raw = pd.DataFrame([{"strategy": k[0], "seed": k[1], "step": i + 1, "phase": "init" if i < 1 else "search",
-                         "candidate": c, "y": y[c]} for k, cs in picks.items() for i, c in enumerate(cs)])
-    trajectories = trajectory_table(raw, table)
+    picks = {("random", 0): [0, 1, 2, 3], ("random", 1): [9, 8, 1, 2], ("x", 0): [0, 1, 8, 9], ("x", 1): [9, 0, 1, 2]}
+    trajectories = trajectory_table(raw_picks(picks, y), table)
     assert trajectories.loc[trajectories["strategy"].eq("x") & trajectories["seed"].eq(0), "n_top_found"].tolist() == [0, 0, 1, 2]
     assert trajectories.loc[trajectories["strategy"].eq("x") & trajectories["seed"].eq(1), "best_so_far"].tolist() == [90] * 4
     out = summarize_bo(trajectories, n_candidates=10, n_top=2, budget=4, report_at=[2, 9], strategies=["random", "x"])
@@ -162,10 +162,68 @@ def test_summary_metrics_by_hand():
     r = next(s for s in out["strategies"] if s["strategy"] == "random")
     # target = K * budget / N = 0.8; mean curve of x: 0.5, 0.5, 1.0, 1.5 -> reached at n = 3
     assert x["n_to_match_random"] == 3 and x["saving_pct"] == pytest.approx(25.0)
-    assert (x["d_pos"], x["d_zero"], x["d_neg"], x["d_mean"]) == (1, 1, 0, 1.0)
-    assert x["first_hit_median"] == 2.0 and x["first_hit_censored"] == 0
-    assert r["first_hit_median"] is None and r["first_hit_censored"] == 1     # median falls on a censored seed
-    assert out["paired"]["d"].tolist() == [2, 0]
+    assert (x["d_pos"], x["d_zero"], x["d_neg"], x["d_mean"]) == (1, 0, 1, 0.5)
+    assert r["d_pos"] is None and x["vs_gp_qlognei"]["d_pos"] is None       # no gp_qlognei among the strategies
+    assert out["paired"]["d"].tolist() == [2, -1] and set(out["paired"]["reference"]) == {"random"}
+    assert out["init_hit_seeds"] == 1                                        # seed 1 starts on a target
+
+
+def raw_picks(picks, y):
+    """bo_trajectories input from {(strategy, seed): candidates}; the first pick is the initial design."""
+    return pd.DataFrame([{"strategy": k[0], "seed": k[1], "step": i + 1, "phase": "init" if i < 1 else "search",
+                          "candidate": c, "y": y[c]} for k, cs in picks.items() for i, c in enumerate(cs)])
+
+
+def test_paired_against_gp_qlognei_by_hand():
+    y = np.array([1, 2, 3, 4, 5, 6, 7, 8, 100, 90], dtype=float)
+    table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, 11)], "y_oracle": y, "is_top": y >= 90})
+    picks = {("random", 0): [0, 1, 2], ("gp_qlognei", 0): [0, 8, 9], ("rule_al", 0): [0, 9, 1],
+             ("random", 1): [3, 8, 1], ("gp_qlognei", 1): [3, 1, 2], ("rule_al", 1): [3, 8, 9]}
+    out = summarize_bo(trajectory_table(raw_picks(picks, y), table), n_candidates=10, n_top=2, budget=3,
+                       report_at=[3], strategies=["random", "gp_qlognei", "rule_al"])
+    paired = out["paired"].set_index(["reference", "strategy", "seed"])["d"]
+    assert paired[("random", "rule_al", 0)] == 1 and paired[("random", "rule_al", 1)] == 1
+    assert paired[("gp_qlognei", "rule_al", 0)] == -1 and paired[("gp_qlognei", "rule_al", 1)] == 2
+    assert paired[("gp_qlognei", "random", 1)] == 1 and ("gp_qlognei", "gp_qlognei", 0) not in paired.index
+    rule = next(s for s in out["strategies"] if s["strategy"] == "rule_al")
+    q = next(s for s in out["strategies"] if s["strategy"] == "gp_qlognei")
+    assert rule["vs_gp_qlognei"] == {"d_mean": 0.5, "d_median": 0.5, "d_pos": 1, "d_zero": 0, "d_neg": 1}
+    assert q["vs_gp_qlognei"] is None and out["init_hit_seeds"] == 0
+
+
+def test_init_hit_seeds_needs_shared_initial_designs():
+    y = np.array([1, 2, 3, 100], dtype=float)
+    table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, 5)], "y_oracle": y, "is_top": y >= 100})
+    trajectories = trajectory_table(raw_picks({("random", 0): [3, 0], ("x", 0): [0, 3]}, y), table)
+    with pytest.raises(AssertionError, match="share the initial design"):
+        init_hit_seeds(trajectories)
+
+
+# ------------------------------------------------------ domain-rule strategies
+
+
+def test_rule_strategies_follow_the_rule_and_share_initial_designs():
+    """Without torch: after the shared initial design, each rule takes the remaining candidates in
+    the order of its key (ties to the smaller index), the same on every run."""
+    X, table = toy_pool(n=20)
+    x_al = np.array([0.1, 0.3, 0.3, 0.0, 0.2] * 4)                     # ties everywhere
+    vec = np.linspace(8.0, 4.0, 20)
+    keys = {name: sign * values for (name, (_, sign)), values in zip(RULE_STRATEGIES.items(), (x_al, vec))}
+    run = lambda: simulate(X, table["y_oracle"], ["random", *RULE_STRATEGIES], n_init=4, budget=12, n_seeds=3,
+                           rule_keys=keys)
+    (sim, _), (again, _) = run(), run()
+    pd.testing.assert_frame_equal(sim.raw, again.raw)
+    designs = initial_designs(20, 4, 3, 7)
+    for s in range(3):
+        for name in RULE_STRATEGIES:
+            picks = sim.raw.loc[sim.raw["seed"].eq(s) & sim.raw["strategy"].eq(name), "candidate"].tolist()
+            assert picks[:4] == designs[s].tolist()
+            rest = [i for i in range(20) if i not in picks[:4]]
+            expected = sorted(rest, key=lambda i: (-keys[name][i], i))[:8]       # largest key first, then index
+            assert picks[4:] == expected
+    assert sim.n_fits == 0
+    with pytest.raises(ValueError, match="no rule key"):
+        simulate(X, table["y_oracle"], ["rule_al"])
 
 
 # ------------------------------------------------- GP strategies (torch)
@@ -180,7 +238,7 @@ def gp_reference():
 
 @pytest.mark.bo
 def test_strategies_never_receive_the_pool_values():
-    allowed = {"X", "chosen", "y_obs", "remaining", "rng", "fit_seed", "acq_mc_samples", "_"}
+    allowed = {"X", "chosen", "y_obs", "remaining", "rng", "fit_seed", "acq_mc_samples", "rule_key", "_"}
     for name, selector in bo_sim.SELECTORS.items():
         params = set(inspect.signature(selector).parameters)
         assert params <= allowed, (name, params - allowed)
@@ -256,7 +314,11 @@ def test_bo_step_end_to_end(tmp_path):
         assert saved["task_fingerprint"] == read_json(tmp_path / "runs" / "hv" / "task.json")["task_fingerprint"]
         assert saved["n_fits"] == 2 * 2 * (13 - 10) and saved["report_points"] == [12, 13]
         trajectories = read_csv(folder / "bo_trajectories.csv")
-        assert len(trajectories) == 3 * 2 * 13
+        assert len(trajectories) == len(cfg["bo"]["strategies"]) * 2 * 13
+        assert set(trajectories["strategy"]) == set(cfg["bo"]["strategies"]) >= set(RULE_STRATEGIES)
+        assert saved["rules"] == {"rule_al": {"column": "x_Al", "order": "highest first"},
+                                  "rule_low_vec": {"column": "d_vec", "order": "lowest first"}}
+        assert 0 <= saved["init_hit_seeds"] <= 2
         assert trajectories.groupby(["strategy", "seed"])["candidate_id"].apply(lambda c: c.is_unique).all()
         pool = read_csv(folder / "bo_pool.csv")
         assert pool["candidate_id"].is_unique and pool["is_top"].sum() == saved["pool"]["K_actual"]
