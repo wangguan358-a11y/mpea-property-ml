@@ -309,11 +309,13 @@ def test_select_tasks(default_cfg):
 def test_bo_block_of_the_shipped_configs(default_cfg):
     bo = default_cfg["bo"]
     assert bo["task"] == "hv" and bo["fixed"] == {"processing": "CAST"} and bo["strategies"][0] == "random"
-    assert bo["strategies"] == ["random", "gp_mean", "gp_qlognei", "rule_al", "rule_low_vec"]
+    assert bo["strategies"] == ["random", "gp_mean", "gp_qlognei", "rule_al", "rule_low_vec", "et_mean"]
     assert bo["n_init"] < bo["budget"]
-    # the one logged change: the post-hoc domain-rule strategies, added with the results already seen
-    assert [(c["date"], c["seen_results"]) for c in bo["change_log"]] == [("2026-12-05", True)]
+    # the logged changes: the post-hoc domain-rule strategies, then the Extra Trees surrogate, both added with the
+    # results already seen
+    assert [(c["date"], c["seen_results"]) for c in bo["change_log"]] == [("2026-12-05", True)] * 2
     assert "rule_al" in bo["change_log"][0]["change"] and "rule_low_vec" in bo["change_log"][0]["change"]
+    assert "et_mean" in bo["change_log"][1]["change"]
     fast = resolve_config(FAST)["bo"]
     assert (fast["n_seeds"], fast["budget"]) == (3, 20) and fast["report_at"] == bo["report_at"]
 
