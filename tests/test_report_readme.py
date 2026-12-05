@@ -207,3 +207,30 @@ def test_readme_language_switches_texts_and_headers():
     with pytest.raises(ValueError):
         with rp.readme_language("de"):
             pass
+
+
+def test_bo_finding_is_written_from_the_recorded_bo_result():
+    from mpeaml import reporting as rp
+    from mpeaml.reporting.bo import readme_bo_finding
+    from mpeaml.reporting.results import BoResult
+
+    def strategy(name, found, d_pos=None, vs_q_neg=None):
+        return {"strategy": name, "n_top_found_mean": found, "d_pos": d_pos,
+                "vs_gp_qlognei": None if vs_q_neg is None else {"d_neg": vs_q_neg}}
+
+    record = {"status": "completed", "config": {"n_seeds": 30, "budget": 50, "top_pct": 5.0},
+              "pool": {"n_candidates": 226}, "explore_vs_exploit": {"qlognei_more": 6, "equal": 7, "gp_mean_more": 17},
+              "strategy_summary": [strategy("random", 2.8), strategy("gp_mean", 9.333), strategy("gp_qlognei", 8.5, 29),
+                                   strategy("rule_al", 6.4, vs_q_neg=26), strategy("rule_low_vec", 0.733, vs_q_neg=30)]}
+    results = Results(cfg=resolve_config(), task_ids=[], tasks={}, quality=None, manifest=None, sql_checks=None,
+                      deliverables=None, predictions=None, predictions_file=None, bo=BoResult("hv", record))
+    text = readme_bo_finding(results)
+    assert text.startswith("- **Finding 3: A GP surrogate pays off here; exploration is not shown.**")
+    for part in ("226 literature compositions", "8.50 targets within 50 experiments", "9.33 by always picking",
+                 "2.80 for random selection and 6.40 and 0.73", "random selection for 29, more than the Al rule for 26 "
+                 "and more than the VEC rule for 30", "more than qLogNEI for 17 seeds and fewer for 6"):
+        assert part in text
+    with rp.readme_language("ja"):
+        assert "発見 3" in readme_bo_finding(results) and "9.33 個" in readme_bo_finding(results)
+    results.bo = None
+    assert "No BO result" in readme_bo_finding(results)

@@ -25,6 +25,10 @@ old block
 
 Text between the blocks.
 
+<!-- bo_finding:start -->
+old finding
+<!-- bo_finding:end -->
+
 <!-- literature:start -->
 old literature
 <!-- literature:end -->
@@ -195,6 +199,7 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert block_pattern.sub("", readme) == block_pattern.sub("", README)
     assert "old figures" not in after and "old learned" not in after and "old limitation" not in after
     assert "old posthoc" not in after and "Reading column" in after
+    assert "old finding" not in after and "**Finding 3:" in after                # no BO in this run: says so
     assert "old literature" not in after and "https://doi.org/" in after         # literature block
     assert "figures/readme/fig5_parity.png" in after
     assert (paths.figures_dir() / "readme" / "fig5_parity.png").is_file()
@@ -202,7 +207,7 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert block_pattern.sub("", readme_ja) == block_pattern.sub("", README)
     assert "old block" not in readme_ja and "最終モデル" in readme_ja and "基準に勝つ（テスト前に固定した判定）" in readme_ja
     assert "| 特性 | タスク（単位） |" in readme_ja and "| ヤング率 | `e_exp`（GPa） |" in readme_ja
-    assert "old literature" not in readme_ja and "old learned" not in readme_ja
+    assert "old literature" not in readme_ja and "old learned" not in readme_ja and "発見 3" in readme_ja
     if pipeline["deliverables"]["tasks"][TASK]["status"] == "evaluated":
         card = paths.reports_dir() / "model_cards" / f"{TASK}.md"
         assert card.read_text(encoding="utf-8") == (
