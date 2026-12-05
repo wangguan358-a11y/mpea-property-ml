@@ -243,15 +243,11 @@ def scaled_reference_lines(results: Results) -> list[str]:
         out.append(L(
             f"**`{t.task_id}` と比で補正した室温の値。** 室温の値 × 開発データの平均の比（{dec(ref['ratio_dev'], 3)}）は "
             f"CV MAE {pm(ref['cv_mae_mean'], ref['cv_mae_std'])}、テスト MAE {num(ref['test_mae'])} {t.unit}。"
-            f"選んだモデルはこれより CV で {pct(cv_gain)}、テストで {pct(test_gain)} 良い{direct_ja}。"
-            f"`{t.task_id}` は同じ合金状態の室温の耐力の実測値を入力に要する：既知の室温の値から高温へ外挿するもので、"
-            "設計段階の予測ではない。",
+            f"選んだモデルはこれより CV で {pct(cv_gain)}、テストで {pct(test_gain)} 良い{direct_ja}。",
             f"**`{t.task_id}` against a scaled reference.** The room-temperature value × the mean development ratio "
             f"({dec(ref['ratio_dev'], 3)}) gives CV MAE {pm(ref['cv_mae_mean'], ref['cv_mae_std'])} and test MAE "
             f"{num(ref['test_mae'])} {t.unit}; the selected model improves on it by {pct(cv_gain)} in CV and "
-            f"{pct(test_gain)} on the test set{direct_en}. `{t.task_id}` needs the measured room-temperature yield "
-            "strength of the same alloy state as an input: it extrapolates a known room-temperature value to high "
-            "temperature and is not a design-stage prediction."))
+            f"{pct(test_gain)} on the test set{direct_en}."))
     return out
 
 
@@ -268,7 +264,6 @@ def bo_rule_lines(results: Results) -> list[str]:
         return []
     rec = results.bo.record
     names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
-    found = L("、", ", ").join(f"{names[s['strategy']]} {s['n_top_found_mean']:.2f}" for s in rec["strategy_summary"])
     rules = []
     for name in RULE_STRATEGIES:
         s = results.bo.strategy(name)
@@ -280,12 +275,10 @@ def bo_rule_lines(results: Results) -> list[str]:
                        f"{d['d_neg']} seeds"))
     k, n = rec.get("init_hit_seeds"), rec["config"]["n_seeds"]
     return [L(f"**ベイズ最適化と領域の経験則。** 同じ初期候補から、Al の原子分率が高い順、VEC が低い順に選ぶ 2 つの規則を加えた。"
-              f"{rec['config']['budget']} 回までに見つけた数（{n} 種の平均）：{found}。種ごとの対比："
-              f"{'；'.join(rules)}。初期候補にすでに目標が入っていた種は {k}/{n}。",
+              f"見つけた数の平均は上の結果にある。種ごとの対比：{'；'.join(rules)}。初期候補にすでに目標が入っていた種は {k}/{n}。",
               f"**BO against domain rules.** Two rules start from the same initial designs and then pick the highest Al "
-              f"atomic fraction or the lowest VEC first. Found within {rec['config']['budget']} experiments, mean of "
-              f"{n} seeds: {found}. Paired by seed: {'; '.join(rules)}. Seeds whose initial design already held a "
-              f"target: {k}/{n}.")]
+              f"atomic fraction or the lowest VEC first; the mean numbers found are in the results above. Paired by "
+              f"seed: {'; '.join(rules)}. Seeds whose initial design already held a target: {k}/{n}.")]
 
 
 def blank_temperature_lines(results: Results) -> list[str]:
