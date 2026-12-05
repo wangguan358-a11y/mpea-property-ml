@@ -1,8 +1,8 @@
 # Model card: `hv` (Vickers hardness (room temperature))
 
-- spec_version: `2.2` / config: `default` / run_id: `20261201T212711Z`
-- code_commit: `8b53bc32c90b7c5a87285662240cb028f2e676bb` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-01T21:27:11+00:00
+- spec_version: `2.2` / config: `default` / run_id: `20261205T071914Z`
+- code_commit: `bd04a891c118d78db49a28f1291dc1d6315f1c61` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-05T07:19:14+00:00
 
 ## 1. Target property and unit
 

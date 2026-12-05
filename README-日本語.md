@@ -44,7 +44,7 @@
 
 **ベイズ最適化の回顧シミュレーション**：文献にある 226 組成（`hv`、processing = CAST）のうち、上位 5%（12 個）を目標とする。50 回の実験までに見つけた数（30 種の平均）：ランダム選択 2.80、GP 平均 9.33、GP + qLogNEI 8.50（ランダム選択の解析的な期待値 2.65）。GP + qLogNEI は、ランダム選択が 50 回で見つける数に 19 回で達した。
 
-_`python -m mpeaml.report --update-readme` で生成（run `20261201T212711Z`、コード `8b53bc3`、設定 `default`、spec_version `2.2`、2026-12-02）。すべての識別子：[reports/summary.md](reports/summary.md)（英語）。_
+_`python -m mpeaml.report --update-readme` で生成（run `20261205T071914Z`、コード `bd04a89`、設定 `default`、spec_version `2.2`、2026-12-05）。すべての識別子：[reports/summary.md](reports/summary.md)（英語）。_
 <!-- results:end -->
 
 ## 文献との比較
