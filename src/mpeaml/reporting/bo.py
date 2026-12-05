@@ -425,9 +425,13 @@ def readme_bo_line(results: Results) -> str:
     return text
 
 
+RULE_NAMES = {"rule_al": ("Al の多い順の規則", "the Al-first rule"), "rule_low_vec": ("VEC の低い順の規則", "the low-VEC rule")}
+
+
 def readme_bo_finding(results: Results) -> str:
     """Finding 3 of the README summary from the recorded BO result: the GP against random selection and
-    the two domain rules (post-hoc), and picking by the GP mean against qLogNEI."""
+    the domain rules (post-hoc), and picking by the GP mean against qLogNEI. A rule that found fewer
+    targets than random selection is reported as no real comparison, not as a baseline the GP beat."""
     head = L("**発見 3：ここでは GP の代理モデルが役に立つ。探索の価値は示されない。**",
              "**Finding 3: A GP surrogate pays off here; exploration is not shown.**")
     bo = results.bo
@@ -437,23 +441,31 @@ def readme_bo_finding(results: Results) -> str:
     c, pool, ee = rec["config"], rec["pool"], rec["explore_vs_exploit"]
     found = {s["strategy"]: dec(s["n_top_found_mean"]) for s in rec["strategy_summary"]}
     vs_random = bo.strategy(BO_REFERENCE)["d_pos"]
-    more = {name: bo.strategy(name)[f"vs_{BO_REFERENCE}"]["d_neg"] for name in RULE_STRATEGIES}   # the rule found fewer
     n = c["n_seeds"]
+    rules = []
+    for name in RULE_STRATEGIES:
+        s, rule = bo.strategy(name), L(*RULE_NAMES[name])
+        if s["n_top_found_mean"] < bo.strategy("random")["n_top_found_mean"]:
+            rules.append(L(f"{rule}は {found[name]} 個でランダム選択より少なく、比較になっていない（[限界](#限界)）",
+                           f"{rule} found {found[name]}, fewer than random selection, so it is no real comparison "
+                           "([Limitations](#limitations))"))
+        else:
+            more = s[f"vs_{BO_REFERENCE}"]["d_neg"]                                   # the rule found fewer
+            rules.append(L(f"{rule}は {found[name]} 個で、GP + qLogNEI の方が多く見つけたのは {more} 種",
+                           f"{rule} found {found[name]}, and GP + qLogNEI found more than it for {more} seeds"))
     return L(
         f"- {head} 鋳造材の硬さの回顧シミュレーション（文献にある {pool['n_candidates']} 組成、上位 {c['top_pct']:g}% が目標）"
         f"で、GP の代理モデルは {c['budget']} 回の実験までに平均 {found['gp_qlognei']} 個の目標を qLogNEI で、"
-        f"{found['gp_mean']} 個を予測が最も高いものを常に選ぶことで見つけた。ランダム選択は {found['random']} 個、"
-        f"結果を見た後に加えた 2 つの領域規則（Al の多い順、VEC の低い順）は {found['rule_al']} 個と "
-        f"{found['rule_low_vec']} 個だった。種ごとに対にすると（{n} 種）、GP + qLogNEI の方が多く見つけたのは、ランダム選択"
-        f"に対して {vs_random} 種、Al の規則に対して {more['rule_al']} 種、VEC の規則に対して {more['rule_low_vec']} 種。"
+        f"{found['gp_mean']} 個を予測が最も高いものを常に選ぶことで見つけた。ランダム選択は {found['random']} 個で、"
+        f"種ごとに対にすると（{n} 種）、GP + qLogNEI の方が多く見つけたのは {vs_random} 種。結果を見た後に加えた"
+        f"領域規則のうち、{'；'.join(rules)}。"
         f"探索は上乗せにならなかった：予測が最も高いものを選ぶ方が qLogNEI より多く見つけたのは {ee['gp_mean_more']} 種、"
         f"少なかったのは {ee['qlognei_more']} 種（[図 4](#4-ベイズ最適化の回顧シミュレーション)）。",
         f"- {head} In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, "
         f"the top {c['top_pct']:g}% as targets), a GP surrogate found on average {found['gp_qlognei']} targets within "
         f"{c['budget']} experiments with qLogNEI and {found['gp_mean']} by always picking the highest prediction, against "
-        f"{found['random']} for random selection and {found['rule_al']} and {found['rule_low_vec']} for two domain rules "
-        f"added after the results had been seen (highest Al first, lowest VEC first). Paired by seed ({n} seeds), "
-        f"GP + qLogNEI found more than random selection for {vs_random}, more than the Al rule for {more['rule_al']} and "
-        f"more than the VEC rule for {more['rule_low_vec']}. Exploration added nothing on top: picking the highest "
-        f"prediction found more than qLogNEI for {ee['gp_mean_more']} seeds and fewer for {ee['qlognei_more']} "
+        f"{found['random']} for random selection; paired by seed ({n} seeds), GP + qLogNEI found more than random "
+        f"selection for {vs_random}. Of the domain rules added after the results had been seen, "
+        f"{'; '.join(rules)}. Exploration added nothing on top: picking the highest prediction found more than qLogNEI "
+        f"for {ee['gp_mean_more']} seeds and fewer for {ee['qlognei_more']} "
         "([Figure 4](#4-retrospective-bayesian-optimization)).")

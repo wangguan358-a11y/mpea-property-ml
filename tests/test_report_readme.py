@@ -227,9 +227,14 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     text = readme_bo_finding(results)
     assert text.startswith("- **Finding 3: A GP surrogate pays off here; exploration is not shown.**")
     for part in ("226 literature compositions", "8.50 targets within 50 experiments", "9.33 by always picking",
-                 "2.80 for random selection and 6.40 and 0.73", "random selection for 29, more than the Al rule for 26 "
-                 "and more than the VEC rule for 30", "more than qLogNEI for 17 seeds and fewer for 6"):
+                 "against 2.80 for random selection", "more than random selection for 29",
+                 "the Al-first rule found 6.40, and GP + qLogNEI found more than it for 26 seeds",
+                 "the low-VEC rule found 0.73, fewer than random selection, so it is no real comparison",
+                 "more than qLogNEI for 17 seeds and fewer for 6"):
         assert part in text
+    assert "for 30 seeds" not in text                       # a rule below random selection is not counted as beaten
+    record["strategy_summary"][4]["n_top_found_mean"] = 3.0          # the same rule above random selection
+    assert "the low-VEC rule found 3.00, and GP + qLogNEI found more than it for 30 seeds" in readme_bo_finding(results)
     with rp.readme_language("ja"):
         assert "発見 3" in readme_bo_finding(results) and "9.33 個" in readme_bo_finding(results)
     results.bo = None
