@@ -5,7 +5,9 @@ The candidates are the compositions of one task measured under one processing ro
 value only through `Oracle.reveal`: strategy functions receive the candidate
 features, the indices chosen so far and the values revealed so far, never the pool's values.
 All strategies share the initial candidates of a seed, so they differ only in how they pick
-afterwards. Metrics are computed from the recorded trajectories (`summarize_bo`).
+afterwards. Besides random selection and the GP strategies, two domain rules pick by one
+composition descriptor (`RULE_STRATEGIES`, added after review; see bo.change_log). Metrics are
+computed from the recorded trajectories (`summarize_bo`).
 
 torch / BoTorch / GPyTorch are optional dependencies (`pip install -r requirements-bo.txt`);
 they are imported only by the GP functions, so the pool, the random baseline and the
@@ -36,6 +38,13 @@ BO_SOFTWARE = ("numpy", "pandas", "torch", "botorch", "gpytorch")      # version
 INSTALL_HINT = "pip install -r requirements-bo.txt   (pinned CPU torch, BoTorch and GPyTorch)"
 GP_STRATEGIES = ("gp_mean", "gp_qlognei")
 BASELINE = "random"
+BO_REFERENCE = "gp_qlognei"          # second reference of the paired comparison
+# Domain rules (added 2026-12-05 after review, see bo.change_log): strategy -> (pool column, sign);
+# the rule picks the remaining candidate with the largest sign * column, ties to the smaller candidate_id.
+RULE_STRATEGIES = {
+    "rule_al": ("x_Al", 1),          # highest Al atomic fraction first (Kao et al. 2009)
+    "rule_low_vec": ("d_vec", -1),   # lowest VEC first (Guo et al. 2011: low VEC favours BCC)
+}
 RANDOM_SEED_OFFSET = 10_000          # rng of the random strategy: seed + 10_000 + s
 FIT_SEED_STRIDE = 1_000              # GP fit and sampler seed: seed + 1_000 * s + step
 POOL_COLUMNS = ("candidate_id", "comp_key", "system_key", "n_records", "y_oracle", "y_sd", "is_top",
@@ -45,11 +54,9 @@ TRAJECTORY_COLUMNS = ("strategy", "seed", "step", "phase", "candidate_id", "y", 
                       "n_top_found")
 SUMMARY_COLUMNS = (
     "strategy", "n", "n_seeds", "n_top_found_mean", "n_top_found_median", "found_any_rate", "best_so_far_median",
-    "best_so_far_q25", "best_so_far_q75", "first_hit_median", "first_hit_censored", "random_analytic_n_top_found",
-    "random_analytic_found_any",
+    "best_so_far_q25", "best_so_far_q75", "random_analytic_n_top_found", "random_analytic_found_any",
 )
-PAIRED_COLUMNS = ("strategy", "seed", "n_top_found", "n_top_found_random", "d", "first_hit", "first_hit_random",
-                  "first_hit_diff")
+PAIRED_COLUMNS = ("strategy", "reference", "seed", "n_top_found", "n_top_found_reference", "d")
 HYPERPARAMETER_COLUMNS = ("strategy", "seed", "feature", "lengthscale", "noise")
 RESULT_FILE = "bo.json"                                                 # runs/bo/<task_id>/
 OUTPUT_FILES = {
@@ -129,16 +136,18 @@ def _joined(values) -> str:
 
 
 def build_bo_pool(dataset: pd.DataFrame, features: Sequence[str], fixed: Mapping[str, str], top_pct: float,
-                  aggregate: str = "median") -> BoPool:
+                  aggregate: str = "median", extra: Sequence[str] = ()) -> BoPool:
     """Candidate pool from the eligible records of a task (dataset.csv, every role).
 
     Records under `fixed` are merged by comp_key (the target value is the median); compositions
     with a missing feature are excluded as feature_missing and never imputed; constant columns
-    are dropped and the rest scaled to [0, 1] over the pool (features only, no target)."""
+    are dropped and the rest scaled to [0, 1] over the pool (features only, no target). `extra`
+    columns (composition descriptors of the rule strategies) join the table unscaled, not X."""
     if aggregate != "median":
         raise ValueError(f"unsupported aggregate {aggregate!r}")
     features = list(features)
-    need = ["record_id", "comp_key", "system_key", "doi", "y", *fixed, *features]
+    extra = [c for c in extra if c not in features]
+    need = ["record_id", "comp_key", "system_key", "doi", "y", *fixed, *features, *extra]
     absent = [c for c in dict.fromkeys(need) if c not in dataset.columns]
     if absent:
         raise KeyError(f"dataset has no column(s) {', '.join(absent)}")
@@ -146,14 +155,14 @@ def build_bo_pool(dataset: pd.DataFrame, features: Sequence[str], fixed: Mapping
     for key, value in fixed.items():
         mask &= dataset[key].eq(value).to_numpy(dtype=bool)
     records = dataset.loc[mask].sort_values("record_id", kind="mergesort")
-    text = [c for c in features if not pd.api.types.is_numeric_dtype(records[c])]
+    text = [c for c in (*features, *extra) if not pd.api.types.is_numeric_dtype(records[c])]
     if text:
         raise TypeError(f"pool features must be numeric; fix the categorical column(s) {', '.join(text)} in bo.fixed")
     if records["y"].isna().any():
         raise ValueError("eligible records with a missing target")
 
     grouped = records.groupby("comp_key", sort=True)
-    varying = [c for c in ("system_key", *features) if (grouped[c].nunique(dropna=False) > 1).any()]
+    varying = [c for c in ("system_key", *features, *extra) if (grouped[c].nunique(dropna=False) > 1).any()]
     if varying:   # computed from the composition only
         raise AssertionError(f"column(s) differ within one comp_key: {', '.join(varying)}")
     merged = pd.DataFrame({
@@ -164,7 +173,7 @@ def build_bo_pool(dataset: pd.DataFrame, features: Sequence[str], fixed: Mapping
         "record_ids": grouped["record_id"].agg(_joined),
         "dois": grouped["doi"].agg(_joined),
     })
-    raw = grouped[features].first() if features else pd.DataFrame(index=merged.index)
+    raw = grouped[[*features, *extra]].first() if features or extra else pd.DataFrame(index=merged.index)
     merged = merged.join(raw).rename_axis("comp_key").reset_index()
 
     missing = merged[features].isna()
@@ -187,7 +196,7 @@ def build_bo_pool(dataset: pd.DataFrame, features: Sequence[str], fixed: Mapping
     pool.insert(0, "candidate_id", [f"c{i:0{width}d}" for i in range(1, len(pool) + 1)])
     is_top, top = top_set(pool["y_oracle"].to_numpy(dtype=float), top_pct)
     pool["is_top"] = is_top
-    table = pool[[*POOL_COLUMNS, *used]]
+    table = pool[[*POOL_COLUMNS, *used, *extra]]
     return BoPool(
         table=table, X=X, features=used, scaling={c: [float(low[c]), float(high[c])] for c in used},
         dropped_constant=constant, excluded=excluded, top=top, n_records=len(records),
@@ -330,10 +339,18 @@ def select_gp_qlognei(X: np.ndarray, chosen: np.ndarray, y_obs: np.ndarray, rema
     return int(remaining[_argmax(values.cpu().numpy())]), model
 
 
+def select_rule(X: np.ndarray, chosen: np.ndarray, y_obs: np.ndarray, remaining: np.ndarray, *,
+                rule_key: np.ndarray, **_) -> tuple[int, None]:
+    """Domain rule: the remaining candidate with the largest rule key (sign * descriptor,
+    known from the composition); ties go to the smaller candidate number."""
+    return int(remaining[_argmax(rule_key[remaining])]), None
+
+
 SELECTORS: dict[str, Callable] = {
     "random": select_random,
     "gp_mean": select_gp_mean,
     "gp_qlognei": select_gp_qlognei,
+    **dict.fromkeys(RULE_STRATEGIES, select_rule),
 }
 
 
@@ -361,9 +378,11 @@ def _warning_key(item: warnings.WarningMessage) -> str:
 
 def run_simulation(X: np.ndarray, oracle: Oracle, *, strategies: Sequence[str], n_init: int, budget: int,
                    n_seeds: int, seed: int, acq_mc_samples: int, features: Sequence[str] | None = None,
+                   rule_keys: Mapping[str, np.ndarray] | None = None,
                    logger: logging.Logger | None = None) -> Simulation:
     """Sequential selection. Values come only from `oracle`; the strategies see the
-    features, the chosen indices and the revealed values."""
+    features, the chosen indices and the revealed values; a rule strategy also gets its key per
+    candidate (`rule_keys`, from the composition)."""
     from .cli import FitProgress
 
     logger = logger or log
@@ -376,6 +395,10 @@ def run_simulation(X: np.ndarray, oracle: Oracle, *, strategies: Sequence[str], 
     unknown = [s for s in strategies if s not in SELECTORS]
     if unknown:
         raise ValueError(f"unknown strategy {', '.join(unknown)}")
+    rule_keys = {k: np.asarray(v, dtype=float) for k, v in (rule_keys or {}).items()}
+    absent = [s for s in strategies if s in RULE_STRATEGIES and s not in rule_keys]
+    if absent:
+        raise ValueError(f"no rule key for {', '.join(absent)}")
     if any(s in GP_STRATEGIES for s in strategies):
         configure_torch()
     progress = FitProgress(logger, "bo", planned_fits(strategies, n_seeds, n_init, budget))
@@ -394,6 +417,7 @@ def run_simulation(X: np.ndarray, oracle: Oracle, *, strategies: Sequence[str], 
                     index, model = SELECTORS[name](
                         X, np.asarray(chosen), np.asarray(y_obs, dtype=float), remaining, rng=rng,
                         fit_seed=seed + FIT_SEED_STRIDE * s + step, acq_mc_samples=acq_mc_samples,
+                        rule_key=rule_keys.get(name),
                     )
                 caught_all.update(_warning_key(w) for w in caught)
                 if name in GP_STRATEGIES:
@@ -439,19 +463,21 @@ def trajectory_table(raw: pd.DataFrame, pool_table: pd.DataFrame) -> pd.DataFram
 
 def analytic_random(n_candidates: int, n_top: int, n: int) -> dict:
     """Random selection without replacement: E[n_top_found(n)] = K n / N,
-    P(found_any(n)) = 1 - C(N-K, n) / C(N, n), E[first_hit] = (N + 1) / (K + 1)."""
+    P(found_any(n)) = 1 - C(N-K, n) / C(N, n)."""
     big_n, k = int(n_candidates), int(n_top)
     if not 0 < k <= big_n or not 0 <= n <= big_n:
         raise ValueError(f"need 0 < K ({k}) <= N ({big_n}) and 0 <= n ({n}) <= N")
-    return {"n_top_found": k * n / big_n, "found_any": 1 - math.comb(big_n - k, n) / math.comb(big_n, n),
-            "first_hit": (big_n + 1) / (k + 1)}
+    return {"n_top_found": k * n / big_n, "found_any": 1 - math.comb(big_n - k, n) / math.comb(big_n, n)}
 
 
-def first_hits(trajectories: pd.DataFrame) -> pd.DataFrame:
-    """strategy, seed, first_hit (first step on a target; NaN when censored at the budget)."""
-    hits = trajectories.loc[trajectories["is_top"].astype(bool)].groupby(["strategy", "seed"])["step"].min()
-    runs = trajectories[["strategy", "seed"]].drop_duplicates()
-    return runs.merge(hits.rename("first_hit").reset_index(), on=["strategy", "seed"], how="left")
+def init_hit_seeds(trajectories: pd.DataFrame) -> int:
+    """Seeds whose shared initial design already contains a target. On those seeds every strategy
+    has found a target before it chooses anything, which is why first_hit is not reported."""
+    init = trajectories.loc[trajectories["phase"].eq("init")]
+    hit = init.assign(is_top=init["is_top"].astype(bool)).groupby(["seed", "strategy"])["is_top"].any().unstack()
+    if not hit.eq(hit.iloc[:, 0], axis=0).all().all():
+        raise AssertionError("strategies of one seed do not share the initial design")
+    return int(hit.iloc[:, 0].sum())
 
 
 def curve_table(trajectories: pd.DataFrame) -> pd.DataFrame:
@@ -474,13 +500,6 @@ def report_points(report_at: Sequence[int], budget: int) -> list[int]:
     return sorted({int(r) for r in report_at if int(r) <= budget} | {int(budget)})
 
 
-def _median_first_hit(values: np.ndarray, horizon: int) -> float:
-    """Median of first_hit censored at `horizon` (censored as +inf); NaN when it is censored."""
-    filled = np.where(np.isnan(values) | (values > horizon), np.inf, values)
-    median = float(np.median(filled))
-    return median if math.isfinite(median) else float("nan")
-
-
 def n_to_match(curve: pd.Series, target: float) -> int | None:
     """First n at which a mean curve (indexed by n) reaches `target`; None when it never does."""
     reached = curve.index[curve.to_numpy(dtype=float) >= target - 1e-12]
@@ -491,46 +510,36 @@ def summarize_bo(trajectories: pd.DataFrame, *, n_candidates: int, n_top: int, b
                  report_at: Sequence[int], strategies: Sequence[str]) -> dict:
     """Tables and figures from bo_trajectories.csv.
 
-    Returns {"points", "summary" (bo_summary.csv), "paired" (bo_paired.csv), "strategies" (one
-    record per strategy for bo.json), "analytic" (random selection), "explore_vs_exploit"}."""
+    Returns {"points", "summary" (bo_summary.csv), "paired" (bo_paired.csv: d against random and
+    against gp_qlognei), "strategies" (one record per strategy for bo.json), "analytic" (random
+    selection), "explore_vs_exploit", "init_hit_seeds"}."""
     points = report_points(report_at, budget)
-    hits = first_hits(trajectories)
     seeds = sorted(trajectories["seed"].unique())
     analytic = {n: analytic_random(n_candidates, n_top, n) for n in points}
     rows = []
     for name in strategies:
         t = trajectories.loc[trajectories["strategy"].eq(name)]
-        h = hits.loc[hits["strategy"].eq(name), "first_hit"].to_numpy(dtype=float)
         for n in points:
             at = t.loc[t["step"].eq(n)]
             found = at["n_top_found"].to_numpy(dtype=float)
             best = at["best_so_far"].to_numpy(dtype=float)
-            censored = int(np.sum(np.isnan(h) | (h > n)))
             rows.append({
                 "strategy": name, "n": n, "n_seeds": len(at), "n_top_found_mean": float(found.mean()),
                 "n_top_found_median": float(np.median(found)), "found_any_rate": float(np.mean(found >= 1)),
                 "best_so_far_median": float(np.median(best)), "best_so_far_q25": float(np.percentile(best, 25)),
-                "best_so_far_q75": float(np.percentile(best, 75)), "first_hit_median": _median_first_hit(h, n),
-                "first_hit_censored": censored, "random_analytic_n_top_found": analytic[n]["n_top_found"],
+                "best_so_far_q75": float(np.percentile(best, 75)),
+                "random_analytic_n_top_found": analytic[n]["n_top_found"],
                 "random_analytic_found_any": analytic[n]["found_any"],
             })
     summary = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
 
     final = trajectories.loc[trajectories["step"].eq(budget)].set_index(["strategy", "seed"])["n_top_found"]
-    hit = hits.set_index(["strategy", "seed"])["first_hit"]
-    paired_rows = []
-    for name in strategies:
-        if name == BASELINE or BASELINE not in strategies:
-            continue
-        for s in seeds:
-            fh, fr = hit[(name, s)], hit[(BASELINE, s)]
-            paired_rows.append({
-                "strategy": name, "seed": int(s), "n_top_found": int(final[(name, s)]),
-                "n_top_found_random": int(final[(BASELINE, s)]), "d": int(final[(name, s)] - final[(BASELINE, s)]),
-                "first_hit": fh, "first_hit_random": fr,
-                "first_hit_diff": fh - fr if not (np.isnan(fh) or np.isnan(fr)) else float("nan"),
-            })
-    paired = pd.DataFrame(paired_rows, columns=list(PAIRED_COLUMNS))
+    paired = pd.DataFrame([
+        {"strategy": name, "reference": ref, "seed": int(s), "n_top_found": int(final[(name, s)]),
+         "n_top_found_reference": int(final[(ref, s)]), "d": int(final[(name, s)] - final[(ref, s)])}
+        for ref in (BASELINE, BO_REFERENCE) if ref in strategies
+        for name in strategies if name != ref for s in seeds
+    ], columns=list(PAIRED_COLUMNS))
 
     curves = curve_table(trajectories)
     target = analytic_random(n_candidates, n_top, budget)["n_top_found"]
@@ -543,17 +552,12 @@ def summarize_bo(trajectories: pd.DataFrame, *, n_candidates: int, n_top: int, b
             "strategy": name,
             "n_top_found_mean": float(at_budget["n_top_found_mean"]),
             "found_any_rate": float(at_budget["found_any_rate"]),
-            "first_hit_median": _none(at_budget["first_hit_median"]),
-            "first_hit_censored": int(at_budget["first_hit_censored"]),
             "best_so_far_median": float(at_budget["best_so_far_median"]),
             "n_to_match_random": matched,
             "saving_pct": None if matched is None else 100.0 * (1 - matched / budget),
-            "d_mean": None, "d_median": None, "d_pos": None, "d_zero": None, "d_neg": None,
+            **_d_stats(paired, name, BASELINE),
+            f"vs_{BO_REFERENCE}": _d_stats(paired, name, BO_REFERENCE) if name != BO_REFERENCE else None,
         }
-        d = paired.loc[paired["strategy"].eq(name), "d"].to_numpy(dtype=float)
-        if d.size:
-            record.update(d_mean=float(d.mean()), d_median=float(np.median(d)), d_pos=int(np.sum(d > 0)),
-                          d_zero=int(np.sum(d == 0)), d_neg=int(np.sum(d < 0)))
         records.append(record)
 
     explore = None
@@ -564,14 +568,18 @@ def summarize_bo(trajectories: pd.DataFrame, *, n_candidates: int, n_top: int, b
     return {
         "points": points, "summary": summary, "paired": paired, "strategies": records,
         "analytic": {"n_candidates": int(n_candidates), "K_actual": int(n_top), "budget": int(budget),
-                     "target_n_top_found": target, "first_hit_expected": analytic_random(n_candidates, n_top, 1)["first_hit"],
-                     "points": [{"n": n, **analytic[n]} for n in points]},
-        "explore_vs_exploit": explore,
+                     "target_n_top_found": target, "points": [{"n": n, **analytic[n]} for n in points]},
+        "explore_vs_exploit": explore, "init_hit_seeds": init_hit_seeds(trajectories),
     }
 
 
-def _none(value) -> float | None:
-    return None if value is None or (isinstance(value, float) and math.isnan(value)) else float(value)
+def _d_stats(paired: pd.DataFrame, name: str, reference: str) -> dict:
+    """d_mean, d_median, d_pos, d_zero, d_neg of `name` against `reference` (all None without pairs)."""
+    d = paired.loc[paired["strategy"].eq(name) & paired["reference"].eq(reference), "d"].to_numpy(dtype=float)
+    if not d.size:
+        return dict.fromkeys(("d_mean", "d_median", "d_pos", "d_zero", "d_neg"))
+    return {"d_mean": float(d.mean()), "d_median": float(np.median(d)), "d_pos": int(np.sum(d > 0)),
+            "d_zero": int(np.sum(d == 0)), "d_neg": int(np.sum(d < 0))}
 
 
 def lengthscale_summary(hyperparameters: pd.DataFrame, strategy: str = "gp_qlognei") -> list[dict]:

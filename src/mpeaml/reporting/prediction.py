@@ -72,7 +72,7 @@ def prediction_task_rows(results: Results) -> list[dict]:
     return rows
 
 
-NO_USABLE_MODEL = "no usable model"
+NO_USABLE_MODEL = "no model passed the check"
 PREDICTION_TASK_COLUMNS = (
     ("task_id", "task_id"), ("model", "model"), ("n_predicted", "alloys predicted"),
     ("n_not", "alloys not predicted"),
@@ -105,7 +105,7 @@ def conclusions_prediction(results: Results) -> list[str]:
                      "model's prediction."))
     unusable = [r["task_id"] for r in rows if r["model"] == tx(NO_USABLE_MODEL)]
     if unusable:
-        out.append(f"Tasks without a usable model ({joined(unusable)}) were not predicted.")
+        out.append(f"Tasks whose model did not pass the check ({joined(unusable)}) were not predicted.")
     out.append(("Predictions are not measurements. Input coverage is a risk indicator, not a confidence level (element "
                  "combinations and descriptor ranges are not checked). The `rt_ys` of the example is illustrative, not "
                  "measured."))

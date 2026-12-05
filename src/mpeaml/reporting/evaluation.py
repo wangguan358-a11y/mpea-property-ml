@@ -49,7 +49,7 @@ EVALUATION_COLUMNS = (
     ("cv", "cv_mae ± sd / worst"), ("cv_r2", "cv_r2 ± sd"), ("floor_mae_test", "floor_mae_test"),
     ("improvement", "mae_improvement_vs_floor_pct"),
     ("groups", "n_groups_improved / n_test_groups"), ("position", "test_position"), ("repro", "repro_check"),
-    ("load", "load_check"), ("usable", "usable"),
+    ("load", "load_check"), ("usable", "beats baseline (check fixed before testing)"),
 )
 
 
@@ -97,11 +97,11 @@ def conclusions_evaluation(results: Results) -> list[str]:
     usable = [t for t in evaluated if t.evaluation["usable"]]
     others = [t for t in results.selected() if t not in usable]
     listed = joined(f"`{t.task_id}` {scheme_text(t.evaluation['scheme_id'])}" for t in usable)
-    text = f"Usable models: {len(usable)}/{len(results.task_ids)}: " + listed + "."
+    text = f"Beat the baseline (check fixed before testing): {len(usable)}/{len(results.task_ids)}: " + listed + "."
     if others:
         listed = joined(f"`{t.task_id}` ({'; '.join(t.evaluation['not_usable_reasons']) if t.evaluated else t.pending_reason()})"
                         for t in others)
-        text += " Not usable: " + listed + "."
+        text += " Did not pass the check: " + listed + "."
     out.append(text)
     tested = [t for t in evaluated if t.has_test]
     below = [t for t in tested if not t.evaluation["test"]["beats_floor"]]

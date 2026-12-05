@@ -4,7 +4,7 @@ Details moved out of the README: installation variants, the optional PostgreSQL 
 
 ## Install
 
-Python 3.11 or newer. The committed results are made with Python 3.14 and the exact pins below; CI also runs the tests on Python 3.11 with the version ranges of `pyproject.toml`. All commands run from the repository root.
+Python 3.11 or newer. The committed results are made with Python 3.14 and the exact pins below (the platform and torch build of each production run: [Environment of the committed results](#environment-of-the-committed-results)); CI also runs the tests on Python 3.11 with the version ranges of `pyproject.toml`. All commands run from the repository root.
 
 ```bash
 pip install -r requirements-bo.txt -r requirements-dev.txt   # exact pins (Python 3.14): requirements.txt + CPU torch, BoTorch, GPyTorch
@@ -28,7 +28,7 @@ python -m mpeaml.run_all --notebooks                                # CSV mode (
 python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp   # smoke test only; never commit its results
 ```
 
-`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`.
+`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → posthoc → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`.
 
 ### PostgreSQL mode (optional)
 
@@ -93,9 +93,24 @@ Numeric settings live in `configs/default.yaml` (production) and `configs/fast.y
 4. `report --update-readme` (called by `run_all`) refuses to write the README when the code commit is unrecorded or the working tree has uncommitted changes, so the README, reports and model cards always name the commit that produced them.
 5. Commit the regenerated `README.md`, `reports/`, `figures/` and `notebooks/`.
 
-`spec_version` (in `configs/default.yaml` and `mpeaml.SPEC_VERSION`) is the version of the pipeline's rules: splits, model selection and checks. Every result file records it, and a step refuses results made under another version, so the reports never mix results produced by different rules.
+### Environment of the committed results
+
+- **Results on `main` before 2026-12-05 (commit `b6ed259`, code `bd04a89`):** Windows 11, Python 3.14.7, the exact pins of `requirements-bo.txt` and `requirements-dev.txt`, including torch `2.15.0+cpu`. This is recorded in the message of `b6ed259`; the `software` field of `bo.json` that names the torch build sits in `runs/`, which is not committed, so the commit message is the only record.
+- **An earlier rerun that was not merged (`989254b`, branch `fix/readme-property-column-rerun`):** Linux, Python 3.14.6, torch `2.15.0` from PyPI instead of `2.15.0+cpu`, because the PyTorch CPU index was unreachable from that environment. Its GP + qLogNEI found 8.47 targets on average instead of 8.50 (one seed found one fewer); the other results were unchanged. `f4385c8` documented this exception on that branch only; this section replaces it.
+- **A check rerun of 2026-12-05 on Linux (not committed):** Linux, Python 3.14.6, the exact pins including torch `2.15.0+cpu` from the PyTorch CPU index, with the post-hoc additions. Every result outside the BO step matched `b6ed259` exactly. The BO step did not: the GP mean found 9.37 targets on average instead of 9.33, GP + qLogNEI 8.43 instead of 8.50, and the GP length scales differ. Unchanged code (`bd04a89`) on the same machine gave the same BO numbers as this rerun, and the post-hoc code reproduced its original three strategies bit for bit, so the platform causes the difference, not the post-hoc changes. These results were not committed.
+- **Results with the post-hoc additions:** made on the Windows 11 environment of `b6ed259` (Python 3.14.7, the same pins), where every original number has to come out as in `b6ed259`; the message of the commit that adds them says whether it did.
+
+Results made on another platform can differ in the last digits; the BO step, which fits GPs in torch, is the most sensitive.
+
+### spec_version
+
+`spec_version` (in `configs/default.yaml` and `mpeaml.SPEC_VERSION`) is the version of the analysis protocol, not of the software: the rules for the splits, model selection and the baseline check written in [design_decisions.md](design_decisions.md). Every result file records it, and a step refuses results made under another version, so the reports never mix results produced by different rules. A change to those rules needs a new `spec_version`; the post-hoc additions of 2026-12-05 leave them unchanged, so the version stays the same.
+
+### Changes after the first production run
 
 The settings of the BO simulation (`bo` in `configs/default.yaml`) were fixed before its first production run; any later change goes into `bo.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/05_bo.md`.
+
+Analyses added after the results had been seen are kept apart from them: `python -m mpeaml.posthoc` (run by `run_all` after `bo`) writes `runs/posthoc/`, and `reports/06_posthoc.md` reports it. Their rules are in [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05), written before the step was run, and nothing they compute feeds the selection, the check or the BO results.
 
 ## Tests and CI
 

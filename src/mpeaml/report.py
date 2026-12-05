@@ -2,13 +2,13 @@
 
     python -m mpeaml.report [--update-readme] [--predictions CSV] [--config FILE] [--tasks TASK ...]
 
-Reads the results of prepare / train / evaluate / predict / bo, draws every figure
-into figures/, writes reports/01_data.md ... 05_bo.md and summary.md
+Reads the results of prepare / train / evaluate / predict / bo / posthoc, draws every figure
+into figures/, writes reports/01_data.md ... 06_posthoc.md and summary.md
 (English) and renders the model cards from the recorded results (reports/model_cards/). With
---update-readme only the generated blocks (results, literature, figures, learned, limitations)
-of README.md (English) and README-日本語.md (Japanese) are
-rewritten, and only when the results and the working tree are committed: it stops with an
-error when code_commit is unrecorded or the git working tree has uncommitted changes. No new
+--update-readme only the generated blocks (results, bo_finding, literature, figures, learned,
+posthoc, limitations) of README.md (English) and README-日本語.md (Japanese) are rewritten,
+and only when the results and the working tree are committed: it stops with an error when
+code_commit is unrecorded or the git working tree has uncommitted changes. No new
 analysis or metric is computed; the only file read besides CSV / JSON is development.joblib,
 for the trial table of the final LightGBM tuning (figures of the tuning process).
 """
@@ -47,6 +47,7 @@ from .reporting import (
     locked_floor_panels,
     model_selection_report,
     outer_fold_panels,
+    posthoc_report,
     parity_panels,
     phase_map,
     prediction_panels,
@@ -195,8 +196,9 @@ def bo_figures(results: Results, out: FigureWriter) -> None:
         return
     out.put("readme_fig4", "readme", README_FIGURES["readme_fig4"], plots.fig_bo_retrospective(**inputs["fig4"]))
     out.put("bo_pool", "05_bo", "bo_pool_distribution", plots.fig_bo_pool_distribution(**inputs["pool"]))
-    out.put("bo_first_hit", "05_bo", "bo_first_hit", plots.fig_bo_first_hit(**inputs["first_hit"]))
     out.put("bo_paired", "05_bo", "bo_paired_difference", plots.fig_bo_paired(**inputs["paired"]))
+    out.put("bo_paired_reference", "05_bo", "bo_paired_difference_qlognei",
+            plots.fig_bo_paired(**inputs["paired_reference"]))
     out.put("bo_lengthscales", "05_bo", "bo_lengthscales", plots.fig_bo_lengthscales(**inputs["lengthscales"]))
 
 
@@ -310,10 +312,13 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_readme: b
              "none" if results.bo.record is None else ("stale" if results.bo.stale else results.bo.status))
     for problem in results.bo.stale:
         log.warning("bo results not used: %s", problem)
+    for problem in results.posthoc_stale:
+        log.warning("posthoc results not used: %s", problem)
     figures = make_figures(results)
     builders = {
         "01_data": data_report, "02_model_selection": model_selection_report, "03_evaluation": evaluation_report,
-        "04_prediction": prediction_report, "05_bo": bo_report, "summary": summary_report,
+        "04_prediction": prediction_report, "05_bo": bo_report, "06_posthoc": posthoc_report,
+        "summary": summary_report,
     }
     assert tuple(builders) == REPORT_STEMS
     reports = [write_report(paths.reports_dir() / report_file(stem), build(results, figures, created, commit))

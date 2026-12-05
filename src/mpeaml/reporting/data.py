@@ -8,6 +8,7 @@ from ..export import DATA_CITATION
 from .text import bullets, code, dec, figure_links, integer, joined, md_table, MISSING, num, report_file, share
 from .results import Results
 from .header import header, section
+from .posthoc import test_balance
 
 
 def task_status_rows(results: Results) -> list[dict]:
@@ -20,10 +21,12 @@ def task_status_rows(results: Results) -> list[dict]:
             continue
         split, summary = t.info["split"], t.info["eligibility_summary"]
         base = t.info["base_rule"]
+        balance = test_balance(t) or {}
         rows.append({
             **row, "base_rule": code(base["rule"] if base else "null"),
             "n_eligible_records": integer(summary["n_eligible"]), "n_eligible_groups": integer(split["n_eligible_groups"]),
             "n_dev_groups": integer(split["n_dev_groups"]), "n_test_groups": integer(split["n_test_groups"]),
+            "test_share": share(balance.get("test_share")), "largest_share": share(balance.get("largest_share")),
             "n_folds": integer(split["n_folds"]), "n_unique_partitions": integer(split["n_unique_partitions"]),
             "evaluation_scope": code(t.scope), "readiness_reason": t.info["readiness_reason"],
         })
@@ -33,7 +36,9 @@ def task_status_rows(results: Results) -> list[dict]:
 TASK_STATUS_COLUMNS = (
     ("task_id", "task_id"), ("target", "target"), ("unit", "unit"), ("base_rule", "base_rule"),
     ("n_eligible_records", "n_eligible_records"), ("n_eligible_groups", "n_eligible_groups"),
-    ("n_dev_groups", "n_dev_groups"), ("n_test_groups", "n_test_groups"), ("n_folds", "n_folds"),
+    ("n_dev_groups", "n_dev_groups"), ("n_test_groups", "n_test_groups"),
+    ("test_share", "test records / all records"), ("largest_share", "largest composition group / test records"),
+    ("n_folds", "n_folds"),
     ("n_unique_partitions", "n_unique_partitions"), ("evaluation_scope", "evaluation_scope"),
     ("readiness_reason", "readiness_reason"),
 )
