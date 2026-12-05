@@ -132,7 +132,7 @@ bo:                                                     # retrospective Bayesian
   budget: 50                            # experiment budget (n_init included)
   n_seeds: 30                           # repeats with different initial designs
   seed: 42
-  strategies: [random, gp_mean, gp_qlognei, rule_al, rule_low_vec]
+  strategies: [random, gp_mean, gp_qlognei, rule_al, rule_low_vec, et_mean]
   acq_mc_samples: 512                   # Sobol samples of qLogNEI
   report_at: [20, 30]                   # experiment counts shown in the tables (budget is always added)
   change_log:                           # every change after the first production run must be logged here
@@ -144,4 +144,13 @@ bo:                                                     # retrospective Bayesian
         favours BCC); both share the random initial designs of each seed and break ties by candidate_id. The three
         original strategies and every other setting are unchanged. During the review the Al rule was tried once on a
         roughly rebuilt candidate pool (not the pool of this pipeline).
+      seen_results: true
+    - date: 2026-12-05
+      change: "strategies: added et_mean (Extra Trees surrogate, exploitation only); bo.json counts the target publications found"
+      reason: >-
+        A second review asked whether the gain belongs to the GP or to any surrogate model, and whether the GP finds
+        hard alloys or the neighbours of a target from the same publication. et_mean refits the untuned Extra Trees of
+        modeling.et_params (random_state = the GP fit seed of the step) on the revealed candidates and picks the
+        highest prediction; it shares the initial designs. The other strategies and settings are unchanged. The
+        reading rules of both analyses are in docs/design_decisions.md, written before either was run.
       seen_results: true

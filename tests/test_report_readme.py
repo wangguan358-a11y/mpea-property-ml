@@ -221,7 +221,12 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     record = {"status": "completed", "config": {"n_seeds": 30, "budget": 50, "top_pct": 5.0},
               "pool": {"n_candidates": 226}, "explore_vs_exploit": {"qlognei_more": 6, "equal": 7, "gp_mean_more": 17},
               "strategy_summary": [strategy("random", 2.8), strategy("gp_mean", 9.333), strategy("gp_qlognei", 8.5, 29),
-                                   strategy("rule_al", 6.4, vs_q_neg=26), strategy("rule_low_vec", 0.733, vs_q_neg=30)]}
+                                   strategy("rule_al", 6.4, vs_q_neg=26), strategy("rule_low_vec", 0.733, vs_q_neg=30),
+                                   strategy("et_mean", 8.0)],
+              "surrogate_comparison": {"mean_diff": -1.3, "et_more": 5, "equal": 9, "gp_mean_more": 16},
+              "publications": {"n_target_publications": 8, "n_targets": 12, "strategies": [
+                  {"strategy": "random", "publications_found_mean": 2.1, "vs_random": None},
+                  {"strategy": "gp_qlognei", "publications_found_mean": 5.2, "vs_random": {"d_pos": 16}}]}}
     results = Results(cfg=resolve_config(), task_ids=[], tasks={}, quality=None, manifest=None, sql_checks=None,
                       deliverables=None, predictions=None, predictions_file=None, bo=BoResult("hv", record))
     text = readme_bo_finding(results)
@@ -232,10 +237,25 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
                  "the low-VEC rule found 0.73, fewer than random selection, so it is no real comparison",
                  "more than qLogNEI for 17 seeds and fewer for 6"):
         assert part in text
+    # the two checks of the second review: more than half of the 30 seeds (16) passes, half (15) does not
+    assert ("found 8.00 against 9.33 for the GP mean; the GP mean found more for 16 seeds and fewer for 5, so the gain "
+            "is specific to the GP.") in text
+    assert ("A second check: the 12 targets come from 8 publications: GP + qLogNEI found targets in 5.20 of them on "
+            "average, random selection in 2.10, and GP + qLogNEI reached more than random selection for 16 seeds, so "
+            "its advantage reaches beyond neighbours from the same publication.") in text
     assert "for 30 seeds" not in text                       # a rule below random selection is not counted as beaten
     record["strategy_summary"][4]["n_top_found_mean"] = 3.0          # the same rule above random selection
     assert "the low-VEC rule found 3.00, and GP + qLogNEI found more than it for 30 seeds" in readme_bo_finding(results)
     with rp.readme_language("ja"):
         assert "発見 3" in readme_bo_finding(results) and "9.33 個" in readme_bo_finding(results)
+    record["surrogate_comparison"]["gp_mean_more"] = 15
+    record["publications"]["strategies"][1]["vs_random"]["d_pos"] = 15
+    text = readme_bo_finding(results)
+    assert text.startswith("- **Finding 3: A surrogate model pays off here, not the GP in particular; exploration is "
+                           "not shown.**")
+    assert "so the gain is shown for a surrogate model, not for the GP in particular." in text
+    assert "so its advantage is not shown beyond neighbours from the same publication." in text
+    with rp.readme_language("ja"):
+        assert "GP に限らない" in readme_bo_finding(results) and "超えては示されない" in readme_bo_finding(results)
     results.bo = None
     assert "No BO result" in readme_bo_finding(results)

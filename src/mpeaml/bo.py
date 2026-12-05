@@ -17,6 +17,7 @@ from pathlib import Path
 from . import SPEC_VERSION, paths
 from .bo_sim import (
     BO_SOFTWARE,
+    ET_STRATEGY,
     INSTALL_HINT,
     OUTPUT_FILES,
     RESULT_FILE,
@@ -28,6 +29,8 @@ from .bo_sim import (
     missing_bo_dependencies,
     planned_fits,
     pool_feature_columns,
+    publication_counts,
+    publication_summary,
     run_simulation,
     summarize_bo,
     trajectory_table,
@@ -36,6 +39,7 @@ from .cli import base_parser, close_logging, format_seconds, setup_logging, time
 from .config import ConfigError, resolve_config, select_tasks
 from .evaluation import make_run_id
 from .fileio import code_commit, now_iso, read_csv, read_json, sha256_file, software_versions, to_native, write_csv, write_json
+from .models import full_params
 from .train import check_task_inputs
 
 log = logging.getLogger("mpeaml.bo")  # not __name__: it is "__main__" under `python -m`
@@ -101,6 +105,7 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None) -> dict:
     pool = build_bo_pool(dataset, features, bo["fixed"], bo["top_pct"], bo["aggregate"],
                          extra=[column for column, _ in rules.values()])
     rule_keys = {s: sign * pool.table[column].to_numpy(dtype=float) for s, (column, sign) in rules.items()}
+    et_params = full_params("ExtraTrees", cfg["modeling"], bo["seed"]) if ET_STRATEGY in bo["strategies"] else None
     roles = pool.records_by_role
     log.info("bo: pool of %s under %s: %d record(s) (%s), %d composition(s), %d excluded, N = %d candidates, "
              "%d feature(s); targets: top %.1f%% -> K = %d (K_actual %d), threshold %.4g, max %.4g",
@@ -120,7 +125,8 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None) -> dict:
     sim = run_simulation(
         pool.X, Oracle(pool.table["y_oracle"].to_numpy(dtype=float)), strategies=bo["strategies"],
         n_init=bo["n_init"], budget=bo["budget"], n_seeds=bo["n_seeds"], seed=bo["seed"],
-        acq_mc_samples=bo["acq_mc_samples"], features=pool.features, rule_keys=rule_keys, logger=log,
+        acq_mc_samples=bo["acq_mc_samples"], features=pool.features, rule_keys=rule_keys, et_params=et_params,
+        logger=log,
     )
     trajectories = trajectory_table(sim.raw, pool.table)
     results = summarize_bo(trajectories, n_candidates=pool.n, n_top=pool.top["K_actual"], budget=bo["budget"],
@@ -143,7 +149,10 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None) -> dict:
         "features": pool.features, "scaling": pool.scaling, "dropped_constant": pool.dropped_constant,
         "report_points": results["points"], "strategy_summary": results["strategies"],
         "analytic_random": results["analytic"], "explore_vs_exploit": results["explore_vs_exploit"],
-        "init_hit_seeds": results["init_hit_seeds"],
+        "init_hit_seeds": results["init_hit_seeds"], "surrogate_comparison": results["surrogate_comparison"],
+        "et_params": None if et_params is None else {**et_params, "random_state": "GP fit seed of each step"},
+        "publications": publication_summary(publication_counts(trajectories, pool.table), pool.table,
+                                            bo["strategies"]),
         "rules": {s: {"column": column, "order": "highest first" if sign > 0 else "lowest first"}
                   for s, (column, sign) in rules.items()},
         "lengthscale_median": lengthscale_summary(sim.hyperparameters),

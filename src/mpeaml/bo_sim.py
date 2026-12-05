@@ -45,6 +45,9 @@ RULE_STRATEGIES = {
     "rule_al": ("x_Al", 1),          # highest Al atomic fraction first (Kao et al. 2009)
     "rule_low_vec": ("d_vec", -1),   # lowest VEC first (Guo et al. 2011: low VEC favours BCC)
 }
+# Extra Trees surrogate, exploitation only (added 2026-12-05 after review, see bo.change_log): the untuned
+# Extra Trees of modeling.et_params, refitted at each step with random_state = the GP fit seed of that step.
+ET_STRATEGY = "et_mean"
 RANDOM_SEED_OFFSET = 10_000          # rng of the random strategy: seed + 10_000 + s
 FIT_SEED_STRIDE = 1_000              # GP fit and sampler seed: seed + 1_000 * s + step
 POOL_COLUMNS = ("candidate_id", "comp_key", "system_key", "n_records", "y_oracle", "y_sd", "is_top",
@@ -339,6 +342,16 @@ def select_gp_qlognei(X: np.ndarray, chosen: np.ndarray, y_obs: np.ndarray, rema
     return int(remaining[_argmax(values.cpu().numpy())]), model
 
 
+def select_et_mean(X: np.ndarray, chosen: np.ndarray, y_obs: np.ndarray, remaining: np.ndarray, *,
+                   fit_seed: int, et_params: Mapping, **_) -> tuple[int, None]:
+    """Exploit only, with an Extra Trees surrogate instead of the GP: the candidate with the largest
+    predicted value (the mean over the trees)."""
+    from sklearn.ensemble import ExtraTreesRegressor
+
+    model = ExtraTreesRegressor(**{**et_params, "random_state": fit_seed}).fit(X[chosen], y_obs)
+    return int(remaining[_argmax(model.predict(X[remaining]))]), None
+
+
 def select_rule(X: np.ndarray, chosen: np.ndarray, y_obs: np.ndarray, remaining: np.ndarray, *,
                 rule_key: np.ndarray, **_) -> tuple[int, None]:
     """Domain rule: the remaining candidate with the largest rule key (sign * descriptor,
@@ -351,6 +364,7 @@ SELECTORS: dict[str, Callable] = {
     "gp_mean": select_gp_mean,
     "gp_qlognei": select_gp_qlognei,
     **dict.fromkeys(RULE_STRATEGIES, select_rule),
+    ET_STRATEGY: select_et_mean,
 }
 
 
@@ -378,11 +392,11 @@ def _warning_key(item: warnings.WarningMessage) -> str:
 
 def run_simulation(X: np.ndarray, oracle: Oracle, *, strategies: Sequence[str], n_init: int, budget: int,
                    n_seeds: int, seed: int, acq_mc_samples: int, features: Sequence[str] | None = None,
-                   rule_keys: Mapping[str, np.ndarray] | None = None,
+                   rule_keys: Mapping[str, np.ndarray] | None = None, et_params: Mapping | None = None,
                    logger: logging.Logger | None = None) -> Simulation:
     """Sequential selection. Values come only from `oracle`; the strategies see the
     features, the chosen indices and the revealed values; a rule strategy also gets its key per
-    candidate (`rule_keys`, from the composition)."""
+    candidate (`rule_keys`, from the composition), the Extra Trees strategy its parameters (`et_params`)."""
     from .cli import FitProgress
 
     logger = logger or log
@@ -399,6 +413,8 @@ def run_simulation(X: np.ndarray, oracle: Oracle, *, strategies: Sequence[str], 
     absent = [s for s in strategies if s in RULE_STRATEGIES and s not in rule_keys]
     if absent:
         raise ValueError(f"no rule key for {', '.join(absent)}")
+    if ET_STRATEGY in strategies and et_params is None:
+        raise ValueError(f"no et_params for {ET_STRATEGY}")
     if any(s in GP_STRATEGIES for s in strategies):
         configure_torch()
     progress = FitProgress(logger, "bo", planned_fits(strategies, n_seeds, n_init, budget))
@@ -417,7 +433,7 @@ def run_simulation(X: np.ndarray, oracle: Oracle, *, strategies: Sequence[str], 
                     index, model = SELECTORS[name](
                         X, np.asarray(chosen), np.asarray(y_obs, dtype=float), remaining, rng=rng,
                         fit_seed=seed + FIT_SEED_STRIDE * s + step, acq_mc_samples=acq_mc_samples,
-                        rule_key=rule_keys.get(name),
+                        rule_key=rule_keys.get(name), et_params=et_params,
                     )
                 caught_all.update(_warning_key(w) for w in caught)
                 if name in GP_STRATEGIES:
@@ -565,12 +581,54 @@ def summarize_bo(trajectories: pd.DataFrame, *, n_candidates: int, n_top: int, b
         diff = np.array([final[("gp_qlognei", s)] - final[("gp_mean", s)] for s in seeds], dtype=float)
         explore = {"mean_diff": float(diff.mean()), "qlognei_more": int(np.sum(diff > 0)),
                    "equal": int(np.sum(diff == 0)), "gp_mean_more": int(np.sum(diff < 0))}
+    surrogate = None
+    if "gp_mean" in strategies and ET_STRATEGY in strategies:        # same greedy pick, another surrogate
+        diff = np.array([final[(ET_STRATEGY, s)] - final[("gp_mean", s)] for s in seeds], dtype=float)
+        surrogate = {"mean_diff": float(diff.mean()), "et_more": int(np.sum(diff > 0)),
+                     "equal": int(np.sum(diff == 0)), "gp_mean_more": int(np.sum(diff < 0))}
     return {
         "points": points, "summary": summary, "paired": paired, "strategies": records,
         "analytic": {"n_candidates": int(n_candidates), "K_actual": int(n_top), "budget": int(budget),
                      "target_n_top_found": target, "points": [{"n": n, **analytic[n]} for n in points]},
-        "explore_vs_exploit": explore, "init_hit_seeds": init_hit_seeds(trajectories),
+        "explore_vs_exploit": explore, "surrogate_comparison": surrogate, "init_hit_seeds": init_hit_seeds(trajectories),
     }
+
+
+def publication_counts(trajectories: pd.DataFrame, pool_table: pd.DataFrame) -> pd.DataFrame:
+    """Per strategy and seed at the budget: n_top_found, publications_found (target publications, the
+    dois of the target candidates, with at least one target found, initial design included) and
+    followups (targets found in the search phase that share a publication with a target found
+    earlier in the same campaign)."""
+    dois = pool_table.set_index("candidate_id")["dois"].fillna("").map(lambda v: set(filter(None, v.split(";"))))
+    rows = []
+    for (name, seed), t in trajectories.sort_values("step").groupby(["strategy", "seed"], sort=False):
+        seen, followups = set(), 0
+        for row in t.loc[t["is_top"].astype(bool)].itertuples():
+            if row.phase == "search" and dois[row.candidate_id] & seen:
+                followups += 1
+            seen |= dois[row.candidate_id]
+        rows.append({"strategy": name, "seed": int(seed), "n_top_found": int(t["is_top"].astype(bool).sum()),
+                     "publications_found": len(seen), "followups": int(followups)})
+    return pd.DataFrame(rows, columns=["strategy", "seed", "n_top_found", "publications_found", "followups"])
+
+
+def publication_summary(counts: pd.DataFrame, pool_table: pd.DataFrame, strategies: Sequence[str]) -> dict:
+    """bo.json "publications": the target publications of the pool and, per strategy, the means of
+    publication_counts and the paired d of publications_found against random selection."""
+    top = pool_table.loc[pool_table["is_top"].astype(bool), "dois"].fillna("")
+    publications = sorted({d for v in top for d in v.split(";") if d})
+    base = counts.loc[counts["strategy"].eq(BASELINE)].set_index("seed")["publications_found"]
+    out = []
+    for name in strategies:
+        c = counts.loc[counts["strategy"].eq(name)].set_index("seed")
+        d = (c["publications_found"] - base.reindex(c.index)).to_numpy(dtype=float)
+        out.append({"strategy": name, "n_top_found_mean": float(c["n_top_found"].mean()),
+                    "publications_found_mean": float(c["publications_found"].mean()),
+                    "followups_mean": float(c["followups"].mean()),
+                    "vs_random": None if name == BASELINE else {
+                        "d_mean": float(d.mean()), "d_pos": int(np.sum(d > 0)), "d_zero": int(np.sum(d == 0)),
+                        "d_neg": int(np.sum(d < 0))}})
+    return {"n_target_publications": len(publications), "n_targets": int(len(top)), "strategies": out}
 
 
 def _d_stats(paired: pd.DataFrame, name: str, reference: str) -> dict:

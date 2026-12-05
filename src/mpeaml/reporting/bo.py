@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
-from ..bo_sim import analytic_random, BO_REFERENCE, curve_table, RULE_STRATEGIES
+from ..bo_sim import analytic_random, BASELINE, BO_REFERENCE, curve_table, ET_STRATEGY, RULE_STRATEGIES
 from ..export import DATA_CITATION
 from .text import (
     bullets, code, current_language, dec, figure_links, integer, joined, L, md_table, MISSING, num,
@@ -20,9 +20,10 @@ BO_NAMES = {"random": "random selection (baseline)",
             "gp_mean": "GP mean (exploitation only)",
             "gp_qlognei": "GP + qLogNEI (BO)",
             "rule_al": "rule: highest Al first (post-hoc)",
-            "rule_low_vec": "rule: lowest VEC first (post-hoc)"}
+            "rule_low_vec": "rule: lowest VEC first (post-hoc)",
+            "et_mean": "Extra Trees mean (exploitation only, post-hoc)"}
 BO_NAMES_EN = {"random": "random", "gp_mean": "GP mean", "gp_qlognei": "GP + qLogNEI", "rule_al": "Al-first rule (post-hoc)",
-               "rule_low_vec": "low-VEC rule (post-hoc)"}
+               "rule_low_vec": "low-VEC rule (post-hoc)", "et_mean": "Extra Trees mean (post-hoc)"}
 BO_RUN_HINT = "Run `python -m mpeaml.bo` (dependencies: `pip install -r requirements-bo.txt`)."
 
 
@@ -125,6 +126,7 @@ def bo_setting_lines(results: Results) -> list[str]:
         (f"Strategies: {strategies}. Sobol samples of qLogNEI: {c['acq_mc_samples']}. Experiment counts in the "
           f"tables: {points} (`report_at` = {c['report_at']}; values above the budget are not shown)."),
         *rule_lines(rec),
+        *et_lines(rec),
         f"Config hash `config_sha256` = `{rec['config_sha256'][:16]}…` (recorded in full in bo.json).",
     ]
 
@@ -175,6 +177,18 @@ def rule_lines(record: Mapping) -> list[str]:
 
 
 RULE_DATE = "2026-12-05"
+
+
+def et_lines(record: Mapping) -> list[str]:
+    """The Extra Trees strategy of the run (added after the second review, logged in change_log)."""
+    p = record.get("et_params")
+    if not p:
+        return []
+    return [(f"Extra Trees surrogate `{ET_STRATEGY}` (added on {RULE_DATE} after a second review, with every result "
+             f"above already seen; see change_log): the untuned Extra Trees of `modeling.et_params` ({p['n_estimators']} "
+             "trees, scikit-learn defaults otherwise, random_state = the GP fit seed of each step), refitted at each "
+             "step on the revealed candidates. Like `gp_mean`, it picks the highest prediction; ties go to the smaller "
+             "`candidate_id`.")]
 
 
 def init_hit_text(record: Mapping) -> str | None:
@@ -249,6 +263,8 @@ def conclusions_bo(results: Results) -> list[str]:
                       "highest prediction was enough.")
         out.append(text)
     out += rule_conclusions(results)
+    out += surrogate_conclusion(results)
+    out += publication_conclusion(results)
     hits = init_hit_text(rec)
     if hits:
         out.append(hits)
@@ -287,13 +303,79 @@ def rule_conclusions(results: Results) -> list[str]:
     return out
 
 
+def surrogate_verdict(record: Mapping) -> bool | None:
+    """True when the gain is specific to the GP: gp_mean found more targets than et_mean for more than
+    half of the seeds (rule in docs/design_decisions.md); None without both strategies."""
+    sc = record.get("surrogate_comparison")
+    return None if sc is None else sc["gp_mean_more"] > record["config"]["n_seeds"] / 2
+
+
+def publication_verdict(record: Mapping) -> bool | None:
+    """True when the advantage reaches beyond same-publication neighbours: GP + qLogNEI found targets
+    in more publications than random selection for more than half of the seeds; None without both."""
+    by = {p["strategy"]: p for p in (record.get("publications") or {}).get("strategies", [])}
+    if BO_REFERENCE not in by or BASELINE not in by:
+        return None
+    return by[BO_REFERENCE]["vs_random"]["d_pos"] > record["config"]["n_seeds"] / 2
+
+
+def surrogate_conclusion(results: Results) -> list[str]:
+    """Extra Trees against the GP mean (post-hoc), from the recorded paired comparison."""
+    rec = results.bo.record
+    verdict = surrogate_verdict(rec)
+    if verdict is None:
+        return []
+    sc, et, gp = rec["surrogate_comparison"], results.bo.strategy(ET_STRATEGY), results.bo.strategy("gp_mean")
+    return [(f"Surrogate (post-hoc): {bo_name(ET_STRATEGY)} found {dec(et['n_top_found_mean'])} targets on average in "
+             f"{rec['config']['budget']} experiments, against {dec(gp['n_top_found_mean'])} for {bo_name('gp_mean')}, "
+             f"the same greedy pick with the GP. By seed, the GP mean found more for {sc['gp_mean_more']}, the same for "
+             f"{sc['equal']} and fewer for {sc['et_more']} (mean of Extra Trees minus GP mean {dec(sc['mean_diff'])}). "
+             + ("The GP mean found more for a majority of seeds, so the gain is specific to the GP." if verdict else
+                "The GP mean did not find more for a majority of seeds, so the gain is shown for a surrogate model, "
+                "not for the GP in particular."))]
+
+
+def publication_rows(record: Mapping) -> list[dict]:
+    return [{"strategy": bo_name(p["strategy"]), "found": dec(p["n_top_found_mean"]),
+             "publications": dec(p["publications_found_mean"]), "followups": dec(p["followups_mean"]),
+             "paired": _paired_text(p["vs_random"])} for p in record["publications"]["strategies"]]
+
+
+PUBLICATION_COLUMNS = (("strategy", "strategy"), ("found", "targets found (mean)"),
+                       ("publications", "target publications found (mean)"),
+                       ("followups", "follow-ups (mean)"), ("paired", "publications, paired with random d>0 / =0 / <0"))
+
+
+def publication_conclusion(results: Results) -> list[str]:
+    """Target publications found by GP + qLogNEI against random selection (post-hoc)."""
+    rec = results.bo.record
+    verdict = publication_verdict(rec)
+    if verdict is None:
+        return []
+    pub = rec["publications"]
+    by = {p["strategy"]: p for p in pub["strategies"]}
+    q, r = by[BO_REFERENCE], by[BASELINE]
+    d = q["vs_random"]
+    return [(f"Publications (post-hoc): the {pub['n_targets']} targets come from {pub['n_target_publications']} "
+             f"publications. Within {rec['config']['budget']} experiments, {bo_name(BO_REFERENCE)} found targets in "
+             f"{dec(q['publications_found_mean'])} of them on average, random selection in "
+             f"{dec(r['publications_found_mean'])}; paired by seed, d > 0 for {d['d_pos']} seeds, d = 0 for "
+             f"{d['d_zero']}, d < 0 for {d['d_neg']}. Follow-ups (targets found from a publication in which a target "
+             f"had already been found): {dec(q['followups_mean'])} against {dec(r['followups_mean'])}. "
+             + ("GP + qLogNEI reached more publications for a majority of seeds, so its advantage reaches beyond "
+                "same-publication neighbours." if verdict else
+                "GP + qLogNEI did not reach more publications for a majority of seeds, so its advantage is not shown "
+                "beyond same-publication neighbours."))]
+
+
 def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at: str, report_commit: str | None) -> str:
     lines = header(results, "05 Retrospective Bayesian-optimization simulation",
                    "bo", created_at, report_commit)
     lines += [("> A simulation of choosing, one step at a time, which alloy to test next, with the alloys already in the "
                 "data as candidates. The \"experimental result\" of a chosen candidate is its measured value in the data: "
-                "no new experiment or new alloy. Random selection is the baseline. The two domain-rule strategies were "
-                f"added on {RULE_DATE}, after the results had been seen (post-hoc; see change_log)."), ""]
+                "no new experiment or new alloy. Random selection is the baseline. The two domain-rule strategies and the "
+                f"Extra Trees surrogate were added on {RULE_DATE}, after the results had been seen (post-hoc; see "
+                "change_log)."), ""]
     reason = bo_unavailable(results)
     if reason:
         lines += section("Status", [reason])
@@ -387,7 +469,7 @@ def bo_figure_inputs(results: Results) -> dict | None:
 
 
 BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP 平均", "gp_qlognei": "GP + qLogNEI", "rule_al": "Al 優先の規則（事後）",
-               "rule_low_vec": "低 VEC の規則（事後）"}
+               "rule_low_vec": "低 VEC の規則（事後）", "et_mean": "Extra Trees 平均（事後）"}
 
 
 def readme_bo_line(results: Results) -> str:
@@ -430,11 +512,17 @@ RULE_NAMES = {"rule_al": ("Al の多い順の規則", "the Al-first rule"), "rul
 
 def readme_bo_finding(results: Results) -> str:
     """Finding 3 of the README summary from the recorded BO result: the GP against random selection and
-    the domain rules (post-hoc), and picking by the GP mean against qLogNEI. A rule that found fewer
-    targets than random selection is reported as no real comparison, not as a baseline the GP beat."""
-    head = L("**発見 3：ここでは GP の代理モデルが役に立つ。探索の価値は示されない。**",
-             "**Finding 3: A GP surrogate pays off here; exploration is not shown.**")
+    the domain rules (post-hoc), picking by the GP mean against qLogNEI, and the two checks of the second
+    review (post-hoc): Extra Trees against the GP mean, and the target publications found. A rule that
+    found fewer targets than random selection is reported as no real comparison, not as a baseline the
+    GP beat; the headline names the GP only when the gain is specific to it."""
     bo = results.bo
+    gp_specific = None if bo is None or not bo.completed else surrogate_verdict(bo.record)
+    head = (L("**発見 3：ここでは代理モデルが役に立つが、GP に限らない。探索の価値は示されない。**",
+              "**Finding 3: A surrogate model pays off here, not the GP in particular; exploration is not shown.**")
+            if gp_specific is False else
+            L("**発見 3：ここでは GP の代理モデルが役に立つ。探索の価値は示されない。**",
+              "**Finding 3: A GP surrogate pays off here; exploration is not shown.**"))
     if bo is None or not bo.completed:
         return L(f"- {head} BO の結果がない（`python -m mpeaml.bo`）。", f"- {head} No BO result (`python -m mpeaml.bo`).")
     rec = bo.record
@@ -453,6 +541,37 @@ def readme_bo_finding(results: Results) -> str:
             more = s[f"vs_{BO_REFERENCE}"]["d_neg"]                                   # the rule found fewer
             rules.append(L(f"{rule}は {found[name]} 個で、GP + qLogNEI の方が多く見つけたのは {more} 種",
                            f"{rule} found {found[name]}, and GP + qLogNEI found more than it for {more} seeds"))
+    checks = []
+    if gp_specific is not None:
+        sc = rec["surrogate_comparison"]
+        checks.append(L(
+            f"同じく結果を見た後の確認として、調整しない Extra Trees を各ステップで学習し直し、予測が最も高いものを選ぶと "
+            f"{found[ET_STRATEGY]} 個（GP 平均は {found['gp_mean']} 個）で、GP 平均の方が多く見つけたのは {sc['gp_mean_more']} 種、"
+            f"少なかったのは {sc['et_more']} 種。"
+            + ("利得は GP に特有である。" if gp_specific else "利得は代理モデル一般について示されたもので、GP に特有とは言えない。"),
+            f" A check added after the results had been seen: an untuned Extra Trees, refitted at each step and picking "
+            f"its highest prediction, found {found[ET_STRATEGY]} against {found['gp_mean']} for the GP mean; the GP mean "
+            f"found more for {sc['gp_mean_more']} seeds and fewer for {sc['et_more']}, so "
+            + ("the gain is specific to the GP." if gp_specific else
+               "the gain is shown for a surrogate model, not for the GP in particular.")))
+    beyond = publication_verdict(rec)
+    if beyond is not None:
+        pub = rec["publications"]
+        by = {x["strategy"]: x for x in pub["strategies"]}
+        q, r = by[BO_REFERENCE], by[BASELINE]
+        checks.append(L(
+            ("もう一つの確認として、" if checks else "結果を見た後の確認として、") +
+            f"目標 {pub['n_targets']} 個は {pub['n_target_publications']} 文献に由来する。目標を見つけた文献の数は平均で "
+            f"GP + qLogNEI が {dec(q['publications_found_mean'])}、ランダム選択が {dec(r['publications_found_mean'])} で、"
+            f"GP + qLogNEI の方が多かったのは {q['vs_random']['d_pos']} 種。"
+            + ("優位は同じ文献の近傍を超えて及ぶ。" if beyond else "優位は同じ文献の近傍を超えては示されない。"),
+            (" A second check: the" if checks else " A check added after the results had been seen: the") +
+            f" {pub['n_targets']} targets come from {pub['n_target_publications']} publications: GP + qLogNEI found "
+            f"targets in {dec(q['publications_found_mean'])} of them on average, random selection in "
+            f"{dec(r['publications_found_mean'])}, and GP + qLogNEI reached more than random selection for "
+            f"{q['vs_random']['d_pos']} seeds, so "
+            + ("its advantage reaches beyond neighbours from the same publication." if beyond else
+               "its advantage is not shown beyond neighbours from the same publication.")))
     return L(
         f"- {head} 鋳造材の硬さの回顧シミュレーション（文献にある {pool['n_candidates']} 組成、上位 {c['top_pct']:g}% が目標）"
         f"で、GP の代理モデルは {c['budget']} 回の実験までに平均 {found['gp_qlognei']} 個の目標を qLogNEI で、"
@@ -460,7 +579,7 @@ def readme_bo_finding(results: Results) -> str:
         f"種ごとに対にすると（{n} 種）、GP + qLogNEI の方が多く見つけたのは {vs_random} 種。結果を見た後に加えた"
         f"領域規則のうち、{'；'.join(rules)}。"
         f"探索は上乗せにならなかった：予測が最も高いものを選ぶ方が qLogNEI より多く見つけたのは {ee['gp_mean_more']} 種、"
-        f"少なかったのは {ee['qlognei_more']} 種（[図 4](#4-ベイズ最適化の回顧シミュレーション)）。",
+        f"少なかったのは {ee['qlognei_more']} 種（[図 4](#4-ベイズ最適化の回顧シミュレーション)）。{''.join(checks)}",
         f"- {head} In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, "
         f"the top {c['top_pct']:g}% as targets), a GP surrogate found on average {found['gp_qlognei']} targets within "
         f"{c['budget']} experiments with qLogNEI and {found['gp_mean']} by always picking the highest prediction, against "
@@ -468,4 +587,4 @@ def readme_bo_finding(results: Results) -> str:
         f"selection for {vs_random}. Of the domain rules added after the results had been seen, "
         f"{'; '.join(rules)}. Exploration added nothing on top: picking the highest prediction found more than qLogNEI "
         f"for {ee['gp_mean_more']} seeds and fewer for {ee['qlognei_more']} "
-        "([Figure 4](#4-retrospective-bayesian-optimization)).")
+        f"([Figure 4](#4-retrospective-bayesian-optimization)).{''.join(checks)}")

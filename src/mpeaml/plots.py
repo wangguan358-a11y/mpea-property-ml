@@ -1235,9 +1235,10 @@ def _importance_bars(ax, part: pd.DataFrame, labels: Sequence[str]) -> None:
 # ============================================ retrospective BO
 
 BO_COLORS = {"random": "#7f7f7f", "gp_mean": "#1f77b4", "gp_qlognei": "#d62728", "rule_al": "#2ca02c",
-             "rule_low_vec": "#9467bd"}
+             "rule_low_vec": "#9467bd", "et_mean": "#ff7f0e"}
 BO_LABELS = {"random": "random (baseline)", "gp_mean": "GP mean (exploit only)", "gp_qlognei": "GP + qLogNEI (BO)",
-             "rule_al": "rule: highest Al first (post-hoc)", "rule_low_vec": "rule: lowest VEC first (post-hoc)"}
+             "rule_al": "rule: highest Al first (post-hoc)", "rule_low_vec": "rule: lowest VEC first (post-hoc)",
+             "et_mean": "Extra Trees mean (post-hoc)"}
 
 
 def _bo_label(strategy: str) -> str:
