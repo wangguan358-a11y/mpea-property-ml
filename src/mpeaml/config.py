@@ -41,7 +41,7 @@ MONOTONE_COLUMNS = (
     "test_temperature", "d_homologous_t", *DESCRIPTORS, *(f"xcat_{c}" for c in ELEMENT_CATEGORIES),
 )
 FEATURE_VERSIONS = ("original", "grouped", "engineered")
-BO_STRATEGIES = ("random", "gp_mean", "gp_qlognei", "rule_al", "rule_low_vec")   # "random" is the baseline
+BO_STRATEGIES = ("random", "gp_mean", "gp_qlognei", "rule_al", "rule_low_vec", "et_mean")   # "random" is the baseline
 BO_AGGREGATES = ("median",)
 BO_FIXED_KEYS = ("processing", "test_type")               # categorical inputs a pool can be fixed on
 LGBM_FIXED_REQUIRED = {"n_jobs": 1, "deterministic": True, "force_row_wise": True}

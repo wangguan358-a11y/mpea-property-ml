@@ -1,7 +1,8 @@
 """Retrospective BO simulation: the candidate pool, shared initial designs and no
 repeated picks, the random baseline against its analytic expectation, no peeking at values that
-were not revealed, and deterministic GP and domain-rule strategies. Toy pools only, except the end-to-end run
-(marked bo and slow), which checks files and invariants; no value of the real data is fixed."""
+were not revealed, deterministic GP, domain-rule and Extra Trees strategies, and the publication
+counts. Toy pools only, except the end-to-end run (marked bo and slow), which checks files and
+invariants; no value of the real data is fixed."""
 
 import inspect
 import math
@@ -18,6 +19,8 @@ from mpeaml.bo_sim import (
     build_bo_pool,
     init_hit_seeds,
     initial_designs,
+    publication_counts,
+    publication_summary,
     RULE_STRATEGIES,
     run_simulation,
     summarize_bo,
@@ -226,6 +229,68 @@ def test_rule_strategies_follow_the_rule_and_share_initial_designs():
         simulate(X, table["y_oracle"], ["rule_al"])
 
 
+# ------------------------------------------------------ Extra Trees strategy
+
+
+def test_et_strategy_refits_extra_trees_and_leaves_the_others_unchanged():
+    """Without torch: after the shared initial design, et_mean picks the highest prediction of an Extra
+    Trees refitted at each step with random_state = the GP fit seed of the step; adding it changes no
+    other strategy."""
+    from sklearn.ensemble import ExtraTreesRegressor
+
+    X, table = toy_pool(n=30)
+    y = table["y_oracle"].to_numpy()
+    params = {"n_estimators": 20, "n_jobs": 1}
+    run = lambda: simulate(X, y, ["random", "rule_al", "et_mean"], rule_keys={"rule_al": X[:, 0]}, et_params=params)
+    (sim, _), (again, _) = run(), run()
+    pd.testing.assert_frame_equal(sim.raw, again.raw)
+    alone, _ = simulate(X, y, ["random", "rule_al"], rule_keys={"rule_al": X[:, 0]})
+    pd.testing.assert_frame_equal(sim.raw.loc[~sim.raw["strategy"].eq("et_mean")].reset_index(drop=True), alone.raw)
+    for s in range(2):
+        picks = sim.raw.loc[sim.raw["seed"].eq(s) & sim.raw["strategy"].eq("et_mean"), "candidate"].tolist()
+        assert picks[:4] == initial_designs(30, 4, 2, 7)[s].tolist() and len(set(picks)) == 9
+        for step in range(4, 9):                                         # replay each pick by hand
+            chosen, remaining = picks[:step], np.setdiff1d(np.arange(30), picks[:step])
+            model = ExtraTreesRegressor(**params, random_state=7 + 1000 * s + step).fit(X[chosen], y[chosen])
+            assert picks[step] == remaining[np.argmax(model.predict(X[remaining]))]
+    assert sim.n_fits == 0
+    with pytest.raises(ValueError, match="no et_params"):
+        simulate(X, y, ["et_mean"])
+
+
+def test_surrogate_comparison_by_hand():
+    y = np.array([1, 2, 3, 4, 5, 6, 7, 8, 100, 90], dtype=float)
+    table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, 11)], "y_oracle": y, "is_top": y >= 90})
+    picks = {("random", 0): [0, 1, 2], ("gp_mean", 0): [0, 8, 9], ("et_mean", 0): [0, 8, 1],
+             ("random", 1): [3, 1, 2], ("gp_mean", 1): [3, 1, 2], ("et_mean", 1): [3, 9, 2],
+             ("random", 2): [4, 1, 2], ("gp_mean", 2): [4, 8, 2], ("et_mean", 2): [4, 9, 1]}
+    out = summarize_bo(trajectory_table(raw_picks(picks, y), table), n_candidates=10, n_top=2, budget=3,
+                       report_at=[3], strategies=["random", "gp_mean", "et_mean"])
+    assert out["surrogate_comparison"] == {"mean_diff": 0.0, "et_more": 1, "equal": 1, "gp_mean_more": 1}
+    assert summarize_bo(trajectory_table(raw_picks({k: v for k, v in picks.items() if k[0] != "et_mean"}, y), table),
+                        n_candidates=10, n_top=2, budget=3, report_at=[3],
+                        strategies=["random", "gp_mean"])["surrogate_comparison"] is None
+
+
+def test_publication_counts_by_hand():
+    """Targets c0005-c0008: c0005 and c0006 from publication p1, c0007 from p1 and p2, c0008 from p3."""
+    y = np.array([1, 2, 3, 4, 90, 91, 92, 93], dtype=float)
+    table = pd.DataFrame({"candidate_id": [f"c{i:04d}" for i in range(1, 9)], "y_oracle": y, "is_top": y >= 90,
+                          "dois": ["p1", "p4", np.nan, "p2", "p1", "p1", "p1;p2", "p3"]})
+    picks = {("random", 0): [0, 1, 7, 2], ("gp_qlognei", 0): [0, 4, 5, 6],     # p1, then two follow-ups
+             ("random", 1): [4, 1, 2, 3], ("gp_qlognei", 1): [4, 7, 6, 1]}     # initial target; p3 then p1;p2
+    counts = publication_counts(trajectory_table(raw_picks(picks, y), table), table)
+    got = counts.set_index(["strategy", "seed"])[["n_top_found", "publications_found", "followups"]]
+    assert got.loc[("random", 0)].tolist() == [1, 1, 0] and got.loc[("gp_qlognei", 0)].tolist() == [3, 2, 2]
+    assert got.loc[("random", 1)].tolist() == [1, 1, 0] and got.loc[("gp_qlognei", 1)].tolist() == [3, 3, 1]
+    summary = publication_summary(counts, table, ["random", "gp_qlognei"])
+    assert (summary["n_target_publications"], summary["n_targets"]) == (3, 4)
+    q = summary["strategies"][1]
+    assert q["publications_found_mean"] == 2.5 and q["followups_mean"] == 1.5 and q["n_top_found_mean"] == 3.0
+    assert q["vs_random"] == {"d_mean": 1.5, "d_pos": 2, "d_zero": 0, "d_neg": 0}
+    assert summary["strategies"][0]["vs_random"] is None
+
+
 # ------------------------------------------------- GP strategies (torch)
 
 
@@ -238,7 +303,7 @@ def gp_reference():
 
 @pytest.mark.bo
 def test_strategies_never_receive_the_pool_values():
-    allowed = {"X", "chosen", "y_obs", "remaining", "rng", "fit_seed", "acq_mc_samples", "rule_key", "_"}
+    allowed = {"X", "chosen", "y_obs", "remaining", "rng", "fit_seed", "acq_mc_samples", "rule_key", "et_params", "_"}
     for name, selector in bo_sim.SELECTORS.items():
         params = set(inspect.signature(selector).parameters)
         assert params <= allowed, (name, params - allowed)
@@ -319,6 +384,10 @@ def test_bo_step_end_to_end(tmp_path):
         assert saved["rules"] == {"rule_al": {"column": "x_Al", "order": "highest first"},
                                   "rule_low_vec": {"column": "d_vec", "order": "lowest first"}}
         assert 0 <= saved["init_hit_seeds"] <= 2
+        assert sum(saved["surrogate_comparison"][k] for k in ("et_more", "equal", "gp_mean_more")) == 2
+        assert saved["et_params"]["n_estimators"] == cfg["modeling"]["et_params"]["n_estimators"]
+        assert saved["et_params"]["random_state"] == "GP fit seed of each step"
+        assert [p["strategy"] for p in saved["publications"]["strategies"]] == cfg["bo"]["strategies"]
         assert trajectories.groupby(["strategy", "seed"])["candidate_id"].apply(lambda c: c.is_unique).all()
         pool = read_csv(folder / "bo_pool.csv")
         assert pool["candidate_id"].is_unique and pool["is_top"].sum() == saved["pool"]["K_actual"]
@@ -327,6 +396,7 @@ def test_bo_step_end_to_end(tmp_path):
         report.run(cfg, ["hv"])
         text = (tmp_path / "reports" / rp.report_file("05_bo")).read_text(encoding="utf-8")
         assert "Table 1 Strategies" in text and saved["run_id"] in text
+        assert "Surrogate (post-hoc)" in text and "Publications (post-hoc)" in text
         assert (tmp_path / "figures" / "readme" / "fig4_bo_retrospective.png").is_file()
         assert len(list((tmp_path / "figures" / "05_bo").glob("*.png"))) == 4
         identity = rp.read_bo_identity(tmp_path / "reports" / rp.report_file("summary"))

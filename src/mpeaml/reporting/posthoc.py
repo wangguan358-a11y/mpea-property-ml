@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from ..bo_sim import BO_REFERENCE, RULE_STRATEGIES
+from ..bo_sim import BASELINE, BO_REFERENCE, ET_STRATEGY, RULE_STRATEGIES
 from ..export import DATA_CITATION
 from ..fileio import read_csv
 from ..selection import improvement_pct
@@ -21,7 +21,10 @@ from .text import (
 )
 from .results import Results, TaskResult
 from .header import header, section
-from .bo import BO_NAMES_EN, BO_NAMES_JA, bo_unavailable, init_hit_text, rule_conclusions
+from .bo import (
+    BO_NAMES_EN, BO_NAMES_JA, bo_unavailable, init_hit_text, publication_conclusion, publication_rows,
+    PUBLICATION_COLUMNS, rule_conclusions, surrogate_conclusion,
+)
 
 POSTHOC_DATE = "2026-12-05"
 CV_ONLY_ABOVE = 0.40          # largest composition group's share of the test records (Reading rule 2)
@@ -221,6 +224,7 @@ def readme_posthoc_block(results: Results) -> str:
                "indicative; otherwise → usable.")]
     items += scaled_reference_lines(results)
     items += bo_rule_lines(results)
+    items += bo_check_lines(results)
     items += blank_temperature_lines(results)
     lines.append("\n".join(f"- {item}" for item in items))
     return "\n".join(lines)
@@ -279,6 +283,24 @@ def bo_rule_lines(results: Results) -> list[str]:
               f"**BO against domain rules.** Two rules start from the same initial designs and then pick the highest Al "
               f"atomic fraction or the lowest VEC first; the mean numbers found are in the results above. Paired by "
               f"seed: {'; '.join(rules)}. Seeds whose initial design already held a target: {k}/{n}.")]
+
+
+def bo_check_lines(results: Results) -> list[str]:
+    """The README bullet on the two BO checks of the second review; their verdicts are in Finding 3."""
+    if bo_unavailable(results) or not results.bo.record.get("publications"):
+        return []
+    rec = results.bo.record
+    names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
+    follow = {p["strategy"]: p["followups_mean"] for p in rec["publications"]["strategies"]}
+    shown = [s for s in (BO_REFERENCE, BASELINE, ET_STRATEGY) if s in follow]
+    listed = L("、", ", ").join(f"{names[s]} {dec(follow[s])}" for s in shown)
+    return [L(f"**ベイズ最適化の 2 つの確認。** 同じ日の 2 回目のレビューを受けて、同じ初期候補から調整しない Extra Trees を各ステップで"
+              "学習し直して予測が最も高いものを選ぶ戦略を加え、各試行で目標を見つけた文献の数も数えた。判定は発見 3 にある。"
+              f"すでに目標を見つけた文献から続けて見つけた目標の数（平均）：{listed}。",
+              "**Two checks of the BO result.** After a second review the same day, an untuned Extra Trees, refitted at "
+              "each step, picks its highest prediction from the same initial designs, and each campaign also counts "
+              "the publications in which it found targets; the verdicts are in Finding 3. Targets found from a "
+              f"publication in which a target had already been found, on average: {listed}.")]
 
 
 def blank_temperature_lines(results: Results) -> list[str]:
@@ -469,5 +491,25 @@ def posthoc_report(results: Results, figures: Mapping[str, Sequence[str]], creat
          "uneven group sizes one group can dominate a small test set. A later protocol version will draw the hold-out "
          "stratified by group size; this version keeps the split as drawn."),
     ])
+    if not bo_unavailable(results) and results.bo.record.get("publications"):
+        rec = results.bo.record
+        lines += section("6. Extra Trees surrogate in the BO simulation (second review)", [
+            ("Added after a second review the same day, with every result above already seen; the rule was written "
+             "into the code and `docs/design_decisions.md` first. `et_mean` refits the untuned Extra Trees of "
+             "`modeling.et_params` at each step on the revealed candidates (random_state = the GP fit seed of the "
+             "step) and picks the highest prediction, from the same initial designs as the other strategies. "
+             "Reading: the gain is called specific to the GP only if `gp_mean` found more targets than `et_mean` for "
+             f"more than half of the seeds. Full tables: `reports/05_bo.md`."), "",
+            bullets(surrogate_conclusion(results)),
+        ])
+        lines += section("7. Target publications found in the BO simulation (second review)", [
+            ("Target publications: the DOIs of the target candidates. Per strategy and seed, at the budget: the target "
+             "publications with at least one target found (initial design included), and the follow-ups, targets "
+             "found in the search phase that share a publication with a target found earlier in the same campaign. "
+             "Reading: the advantage of GP + qLogNEI is said to reach beyond same-publication neighbours only if it "
+             "found targets in more publications than random selection for more than half of the seeds."), "",
+            md_table(publication_rows(rec), PUBLICATION_COLUMNS), "",
+            bullets(publication_conclusion(results)),
+        ])
     lines += [f"_Data source: {DATA_CITATION} (Apache-2.0)._", ""]
     return "\n".join(lines)
