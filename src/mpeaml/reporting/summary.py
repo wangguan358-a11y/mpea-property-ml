@@ -17,6 +17,7 @@ from .selection import conclusions_leakage, conclusions_model_selection
 from .evaluation import conclusions_evaluation
 from .bo import conclusions_bo
 from .readme import reference_only
+from .posthoc import reading_text
 
 
 def summary_rows(results: Results) -> list[dict]:
@@ -34,6 +35,7 @@ def summary_rows(results: Results) -> list[dict]:
             "test": num(l1.get("test_mae")), "floor": f"{s['floor_control']} {num(l1.get('floor_mae_test'))}" if s else MISSING,
             "improvement": pct(l1.get("mae_improvement_vs_floor_pct")),
             "usable": MISSING if not t.evaluated else ("yes" if e["usable"] else "no"),
+            "reading": reading_text(results, t),
         })
     return rows
 
@@ -43,7 +45,7 @@ SUMMARY_COLUMNS = (
     ("selected", "selected scheme"),
     ("cv", "CV MAE ± SD"), ("cv_r2", "CV R² ± SD"), ("test", "test MAE"), ("test_r2", "test R²"),
     ("floor", "floor (test)"), ("improvement", "improvement"),
-    ("usable", "usable"),
+    ("usable", "beats baseline (check fixed before testing)"), ("reading", "Reading (post-hoc)"),
 )
 
 

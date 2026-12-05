@@ -9,6 +9,9 @@ from .text import code, missing, PRODUCTION_CONFIG, tx
 from .results import Results
 
 
+SPEC_VERSION_DOC = "../docs/development.md#spec_version"   # from reports/
+
+
 def unique(values: Iterable) -> list:
     return list(dict.fromkeys(v for v in values if not missing(v)))
 
@@ -29,6 +32,12 @@ def provenance(results: Results, step: str) -> dict:
         commits = unique(s.get("code_commit") for s in sources)
         created = unique(s.get("created_at") for s in sources)
         run_id = None
+    elif step == "posthoc":
+        record = results.posthoc or {}
+        config = unique([record.get("config_name") if record else results.cfg["config_name"]])
+        commits = unique([record.get("code_commit")])
+        created = unique([record.get("created_at")])
+        run_id = record.get("run_id")
     elif step == "bo":
         record = (results.bo.record if results.bo else None) or {}
         # without a BO record the report itself is the only output: show the config it was made with
@@ -59,13 +68,13 @@ def header(results: Results, title: str, step: str, created_at: str, report_comm
     lines = [
         f"# {tx(title)}",
         "",
-        f"- spec_version: `{SPEC_VERSION}`",
+        f"- [spec_version]({SPEC_VERSION_DOC}): `{SPEC_VERSION}`",
         f"- Config: {configs}",
         f"- code_commit (code that made the results): {commits}",
         f"- data_commit: `{p['data_commit']}`",
     ]
     if step not in ("data", "selection"):
-        which = "bo" if step == "bo" else "evaluate"
+        which = step if step in ("bo", "posthoc") else "evaluate"
         lines.append(f"- run_id ({which}): {code(p['run_id'])}")
     created = ", ".join(p["created"]) or unrecorded
     report_code = code(report_commit) if report_commit else unrecorded
@@ -83,6 +92,8 @@ def header(results: Results, title: str, step: str, created_at: str, report_comm
     stale = [f"`{t.task_id}`: {s}" for t in results.selected() for s in t.stale]
     if step == "bo" and results.bo is not None:
         stale += [f"BO: {s}" for s in results.bo.stale]
+    if step == "posthoc":
+        stale += [f"post-hoc: {s}" for s in results.posthoc_stale]
     if stale:
         lines += ["> Files from older runs were not read: " + "; ".join(stale), ""]
     return lines

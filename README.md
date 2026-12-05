@@ -1,4 +1,4 @@
-# MPEA Property ML — honest small-data models for high-entropy alloy properties
+# MPEA Property ML — leakage-aware small-data models for high-entropy alloy properties
 
 **English** · [日本語](README-日本語.md)
 
@@ -11,7 +11,7 @@ Predicts six mechanical properties of multi-principal element alloys from compos
 ## Summary
 
 - **What:** six mechanical properties of high-entropy alloys, predicted from composition, processing route and test conditions: about 1,500 public literature records, scored only on compositions the models never saw.
-- **Finding 1: the split decides what you believe.** Random folds flatter some properties, and alloys from publications the model has not seen are harder for every property ([Figure 2](#2-how-the-split-choice-changes-the-estimate)). Published random-split scores need reading with that in mind.
+- **Finding 1: the split decides what you believe.** Random folds flatter some properties, and alloys from publications the model has not seen are harder: grouping by publication raises the CV error above composition grouping for 5 of 6 properties, grouping by composition and publication for 6 of 6 ([Figure 2](#2-how-the-split-choice-changes-the-estimate)). The ratios are single estimates without an uncertainty interval. Published random-split scores need reading with that in mind.
 - **Finding 2: what is usable and what is not.** Hardness, yield strength and high-temperature yield strength are predicted well enough to rank candidate alloys, and Young's modulus beats the rule of mixtures on little data. Tensile strength and elongation stay weak: the inputs lack grain size and heat treatment, so the gap points at the data more than at the model.
 - **Finding 3: Bayesian optimization pays off here.** In a retrospective simulation on cast-alloy hardness, a GP surrogate found the hardest compositions in far fewer experiments than random selection ([Figure 4](#4-retrospective-bayesian-optimization)).
 - **Why it carries over:** group by whatever repeats (composition, batch, formulation), beat a physics or reference baseline, fix the rules before the test set, flag every prediction's input coverage. Industrial materials and formulation data are just as small and clustered, and the same workflow applies to them directly.
@@ -111,6 +111,11 @@ All reasons are hypotheses, not conclusions; testing them would need phase or mi
 - **Test next: does the Δχ signal in hardness come from ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening?** Δχ, VEC and δ move together across the literature alloys, so importance cannot separate them. Alloy pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS and superlattice reflections in TEM-SAED, would separate them: hardness tracking the ordered-phase fraction supports the hypothesis, hardness rising in a single-phase solid solution refutes it.
 - **The largest errors point at the data.** Tensile strength: Al0.3CoCrFeNi appears in cast, annealed and cold-rolled-and-annealed states whose strength differs through Hall–Petch and L1₂/B2 precipitation, yet one processing label covers them, so grain size and ageing conditions are the inputs to add first. Young's modulus: one Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope taken without an extensometer, which picks up machine compliance) and drives the negative test R² on a test set otherwise made of one alloy's temperature series. These records stay as published because the test set was fixed before any result was read; they are the first candidates for a data-quality check.
 
+## Post-hoc additions (after review)
+
+<!-- posthoc:start -->
+<!-- posthoc:end -->
+
 ## Quick start
 
 Python 3.11 or newer, from the repository root; CSV mode, the default, needs no database. The pinned requirements reproduce the committed results on Python 3.14; elsewhere use `pip install -e ".[bo]" -r requirements-dev.txt`.
@@ -131,18 +136,22 @@ docker compose run --rm app                             # fast pipeline (configs
 docker compose run --rm app python -m mpeaml.run_all    # production config, hours; then diff -r docker-out/reports reports
 ```
 
-Optional extras, PostgreSQL mode, Docker and how committed results are produced: [docs/development.md](docs/development.md); design decisions: [docs/design_decisions.md](docs/design_decisions.md). `rt_ys` in `examples/new_alloys.csv` is illustrative, not measured.
+PostgreSQL mode exists to show a schema-first data layer (constraints, quality-check views, the queries `prepare` reads through); it feeds the models byte-identical inputs to CSV mode. Optional extras, PostgreSQL mode, Docker and how committed results are produced: [docs/development.md](docs/development.md); design decisions: [docs/design_decisions.md](docs/design_decisions.md). `rt_ys` in `examples/new_alloys.csv` is illustrative, not measured.
 
 ## Limitations
 
 - **Literature data.** Systematic differences between laboratories; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate, and test type tracks the family (refractory alloys are mostly compression-tested).
 - **Internal hold-out only.** The test set comes from the same dataset; predictions are not measurements, and the input-coverage status is a risk flag, not a confidence level.
-- **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, by the same rule for every task. Group sizes are uneven, so for `e_exp` one alloy's temperature series, about half of its records, fell into the test set: the test R² there describes that series more than the property, and the grouped CV is the better estimate. The split was fixed before any model was trained and is left as drawn.
+- **`ys_ht` needs a measured room-temperature value.** High-temperature yield strength takes the measured room-temperature yield strength of the same alloy state as an input: it extrapolates a known room-temperature value to high temperature and is not a design-stage prediction.
 - **Importance is not causation.** Effect directions describe the fitted models; the reasons offered are hypotheses.
 - **Retrospective BO.** It chooses among alloys already reported, a small and selectively reported pool rather than continuous compositions, for one dataset, property and processing route. In this pool, picking by the GP mean alone did as well as qLogNEI, so the value of exploration is not shown here.
 <!-- limitations:start -->
 - **Indicative only.** `uts_t` passes the baseline check, but its test MAE (218 MPa) is only +13.4% better than the mean baseline (252 MPa), short of the 20% this project asks of a useful model: the error is still large relative to the target, so treat its predictions as indicative only. This note does not change the check.
 <!-- limitations:end -->
+
+## How this was built
+
+I defined the question, the validation protocol (composition grouping, nested CV, the baseline check fixed before testing), the hypothesis library and the reading of the results, and wrote the specification the code follows. The code was written with an AI coding assistant (Claude Code) from that specification; I reviewed it, ran the pipeline and checked the outputs. The public history starts with a staged import on 2026-12-02, so the commits alone do not show that the protocol came before the test results: the settings fixed in advance are in configs/default.yaml, and later additions are logged (bo.change_log, reports/06_posthoc.md).
 
 ## Repository layout
 

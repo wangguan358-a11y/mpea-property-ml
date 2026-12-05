@@ -12,7 +12,7 @@ builders wrap their texts in `L(ja, en)`, which returns the language set by `rea
 (English by default). Constants may hold a (ja, en) pair, resolved by `tx`.
 
 Modules: `text` (language switch and formatting), `results` (loading), `header`, one module per
-report (`data`, `selection`, `evaluation`, `prediction`, `bo`, `summary`), `readme` (the README
+report (`data`, `selection`, `evaluation`, `prediction`, `bo`, `posthoc`, `summary`), `readme` (the README
 blocks and writing the reports), `figures` (figure inputs) and `notebooks` (notebook input checks).
 The names below are the ones used by `mpeaml.report`, `mpeaml.run_all`, the notebooks and the tests.
 """
@@ -43,6 +43,10 @@ from .prediction import (
 from .bo import (
     BO_CHANGE_COLUMNS, bo_change_rows, bo_figure_inputs, BO_LENGTHSCALE_COLUMNS, bo_lengthscale_rows, bo_pool_lines,
     bo_report, bo_setting_lines, bo_strategy_rows, BO_TARGET_COLUMNS, bo_target_rows, bo_unavailable, conclusions_bo,
+    init_hit_text,
+)
+from .posthoc import (
+    BALANCE_COLUMNS, balance_rows, posthoc_report, READING_COLUMNS, reading, reading_rows, scaled_reference, test_balance,
 )
 from .summary import read_bo_identity, summary_report
 from .readme import (
@@ -60,23 +64,25 @@ from ..features import COVERAGE_STATES
 from ..export import DATA_CITATION
 
 __all__ = [
-    "al_fraction", "BO_CHANGE_COLUMNS", "bo_change_rows", "bo_figure_inputs", "BO_LENGTHSCALE_COLUMNS",
+    "al_fraction", "BALANCE_COLUMNS", "balance_rows", "BO_CHANGE_COLUMNS", "bo_change_rows", "bo_figure_inputs", "BO_LENGTHSCALE_COLUMNS",
     "bo_lengthscale_rows", "bo_pool_lines", "bo_report", "bo_setting_lines", "bo_strategy_rows", "BO_TARGET_COLUMNS",
     "bo_target_rows", "bo_unavailable", "bullets", "code", "COMPOSITION_SIZE_COLUMNS", "composition_size_rows",
     "conclusions_bo", "conclusions_data", "conclusions_evaluation", "conclusions_leakage",
     "conclusions_model_selection", "conclusions_prediction", "COVERAGE_STATES", "current_language", "DATA_CITATION",
     "data_report", "dec", "EVALUATION_COLUMNS", "evaluation_report", "evaluation_rows", "EXAMPLE_PREDICTIONS",
     "final_oof_panels", "group_mae_panels", "IMPORTANCE_FAMILY_COLUMNS", "IMPORTANCE_FEATURE_COLUMNS",
-    "importance_panels", "importance_ready", "importance_rows", "integer", "joined", "L", "LEAKAGE_COLUMNS",
+    "importance_panels", "importance_ready", "importance_rows", "init_hit_text", "integer", "joined", "L", "LEAKAGE_COLUMNS",
     "leakage_rows", "learning_curve_panels", "LITERATURE", "load_results", "locked_floor_panels", "md_table", "MISSING",
     "missing", "model_selection_report", "notebook_results", "NotebookInputsError", "num", "outer_fold_panels",
-    "parity_panels", "pct", "phase_map", "pm", "prediction_panels", "prediction_report", "prediction_rows",
+    "parity_panels", "pct", "phase_map", "pm", "posthoc_report", "prediction_panels", "prediction_report", "prediction_rows",
     "PREDICTION_TASK_COLUMNS", "prediction_task_rows", "PRODUCTION_CONFIG", "provenance", "read_bo_identity",
-    "README_BLOCKS", "readme_blocks", "readme_commit", "README_END", "README_FILES", "readme_language",
+    "reading", "READING_COLUMNS", "reading_rows", "README_BLOCKS", "readme_blocks", "readme_commit", "README_END", "README_FILES", "readme_language",
     "readme_literature_block", "readme_physics_inputs", "readme_split_tables", "README_START", "ReadmeBlockError",
-    "reference_only", "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scheme_text", "SELECTION_COLUMNS",
+    "reference_only", "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scaled_reference", "scheme_text",
+    "SELECTION_COLUMNS",
     "selection_rows", "selection_stability_panels", "SHAP_COLUMNS", "shap_panels", "shap_rows", "share",
     "SPLIT_METHOD_COLUMNS", "split_method_rows", "split_panels", "split_ratios", "summary_report", "task_frames",
-    "task_interpretation", "TASK_STATUS_COLUMNS", "task_status_rows", "TaskResult", "tensile_records", "top_systems",
+    "task_interpretation", "TASK_STATUS_COLUMNS", "task_status_rows", "TaskResult", "tensile_records", "test_balance",
+    "top_systems",
     "tree_panels", "update_readme_blocks", "write_report",
 ]
