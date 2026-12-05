@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (posthoc): `20261205T135805Z`
 - Results created (UTC): 2026-12-05T13:58:05+00:00
-- Report created (UTC): 2026-12-05T13:58:26+00:00 (code_commit `8a1cde140694190ea710ec651c1e1da2801f1a37`)
+- Report created (UTC): 2026-12-05T14:45:50+00:00 (code_commit `0e6881dcbe239b497eeb89af602ddbbab9a9347b`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 > Added on 2026-12-05 after a review, with every result of reports 01–05 already seen. The rules were written into the code and `docs/design_decisions.md` (Post-hoc additions) before these results were produced. Nothing here changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library, and the test set is not used to choose anything.
