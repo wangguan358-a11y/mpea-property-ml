@@ -423,3 +423,37 @@ def readme_bo_line(results: Results) -> str:
             text += L(f"GP + qLogNEI は {c['budget']} 回以内にランダム選択に追いつかなかった。",
                       f" GP + qLogNEI did not match random selection within {c['budget']} experiments.")
     return text
+
+
+def readme_bo_finding(results: Results) -> str:
+    """Finding 3 of the README summary from the recorded BO result: the GP against random selection and
+    the two domain rules (post-hoc), and picking by the GP mean against qLogNEI."""
+    head = L("**発見 3：ここでは GP の代理モデルが役に立つ。探索の価値は示されない。**",
+             "**Finding 3: A GP surrogate pays off here; exploration is not shown.**")
+    bo = results.bo
+    if bo is None or not bo.completed:
+        return L(f"- {head} BO の結果がない（`python -m mpeaml.bo`）。", f"- {head} No BO result (`python -m mpeaml.bo`).")
+    rec = bo.record
+    c, pool, ee = rec["config"], rec["pool"], rec["explore_vs_exploit"]
+    found = {s["strategy"]: dec(s["n_top_found_mean"]) for s in rec["strategy_summary"]}
+    vs_random = bo.strategy(BO_REFERENCE)["d_pos"]
+    more = {name: bo.strategy(name)[f"vs_{BO_REFERENCE}"]["d_neg"] for name in RULE_STRATEGIES}   # the rule found fewer
+    n = c["n_seeds"]
+    return L(
+        f"- {head} 鋳造材の硬さの回顧シミュレーション（文献にある {pool['n_candidates']} 組成、上位 {c['top_pct']:g}% が目標）"
+        f"で、GP の代理モデルは {c['budget']} 回の実験までに平均 {found['gp_qlognei']} 個の目標を qLogNEI で、"
+        f"{found['gp_mean']} 個を予測が最も高いものを常に選ぶことで見つけた。ランダム選択は {found['random']} 個、"
+        f"結果を見た後に加えた 2 つの領域規則（Al の多い順、VEC の低い順）は {found['rule_al']} 個と "
+        f"{found['rule_low_vec']} 個だった。種ごとに対にすると（{n} 種）、GP + qLogNEI の方が多く見つけたのは、ランダム選択"
+        f"に対して {vs_random} 種、Al の規則に対して {more['rule_al']} 種、VEC の規則に対して {more['rule_low_vec']} 種。"
+        f"探索は上乗せにならなかった：予測が最も高いものを選ぶ方が qLogNEI より多く見つけたのは {ee['gp_mean_more']} 種、"
+        f"少なかったのは {ee['qlognei_more']} 種（[図 4](#4-ベイズ最適化の回顧シミュレーション)）。",
+        f"- {head} In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, "
+        f"the top {c['top_pct']:g}% as targets), a GP surrogate found on average {found['gp_qlognei']} targets within "
+        f"{c['budget']} experiments with qLogNEI and {found['gp_mean']} by always picking the highest prediction, against "
+        f"{found['random']} for random selection and {found['rule_al']} and {found['rule_low_vec']} for two domain rules "
+        f"added after the results had been seen (highest Al first, lowest VEC first). Paired by seed ({n} seeds), "
+        f"GP + qLogNEI found more than random selection for {vs_random}, more than the Al rule for {more['rule_al']} and "
+        f"more than the VEC rule for {more['rule_low_vec']}. Exploration added nothing on top: picking the highest "
+        f"prediction found more than qLogNEI for {ee['gp_mean_more']} seeds and fewer for {ee['qlognei_more']} "
+        "([Figure 4](#4-retrospective-bayesian-optimization)).")

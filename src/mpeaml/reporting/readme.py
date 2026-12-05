@@ -17,7 +17,7 @@ from .results import Results, TaskResult
 from .header import unique
 from .selection import split_ratios
 from .evaluation import importance_ready
-from .bo import readme_bo_line
+from .bo import readme_bo_finding, readme_bo_line
 from .posthoc import holdout_limitation, indicative_limitation, readme_posthoc_block, reading_text, test_below_cv_note
 
 
@@ -459,6 +459,7 @@ def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], create
     """Every generated block of the README in the current README language."""
     return {
         "results": readme_block(results, created_at, report_commit),
+        "bo_finding": readme_bo_finding(results),
         "literature": readme_literature_block(results),
         "figures": readme_figures_block(results, figures),
         "learned": readme_learned_block(results),

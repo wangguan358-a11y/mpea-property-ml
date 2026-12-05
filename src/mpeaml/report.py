@@ -2,13 +2,13 @@
 
     python -m mpeaml.report [--update-readme] [--predictions CSV] [--config FILE] [--tasks TASK ...]
 
-Reads the results of prepare / train / evaluate / predict / bo, draws every figure
-into figures/, writes reports/01_data.md ... 05_bo.md and summary.md
+Reads the results of prepare / train / evaluate / predict / bo / posthoc, draws every figure
+into figures/, writes reports/01_data.md ... 06_posthoc.md and summary.md
 (English) and renders the model cards from the recorded results (reports/model_cards/). With
---update-readme only the generated blocks (results, literature, figures, learned, limitations)
-of README.md (English) and README-日本語.md (Japanese) are
-rewritten, and only when the results and the working tree are committed: it stops with an
-error when code_commit is unrecorded or the git working tree has uncommitted changes. No new
+--update-readme only the generated blocks (results, bo_finding, literature, figures, learned,
+posthoc, limitations) of README.md (English) and README-日本語.md (Japanese) are rewritten,
+and only when the results and the working tree are committed: it stops with an error when
+code_commit is unrecorded or the git working tree has uncommitted changes. No new
 analysis or metric is computed; the only file read besides CSV / JSON is development.joblib,
 for the trial table of the final LightGBM tuning (figures of the tuning process).
 """
