@@ -194,7 +194,7 @@ def indicative_limitation(results: Results) -> list[str]:
         if r["low_r2"]:
             reasons_en.append(f"its CV R² ({dec(r['cv_r2'])}) is below {MIN_CV_R2:g}")
             reasons_ja.append(f"CV の R²（{dec(r['cv_r2'])}）が {MIN_CV_R2:g} 未満")
-        out.append(L(f"- **参考扱い（事後の読み方）。** `{t.task_id}` は基準に勝ったが、{'、また'.join(reasons_ja)}。"
+        out.append(L(f"- **参考扱い（事後の読み方）。** `{t.task_id}` は基準に勝ったが、{'、また '.join(reasons_ja)}。"
                      "予測は参考にとどめる。判定は変えない。",
                      f"- **Indicative (post-hoc reading).** `{t.task_id}` beats its baseline, but "
                      f"{'; and '.join(reasons_en)}: treat its predictions as indicative only. This does not change the "

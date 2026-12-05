@@ -7,9 +7,9 @@ import pytest
 
 from mpeaml.config import resolve_config
 from mpeaml.posthoc import scaled_reference
-from mpeaml.reporting import Results, TaskResult, reading, task_status_rows
+from mpeaml.reporting import Results, TaskResult, readme_language, reading, task_status_rows
 from mpeaml.reporting import test_balance as split_balance                    # not collected as a test
-from mpeaml.reporting.posthoc import CV_ONLY_ABOVE, MIN_CV_R2, reading_text
+from mpeaml.reporting.posthoc import CV_ONLY_ABOVE, MIN_CV_R2, indicative_limitation, reading_text
 
 
 def _dataset(dev_groups, test_groups):
@@ -82,6 +82,16 @@ def test_reading_uses_the_scaled_reference_as_a_control():
     assert r["strongest"] == "scaled" and r["key"] == "indicative"           # 13.8% better than 58
     posthoc = {"scaled_reference": {"ys_ht": {"test_mae": 90.0}}}
     assert reading(_results({"ys_ht": task}, posthoc), task)["key"] == "usable"
+
+
+def test_indicative_limitation_names_both_reasons():
+    results = _results({"both": _task("both", test_mae=81.0, cv_r2=0.29), "usable": _task("usable")})
+    with readme_language("en"):
+        (en,) = indicative_limitation(results)
+    with readme_language("ja"):
+        (ja,) = indicative_limitation(results)
+    assert "`both`" in en and "short of 20%; and its CV R² (0.29) is below 0.3" in en
+    assert "20% に届かない、また CV の R²（0.29）が 0.3 未満。" in ja       # a space between また and CV
 
 
 # ---------------------------------------------------------- scaled reference
