@@ -9,6 +9,7 @@ models
 predictions
 reports
 figures
+docker-out
 
 # Caches, build leftovers and local virtual environments
 **/__pycache__

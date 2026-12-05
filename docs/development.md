@@ -47,11 +47,33 @@ In PowerShell, set the variable directly instead of `set -a`: `$env:DATABASE_URL
 
 ### Docker (optional)
 
+The root `Dockerfile` holds the exact pins of `requirements-bo.txt` (CPU torch included), the package, the configs, the example input, the notebooks and the tests. `compose.yaml` runs it in CSV mode, with no database and no local Python:
+
 ```bash
-docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres --notebooks
+docker compose build                                                         # once
+docker compose run --rm app                                                  # fast pipeline (configs/fast.yaml), every task
+docker compose run --rm app python -m mpeaml.run_all                         # production config
+docker compose run --rm app sh -c 'python -m mpeaml.fetch && pytest -m "not db"'   # the tests inside the image
 ```
 
-The optional `app` service builds the root `Dockerfile`, mounts the output folders plus `notebooks/` and `README.md`, and points `DATABASE_URL` at the `db` service. The image carries no git metadata, so a container run records the code commit as unrecorded and `report --update-readme` refuses to write the README; produce committed results on the host.
+The fast run took about 8 minutes in CI (a GitHub-hosted runner). The production config runs the whole pipeline, which takes hours on the host; it has not been timed in the container. Outputs go to `docker-out/` (`data/`, `runs/`, `models/`, `predictions/`, `reports/`, `figures/`; git-ignored), never to the committed `reports/` and `figures/`, so a production run in the container can be compared with them: `diff -r docker-out/reports reports`. Executed notebooks stay in the container.
+
+**Code commit.** The image carries no git metadata. Pass the commit it is built from as the build argument `MPEAML_CODE_COMMIT`, and every result records it as `code_commit`; without it, `code_commit` is unrecorded. Only a full 40-character hash, optionally ending in `-dirty`, is accepted, and a git checkout always takes precedence over it:
+
+```bash
+export MPEAML_CODE_COMMIT=$(git rev-parse HEAD)$(test -z "$(git status --porcelain)" || echo -dirty)
+docker compose build
+```
+
+In PowerShell: `$env:MPEAML_CODE_COMMIT = (git rev-parse HEAD) + $(if (git status --porcelain) { "-dirty" })`.
+
+**README.** A container never updates the README: with the production config, `run_all` skips the README update with a warning and still completes, and `report --update-readme` refuses. Committed results are produced on the host from a git checkout (below).
+
+**PostgreSQL mode.** The optional `app` service of `db/docker-compose.yml` uses the same image (tag `mpeaml:local`) and the same `docker-out/` folders, and points `DATABASE_URL` at the `db` service:
+
+```bash
+docker compose -f db/docker-compose.yml run --rm app python -m mpeaml.run_all --source postgres
+```
 
 ## Environment variables
 
@@ -59,6 +81,7 @@ The optional `app` service builds the root `Dockerfile`, mounts the output folde
 |---|---|
 | `DATABASE_URL` | PostgreSQL mode only, e.g. `postgresql+psycopg://mpea:<password>@localhost:5432/mpea`. Never committed or logged. |
 | `MPEAML_ROOT` | Optional repository root for non-editable installs (Docker). Defaults to two levels above `src/mpeaml/`. |
+| `MPEAML_CODE_COMMIT` | Code commit recorded when the root is not a git checkout (the Docker build argument). A full commit hash, optionally with `-dirty`; ignored inside a git checkout. |
 
 Numeric settings live in `configs/default.yaml` (production) and `configs/fast.yaml` (CI and smoke tests only; results from it are not committed).
 
@@ -83,7 +106,7 @@ pytest -m db                      # needs the db extra, DATABASE_URL and python 
 pytest -m bo                      # BO simulation; needs the bo dependencies, skipped otherwise
 ```
 
-CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs the three commands as separate jobs — the second against a `postgres:16` service, the third with CPU torch from `requirements-bo.txt` — and never commits results. The first runs twice: on Python 3.14 with the exact pins, and on Python 3.11 with the version ranges and no optional extras (the oldest supported Python, and a check that CSV mode needs no database packages).
+CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs the three commands as separate jobs — the second against a `postgres:16` service, the third with CPU torch from `requirements-bo.txt` — and never commits results. The first runs twice: on Python 3.14 with the exact pins, and on Python 3.11 with the version ranges and no optional extras (the oldest supported Python, and a check that CSV mode needs no database packages). A fourth job, `docker`, builds the image with `compose.yaml` (the checked-out commit as `MPEAML_CODE_COMMIT`), runs `pytest -m "not db"` and then the fast pipeline inside it, and checks the outputs in `docker-out/`, the recorded `code_commit`, and that no committed file changed.
 
 ## Predict new alloys
 
@@ -136,7 +159,7 @@ Regenerate it whenever `requirements.txt` or the `bo` ranges change.
 ## Repository layout
 
 ```text
-README.md, LICENSE (MIT), pyproject.toml, requirements.txt, requirements-bo.txt, requirements-dev.txt, Dockerfile, .env.example
+README.md, LICENSE (MIT), pyproject.toml, requirements.txt, requirements-bo.txt, requirements-dev.txt, Dockerfile, compose.yaml (CSV mode in Docker), .env.example
 configs/        default.yaml (production), fast.yaml (CI and smoke tests; extends default.yaml)
 db/             docker-compose.yml (db and the optional app service), schema.sql, views.sql, queries/
 src/mpeaml/     package; each pipeline step is `python -m mpeaml.<step>`
@@ -150,4 +173,4 @@ figures/        generated figures (figures/readme/ holds the README figures)
 .github/        workflows/ci.yml
 ```
 
-Created at run time and never committed: `data/`, `runs/` (including `runs/bo/`), `models/`, `predictions/`.
+Created at run time and never committed: `data/`, `runs/` (including `runs/bo/`), `models/`, `predictions/`, `docker-out/` (outputs of Docker runs).

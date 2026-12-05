@@ -123,6 +123,14 @@ pytest -m "not db"                                                    # 単体�
 python -m mpeaml.predict --input examples/new_alloys.csv              # 入力カバレッジの状態付きの予測
 ```
 
+**Docker で実行する場合**（ローカルの Python は不要。出力はコミットした結果とは別の `docker-out/` に書く）：
+
+```bash
+docker compose build                                    # 最初に一度
+docker compose run --rm app                             # 短い設定（configs/fast.yaml）で全タスク、CI で約 8 分
+docker compose run --rm app python -m mpeaml.run_all    # 本番の設定、数時間。終了後 diff -r docker-out/reports reports
+```
+
 任意の依存、PostgreSQL モード、Docker、コミットする結果の作り方：[docs/development.md](docs/development.md)（英語）。設計上の判断：[docs/design_decisions.md](docs/design_decisions.md)（英語）。`examples/new_alloys.csv` の `rt_ys` は例示用の値で、実測値ではない。
 
 ## 限界
@@ -138,7 +146,7 @@ python -m mpeaml.predict --input examples/new_alloys.csv              # 入力�
 
 ## リポジトリの構成
 
-`src/mpeaml/` パイプラインの各ステップ（`python -m mpeaml.<step>`）・ `configs/` 本番と動作確認の設定・ `reports/`、`figures/`、`notebooks/` 生成物・ `docs/` 設計上の判断と開発メモ・ `tests/`、`db/`、`examples/`。実行時に作るフォルダ（`data/`、`runs/`、`models/`、`predictions/`）はコミットしない。全体の構成：[docs/development.md](docs/development.md#repository-layout)。
+`src/mpeaml/` パイプラインの各ステップ（`python -m mpeaml.<step>`）・ `configs/` 本番と動作確認の設定・ `reports/`、`figures/`、`notebooks/` 生成物・ `docs/` 設計上の判断と開発メモ・ `tests/`、`db/`、`examples/`。実行時に作るフォルダ（`data/`、`runs/`、`models/`、`predictions/`、`docker-out/`）はコミットしない。全体の構成：[docs/development.md](docs/development.md#repository-layout)。
 
 ## データとライセンス
 

@@ -1,0 +1,27 @@
+# Docker in CSV mode (the default; no database). From the repository root:
+#   docker compose build                                    # once (MPEAML_CODE_COMMIT: docs/development.md)
+#   docker compose run --rm app                             # fast pipeline (configs/fast.yaml), every task
+#   docker compose run --rm app python -m mpeaml.run_all    # production config (hours)
+#   docker compose run --rm app sh -c 'python -m mpeaml.fetch && pytest -m "not db"'
+#
+# Outputs go to docker-out/ (git-ignored), never to the committed reports/ and figures/, so a run
+# in the container can be compared with them, e.g. diff -r docker-out/reports reports.
+# The README is not updated in the container. PostgreSQL mode: db/docker-compose.yml.
+
+name: mpeaml-csv
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        MPEAML_CODE_COMMIT: ${MPEAML_CODE_COMMIT:-}     # optional: the commit the image is built from
+    image: mpeaml:local
+    command: ["python", "-m", "mpeaml.run_all", "--config", "configs/fast.yaml"]
+    volumes:
+      - ./docker-out/data:/app/data
+      - ./docker-out/runs:/app/runs
+      - ./docker-out/models:/app/models
+      - ./docker-out/predictions:/app/predictions
+      - ./docker-out/reports:/app/reports
+      - ./docker-out/figures:/app/figures

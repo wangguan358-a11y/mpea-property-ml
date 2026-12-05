@@ -5,6 +5,9 @@
 #         supported Python, and a check that CSV mode needs no database packages)
 #   db  : postgres:16 service → install with the db extra → fetch → load_db → pytest -m db
 #   bo  : CPU torch and .[bo] → fetch → pytest -m bo
+#   docker: build the image (compose.yaml, the commit as a build argument) → inside it, fetch and
+#         pytest -m "not db", then the fast pipeline of the README Docker quick start → check its
+#         outputs in docker-out/, the recorded code_commit, and that no committed file changed
 # How the pinned files are made: "Pinned requirements" in docs/development.md.
 
 name: CI
@@ -139,3 +142,30 @@ jobs:
 
       - name: Run bo tests
         run: pytest -m bo
+
+  docker:
+    name: docker (build the image; tests and the fast pipeline inside it)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MPEAML_CODE_COMMIT: ${{ github.sha }}   # the checked-out commit (for a pull request, its merge commit)
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the image (compose.yaml)
+        run: docker compose build app
+
+      - name: Tests inside the container
+        run: docker compose run --rm app sh -c 'python -m mpeaml.fetch && pytest -m "not db"'
+
+      - name: Fast pipeline inside the container (README Docker quick start)
+        run: docker compose run --rm app
+
+      - name: Check the outputs, the recorded code commit and the committed files
+        run: |
+          test -s docker-out/reports/summary.md
+          test -s docker-out/predictions/example_predictions.csv
+          grep -q "\"code_commit\": \"$MPEAML_CODE_COMMIT\"" docker-out/runs/deliverables.json
+          grep -q "\"code_commit\": \"$MPEAML_CODE_COMMIT\"" docker-out/runs/bo/hv/bo.json
+          git status --porcelain
+          test -z "$(git status --porcelain)"

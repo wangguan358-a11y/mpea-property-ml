@@ -123,6 +123,14 @@ pytest -m "not db"                                                    # unit tes
 python -m mpeaml.predict --input examples/new_alloys.csv              # predictions with input-coverage status
 ```
 
+**With Docker** (no local Python; outputs go to `docker-out/`, apart from the committed results):
+
+```bash
+docker compose build                                    # once
+docker compose run --rm app                             # fast pipeline (configs/fast.yaml), every task, about 8 min in CI
+docker compose run --rm app python -m mpeaml.run_all    # production config, hours; then diff -r docker-out/reports reports
+```
+
 Optional extras, PostgreSQL mode, Docker and how committed results are produced: [docs/development.md](docs/development.md); design decisions: [docs/design_decisions.md](docs/design_decisions.md). `rt_ys` in `examples/new_alloys.csv` is illustrative, not measured.
 
 ## Limitations
@@ -138,7 +146,7 @@ Optional extras, PostgreSQL mode, Docker and how committed results are produced:
 
 ## Repository layout
 
-`src/mpeaml/` pipeline steps (`python -m mpeaml.<step>`) · `configs/` production and smoke-test settings · `reports/`, `figures/`, `notebooks/` generated outputs · `docs/` design decisions and development notes · `tests/`, `db/`, `examples/`. Run-time folders (`data/`, `runs/`, `models/`, `predictions/`) are never committed; full tree: [docs/development.md](docs/development.md#repository-layout).
+`src/mpeaml/` pipeline steps (`python -m mpeaml.<step>`) · `configs/` production and smoke-test settings · `reports/`, `figures/`, `notebooks/` generated outputs · `docs/` design decisions and development notes · `tests/`, `db/`, `examples/`. Run-time folders (`data/`, `runs/`, `models/`, `predictions/`, `docker-out/`) are never committed; full tree: [docs/development.md](docs/development.md#repository-layout).
 
 ## Data and license
 
