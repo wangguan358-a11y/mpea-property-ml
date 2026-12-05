@@ -184,6 +184,7 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert before == README.split(README_START)[0]
     assert "old block" not in block and f"`{TASK}`" in block and "spec_version" in block
     assert "Final model" in block and "Test R²" in block and "Passes baseline check" in block
+    assert "| Physical properties | Task (unit) |" in block and "| Young’s modulus | `e_exp` (GPa) |" in block
     # only the generated blocks change: the text outside every block is the same as before
     block_pattern = re.compile(r"<!-- (\w+):start -->.*?<!-- \1:end -->", re.DOTALL)
     assert block_pattern.sub("", readme) == block_pattern.sub("", README)
@@ -194,6 +195,7 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     readme_ja = (root / README_FILES["ja"]).read_text(encoding="utf-8")        # the Japanese README
     assert block_pattern.sub("", readme_ja) == block_pattern.sub("", README)
     assert "old block" not in readme_ja and "最終モデル" in readme_ja and "基準との比較に合格" in readme_ja
+    assert "| 物性名 | タスク（単位） |" in readme_ja and "| ヤング率 | `e_exp`（GPa） |" in readme_ja
     assert "old literature" not in readme_ja and "old learned" not in readme_ja
     if pipeline["deliverables"]["tasks"][TASK]["status"] == "evaluated":
         card = paths.reports_dir() / "model_cards" / f"{TASK}.md"
