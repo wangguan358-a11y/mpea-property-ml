@@ -1,6 +1,6 @@
 # Design decisions
 
-Each row records a design decision and why it was made. The README keeps only the short version ("Why this is different").
+Each row records a design decision and why it was made. The README keeps only the short version ("Why this much process for about 1,500 records").
 
 ## Validation and selection
 
