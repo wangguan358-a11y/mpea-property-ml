@@ -1,0 +1,23 @@
+{
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "python": "3.14.10",
+  "python_implementation": "CPython",
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "optuna": "4.9.0",
+    "lightgbm": "4.7.0",
+    "shap": "0.54.1",
+    "joblib": "1.6.0",
+    "pymatgen": "2026.10.24",
+    "matplotlib": "3.11.2",
+    "torch": "2.15.0+cpu",
+    "botorch": "0.18.1",
+    "gpytorch": "1.15.2"
+  },
+  "docker_image_id": "sha256:9f7631ea4f8f9f5c4601020006f405d024808b0a9c482e84a8aa007e1e64ad31",
+  "code_commit": "37e15ca3694eecaf0b3246418f4b94b08d806ff6"
+}

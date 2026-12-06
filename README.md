@@ -9,75 +9,61 @@ Predicts six mechanical properties of multi-principal element alloys from compos
 - **Finding 1: the split decides what you believe.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
 - **Finding 2: hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions and keep the ranking (test Spearman ρ 0.88 and 0.87); high-temperature yield strength does too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
 <!-- bo_finding:start -->
-- **Finding 3: A GP surrogate pays off here; exploration is not shown.** In a retrospective simulation on cast-alloy hardness (226 literature compositions, the top 5% as targets), a GP surrogate found on average 8.50 targets within 50 experiments with qLogNEI and 9.33 by always picking the highest prediction, against 2.80 for random selection; paired by seed (30 seeds), GP + qLogNEI found more than random selection for 30. Of the domain rules added after the results had been seen, the Al-first rule found 6.40, and GP + qLogNEI found more than it for 28 seeds; the low-VEC rule found 0.73, fewer than random selection, so it is no real comparison ([Limitations](#limitations)). Exploration added nothing on top: picking the highest prediction found more than qLogNEI for 17 seeds and fewer for 6 ([Figure 4](#4-retrospective-bayesian-optimization)). A check added after the results had been seen: an untuned Extra Trees, refitted at each step and picking its highest prediction, found 7.17 against 9.33 for the GP mean; the GP mean found more for 26 seeds and fewer for 2, so the gain is specific to the GP. A second check: the 12 targets come from 8 publications: GP + qLogNEI found targets in 4.97 of them on average, random selection in 2.50, and GP + qLogNEI reached more than random selection for 28 seeds, so its advantage reaches beyond neighbours from the same publication. Added after these results had been seen: GP + qLogNEI reached fewer target publications (4.97 on average) than GP mean 6.13, Extra Trees mean (post-hoc) 5.50, Al-first rule (post-hoc) 5.10, so this verdict compares it with random selection only.
+- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small.** In a retrospective simulation on cast-alloy hardness (226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds), always testing the GP's highest prediction found 9.37 targets on average, random selection 2.80 and the highest-Al-first rule 6.40. By source publication the lead over the Al rule shrinks to 1.0 or less (GP mean 6.13, Al-first rule 5.10, of 8), in the median seed only the Al rule reached the hardest alloy (1183 HV, by experiment 19), and qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
 
 ## Results
 
 <!-- results:start -->
-| Property | Task (unit) | Records / groups | Final model | CV MAE ± SD | CV R² | Test MAE | Test R² | Baseline MAE | Improvement | Beats baseline (check fixed before testing) | Reading (post-hoc) |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Vickers hardness | `hv` (HV) | 365 / 286 | Extra Trees (direct, engineered features) | 72.0 ± 14.0 | 0.70 ± 0.09 | 69.1 | 0.67 | 163 (mean) | +57.6% | yes | usable |
-| Yield strength | `ys` (MPa) | 1034 / 388 | Extra Trees (direct, original features) | 230 ± 30.5 | 0.69 ± 0.06 | 182 | 0.76 | 415 (mean) | +56.1% | yes | usable |
-| Tensile strength | `uts_t` (MPa) | 288 / 98 | GP (direct, original features) | 223 ± 27.2 | 0.18 ± 0.15 | 218 | -0.29 | 252 (mean) | +13.4% | yes | indicative |
-| Elongation | `elong_t` (%) | 284 / 83 | LightGBM untuned (direct, engineered features) | 16.8 ± 3.11 | 0.16 ± 0.24 | 12.5 | 0.13 | 18.7 (mean) | +33.1% | yes | indicative |
-| High-temperature yield strength | `ys_ht` (MPa) | 285 / 83 | Extra Trees (ratio to room-temperature value, grouped features) | 109 ± 19.4 | 0.78 ± 0.09 | 136 | 0.70 | 690 (room-temperature value) | +80.3% | yes | usable |
-| Young’s modulus | `e_exp` (GPa) | 109 / 50 | Extra Trees (residual on physics baseline, original features) | 23.2 ± 7.35 | 0.45 ± 0.43 | 16.2 | -1.28 | 35.0 (physics baseline) | +53.6% | yes | CV only |
+| Property | Task (unit) | Final model | CV MAE ± SD | CV R² | Test MAE | Strongest control (MAE) | Gain over strongest control (test) | Reading |
+|---|---|---|---|---|---|---|---|---|
+| Vickers hardness | `hv` (HV) | Extra Trees | 72.0 ± 14.0 | 0.70 | 69.1 | mean 163 | +57.6% | usable |
+| Yield strength | `ys` (MPa) | Extra Trees | 230 ± 30.5 | 0.69 | 182 | mean 415 | +56.1% | usable |
+| Tensile strength | `uts_t` (MPa) | GP | 223 ± 27.2 | 0.18 | 218 | mean 252 | +13.4% | indicative |
+| Elongation | `elong_t` (%) | LightGBM untuned | 16.8 ± 3.11 | 0.16 | 12.5 | mean 18.7 | +33.1% | indicative |
+| High-temperature yield strength | `ys_ht` (MPa) | Extra Trees (ratio) | 109 ± 19.4 | 0.78 | 136 | scaled room-temperature value 281 | +51.5% | usable* |
+| Young’s modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
 
-**Final model**: model, target mode and feature set fixed by composition-grouped CV before the test set was opened. **Baseline**: the development mean, or a reference value (the room-temperature yield strength of the same alloy state for `ys_ht`; the rule-of-mixtures modulus for `e_exp`). **CV**: mean ± SD over composition-grouped outer folds (5 repeats × 5 folds); R² is descriptive, selection uses MAE. **Beats baseline (check fixed before testing)**: more than 2% better than the baseline in CV, test MAE below the baseline's, every reproducibility check passed. **Reading (post-hoc)**: a report rule added on 2026-12-05 after the results had been seen; it does not change the check (see Post-hoc additions below). A negative test R² (`uts_t`, `e_exp`) means the squared error exceeds the spread of that test set's values, although the MAE beats the baseline. Units differ by task; the test set is an internal hold-out used once, not prospective validation.
+**Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Strongest control**: the best trivial prediction (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`).
 
-**Test MAE below CV MAE**: `hv` (test 69.1 vs CV 72.0; baseline MAE 163 on the test set vs 161 in CV), `ys` (test 182 vs CV 230; baseline MAE 415 on the test set vs 484 in CV), `uts_t` (test 218 vs CV 223; baseline MAE 252 on the test set vs 258 in CV), `elong_t` (test 12.5 vs CV 16.8; baseline MAE 18.7 on the test set vs 21.3 in CV), `e_exp` (test 16.2 vs CV 23.2; baseline MAE 35.0 on the test set vs 35.8 in CV). For `ys`, `uts_t`, `elong_t`, `e_exp` the test set is easier for the baseline too (its baseline MAE is smaller there), and the final model is trained on all development records, while each CV fit sees 4/5 of them.
+**Reading**: CV only if one composition group holds over 40% of the test records; indicative if the gain is below 20% or the CV R² below 0.3; added after the first results (logged in [docs/audit.md](docs/audit.md)). The check fixed before testing was passed by 6 of 6 tasks and could not tell them apart.
 
-**Retrospective Bayesian optimization**: among 226 literature compositions (`hv`, processing = CAST), the top 5% (12) are the targets. Found within 50 experiments, mean of 30 seeds: random 2.80, GP mean 9.33, GP + qLogNEI 8.50, Al-first rule (post-hoc) 6.40, low-VEC rule (post-hoc) 0.73, Extra Trees mean (post-hoc) 7.17 (analytic expectation for random 2.65). GP + qLogNEI matched random selection's 50-experiment yield after 19.
+\* `ys_ht` needs a measured room-temperature value of the same alloy state. Test MAE below CV MAE (`hv`, `ys`, `uts_t`, `elong_t`): the final model is trained on all development records, and for `ys`, `uts_t`, `elong_t` the test set is easier for the mean too.
 
-_Generated by `python -m mpeaml.report --update-readme` from run `20261205T132844Z` (code `8a1cde1`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-06. All identifiers: [reports/summary.md](reports/summary.md)._
+_Generated from run `20261206T053231Z` (code `37e15ca`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-06; identifiers in [reports/summary.md](reports/summary.md)._
 <!-- results:end -->
 
 ## Figures
 
 <!-- figures:start -->
-### 1. Predicted vs measured
-
-![Predicted vs measured for the six final models](figures/readme/fig5_parity.png)
-
-Filled points: held-out test set; hollow points: development out-of-fold predictions; dashed line: y = x. Extreme alloys are pulled towards the middle.
-
-### 2. How the split choice changes the estimate
+### 1. How the split choice changes the estimate
 
 ![CV MAE of each split method relative to composition-grouped CV](figures/readme/fig1_split_sensitivity.png)
 
-CV MAE of each alternative split divided by that of the composition-grouped CV used for selection (line at 1.0). Random KFold, which lets records of one composition sit on both sides, gives 0.77–1.00× (`ys_ht` 0.77, `ys` 0.79, `uts_t` 0.83, `elong_t` 0.88, `e_exp` 1.00, `hv` 1.00): the leak flatters some tasks and hardly others. Alloys from unseen publications are harder: grouping by publication (`doi`) 0.97–1.52× (5 of 6 tasks above 1); by composition and publication (`comp_key+doi`) 1.03–1.60× (6 of 6). Random KFold is a counterexample only, never used for selection.
+CV MAE of each split divided by that of the composition-grouped CV used for selection (line at 1.0); random KFold, which puts records of one composition on both sides, is a counterexample, never used for selection.
 
-### 3. Physics baseline (Young's modulus)
+### 2. Predicted vs measured
 
-![Young's modulus: rule of mixtures vs the final model](figures/readme/fig3_physics_baseline.png)
+![Predicted vs measured for the 6 final models](figures/readme/fig2_parity.png)
 
-`e_exp` test records against the rule of mixtures (a) and the final model (b); (c) CV MAE of the physics baseline, the best `direct` model and the best models that learn the residual or ratio to it.
-
-### 4. Retrospective Bayesian optimization
-
-![Targets found and best value so far by selection strategy](figures/readme/fig4_bo_retrospective.png)
-
-Cast-alloy hardness records as a fixed candidate pool: from the same random start, each campaign picks one composition at a time — at random, by the highest GP prediction, by qLogNEI (the expected improvement over the best so far), or by one of two domain rules added post-hoc (highest Al fraction first, lowest VEC first) — and counts the hardest compositions found (a; dashed: analytic expectation for random) and the best value so far (b).
-
-Outer-fold box plots of every compared configuration: [reports/02_model_selection.md](reports/02_model_selection.md).
+Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1 Co1 Cr1 Ni1 (CAST, a single record, the hardest of the selection pool). `uts_t`: predictions span 527–1121 MPa, measurements 400–1400 (5th–95th percentiles). `e_exp`: the band near 81.7 GPa is Hf-Nb-Ta-Ti-Zr (52 of 64 test records), read from CV only. `e_exp`: 6 points (16.6–55.0 GPa) are recorded below half the rule-of-mixtures modulus.
 <!-- figures:end -->
 
 ## What the models learned
 
 <!-- learned:start -->
-Permutation importance on the development folds (MAE increase when a column or a family of columns is shuffled; 5 folds × 10 shuffles) and effect directions (ALE) of the final model. Only families and columns with mean − SD > 0 count, and a physical reason is given only when the direction matches the effect expected from the literature, written down before the results were read.
+Permutation importance on the 5 development folds (families first) and ALE directions of the final model; a reason is given only where the direction matches the hypothesis library written before the results were read.
 
-| Task | Column families that matter, largest first | Top columns in the expected direction: possible reason (hypothesis) |
+| Task | Column families, largest first | Top columns and effect (possible reason where the direction is as expected) |
 |---|---|---|
-| `hv` | descriptors > element fractions > category fractions > processing | `d_dchi` (↑): ordered phases and intermetallics; `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST): cold work, fine grains, oxide dispersions |
-| `ys` | test conditions > element fractions > processing | `test_type` (C > T): marks the refractory BCC family, not the test method; `processing` (POWDER > WROUGHT > OTHER > ANNEAL > CAST): cold work, fine grains, precipitates |
-| `uts_t` | element fractions | none of the top columns |
-| `elong_t` | descriptors > category fractions > element fractions | none of the top columns |
+| `hv` | descriptors > element fractions > category fractions > processing | `d_vec` (peak near 6.26, non-monotonic; library direction not adopted); `d_dchi` (↑): ordered phases and intermetallics; `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST): cold work, fine grains, oxide dispersions |
+| `ys` | test conditions > element fractions > processing | `test_temperature` (↓, no library entry); `test_type` (C > T): marks the refractory BCC family, not the test method; `processing` (POWDER > WROUGHT > OTHER > ANNEAL > CAST): cold work, fine grains, precipitates |
+| `uts_t` | element fractions | `x_Ni` (↓, no library entry) |
+| `elong_t` | descriptors > category fractions > element fractions | `x_Fe` (peak near 0.55, no library entry) |
 | `ys_ht` | test conditions > descriptors > category fractions > processing | `d_homologous_t` (↓), `test_temperature` (↓): thermally activated glide; diffusion above about 0.5 Tm; `processing` (CAST > ANNEAL > OTHER > POWDER > WROUGHT): cold-worked and fine-grained states soften more |
 | `e_exp` | element fractions > processing > the reference value base_y | `processing` (WROUGHT > POWDER > CAST): texture and porosity |
 
-All reasons are hypotheses, not conclusions; testing them would need phase or microstructure data, or experiments. Values, the remaining columns and the caveats per task: [reports/03_evaluation.md](reports/03_evaluation.md).
+Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-check and caveats: [reports/03_evaluation.md](reports/03_evaluation.md).
 <!-- learned:end -->
 
 **Author's reading:**
@@ -89,12 +75,12 @@ All reasons are hypotheses, not conclusions; testing them would need phase or mi
 ## Compared with published work
 
 <!-- literature:start -->
-| Study | Data | Validation | Reported | This project, same property (composition-grouped CV) |
+| Study | Data | Validation | Reported | This project (composition-grouped CV) |
 |---|---|---|---|---|
-| [Berry et al. 2024](https://doi.org/10.1002/adem.202302064) | Gorsse et al. compilation, 370 alloys; missing hardness converted from yield strength where possible, the rest set to the dataset mean | random 5-fold CV | random forest: MAE 66.1 HV, R² 0.74 | `hv`: CV MAE 72.0 ± 14.0 HV, R² 0.70 ± 0.09; random KFold ×1.00 |
-| [Giles et al. 2022](https://doi.org/10.1038/s41524-022-00926-0) | Couzinié et al. refractory alloys, compression only: 284 yield strengths across test temperatures | random 5-fold CV repeated 1,000×; descriptors and hyperparameters chosen on the same CV | random forest: MAE 118 MPa, R² 0.895 | `ys`: CV MAE 230 ± 30.5 MPa, R² 0.69 ± 0.06; compression records only: MAE 217 MPa (582 out-of-fold predictions); random KFold ×0.79 |
+| [Berry et al. 2024](https://doi.org/10.1002/adem.202302064) | Gorsse et al. compilation, 370 alloys (missing hardness converted or set to the mean) | random 5-fold CV | random forest: MAE 66.1 HV, R² 0.74 | `hv`: CV MAE 72.0 ± 14.0 HV, R² 0.70 ± 0.09 |
+| [Giles et al. 2022](https://doi.org/10.1038/s41524-022-00926-0) | Couzinié et al. refractory alloys, 284 compression yield strengths | random 5-fold CV ×1,000, also used to choose descriptors and settings | random forest: MAE 118 MPa, R² 0.895 | `ys`: CV MAE 230 ± 30.5 MPa, R² 0.69 ± 0.06; compression records only: MAE 217 MPa (582 records) |
 
-Data, scope and splits differ, so this is context, not a ranking. Random folds put records of one alloy (a temperature series, or repeats from several papers) on both sides of a split. On this data, the CV MAE with random KFold relative to composition-grouped CV is `hv` ×1.00, `ys` ×0.79, so a published random-split error is optimistic for `ys` and close to fair for `hv`. Neither study held out whole publications; here that ratio is `hv` ×1.50, `ys` ×1.29 (Figure 2).
+Data, scope and splits differ, so this is context, not a ranking. Here a random split gives `hv` ×1.00, `ys` ×0.79 of the grouped-CV error, so published random-split errors are optimistic for `ys` and close to fair for `hv`; holding out whole publications gives `hv` ×1.50, `ys` ×1.29.
 <!-- literature:end -->
 
 ## Limitations
@@ -103,9 +89,8 @@ Data, scope and splits differ, so this is context, not a ranking. Random folds p
 - **Internal hold-out only:** the test set comes from the same dataset; a prediction's input-coverage status is a risk flag, not a confidence level.
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
 <!-- limitations:start -->
-- **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, by the same rule for every task. Group sizes are uneven, so one group can dominate a small test set. `e_exp` has 45 development / 64 test records, and its largest composition group (Hf-Nb-Ta-Ti-Zr, 52 records) fell into the test set, 81.2% of it: the test R² there describes that group more than the property, so read `e_exp` from the grouped CV. The split was fixed before any model was trained and is left as drawn; a later protocol version will draw the hold-out stratified by group size.
-- **Indicative (post-hoc reading).** `uts_t` beats its baseline, but its test MAE (218 MPa) is only +13.4% better than the strongest control (mean, 252 MPa), short of 20%; and its CV R² (0.18) is below 0.3: treat its predictions as indicative only. This does not change the check.
-- **Indicative (post-hoc reading).** `elong_t` beats its baseline, but its CV R² (0.16) is below 0.3: treat its predictions as indicative only. This does not change the check.
+- **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` one Hf-Nb-Ta-Ti-Zr group fills 81.2% of its 64 test records, so `e_exp` is read from CV only (protocol 2.3 turns such splits into exploratory CV).
+- **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the strongest control (mean), CV R² 0.18; `elong_t` CV R² 0.16.
 <!-- limitations:end -->
 
 ## Quick start

@@ -2,11 +2,11 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `8a1cde140694190ea710ec651c1e1da2801f1a37`
+- code_commit (code that made the results): `37e15ca3694eecaf0b3246418f4b94b08d806ff6`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (evaluate): `20261205T132844Z`
-- Results created (UTC): 2026-12-05T13:28:44+00:00
-- Report created (UTC): 2026-12-06T01:23:32+00:00 (code_commit `97d9c3bb71f4a500d47d3b201e0cd332b4728bfc`)
+- run_id (evaluate): `20261206T053231Z`
+- Results created (UTC): 2026-12-06T05:32:31+00:00
+- Report created (UTC): 2026-12-06T06:10:33+00:00 (code_commit `563a6024fabedd6190c8e49f6d968a6ccb9302b8`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Test scores and usability
@@ -37,7 +37,9 @@ _Direction: sign of the correlation between an input's value and its SHAP (· fo
 
 ## Main figures
 
-![Predicted vs measured (parity; filled: test, hollow: development OOF, y=x)](../figures/readme/fig5_parity.png)
+![Predicted vs measured (parity; filled: test, hollow: development OOF, y=x)](../figures/readme/fig2_parity.png)
+
+![Young's modulus: rule of mixtures vs the final model (e_exp)](../figures/03_evaluation/physics_baseline.png)
 
 ![SHAP beeswarm (selected scheme, out of fold) (1/2)](../figures/03_evaluation/shap_beeswarm_p1.png)
 
@@ -46,6 +48,22 @@ _Direction: sign of the correlation between an input's value and its SHAP (· fo
 ![Outer-fold and test MAE of the selected scheme and the floor (1/2)](../figures/03_evaluation/locked_floor_test_p1.png)
 
 ![Outer-fold and test MAE of the selected scheme and the floor (2/2)](../figures/03_evaluation/locked_floor_test_p2.png)
+
+
+## Ranking (descriptive, added after the first results)
+
+| task_id | test Spearman ρ | CV Spearman ρ, mean ± SD over the main folds | top 10% of the test set by prediction also in the top 10% measured |
+|---|---|---|---|
+| `hv` | 0.88 (n = 76) | 0.86 ± 0.06 (5 folds) | 4 / 8 |
+| `ys` | 0.87 (n = 193) | 0.84 ± 0.04 (5 folds) | 13 / 19 |
+| `uts_t` | 0.38 (n = 39) | 0.44 ± 0.15 (5 folds) | 3 / 4 |
+| `elong_t` | 0.58 (n = 39) | 0.56 ± 0.23 (5 folds) | 0 / 4 |
+| `ys_ht` | 0.88 (n = 56) | 0.89 ± 0.06 (5 folds) | 4 / 6 |
+| `e_exp` | -0.05 (n = 64) | 0.73 ± 0.17 (5 folds) | 2 / 6 |
+
+_Spearman ρ between predicted and measured values, computed from the saved predictions without retraining: once on the test set, and per fold of the main CV partition (development out-of-fold predictions), summarized as mean ± SD over the folds. A screening use ranks candidates rather than reading single values, so this is the number to look at for `hv`. Descriptive only: added after the first results and not used by any check or by the Reading._
+
+_`ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`: the records span several test temperatures or test types, so ρ also counts ranking across conditions (a hot test below a room-temperature one), which is not how these models would be used to compare alloys._
 
 
 ## Permutation importance and physical interpretation (hypotheses)
@@ -80,6 +98,8 @@ Reading rules: correlated columns share importance, so families are read first a
 - Of the top single columns, `d_dchi` (↑) and `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST) match the hypothesis library — possible reason (hypothesis): a larger electronegativity difference favours ordered phases and intermetallics; cold work raises dislocation density, and powder routes give fine grains and oxide dispersions.
 - `d_vec` (highest near 6.26) and `x_Ti` (highest near 0.2): non-monotonic, so the library direction is not adopted; `xcat_tm_3d` (↓): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself.
 
+Cross-check: the main method is permutation importance with ALE for the direction. SHAP agrees: `d_vec` is first in all 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 1, LightGBM 1).
+
 ![hv permutation importance (top 10 columns)](../figures/03_evaluation/perm_importance_hv.png)
 
 ![hv permutation importance by family](../figures/03_evaluation/perm_importance_groups_hv.png)
@@ -109,6 +129,8 @@ Reading rules: correlated columns share importance, so families are read first a
 - Of the top single columns, `test_type` (C > T) and `processing` (POWDER > WROUGHT > OTHER > ANNEAL > CAST) match the hypothesis library — possible reason (hypothesis): compression data are mostly refractory BCC alloys (brittle in tension), so test_type mainly carries the alloy family, not the test method itself; cold work, fine grains and precipitates raise the yield strength.
 - `test_temperature` (↓): no entry in the hypothesis library for this task, so no mechanism is proposed (correlated columns may share the importance); `x_Mo` (highest near 0.14) and `x_Al` (highest near 0.17): non-monotonic, so the library direction is not adopted.
 
+Cross-check: the main method is permutation importance with ALE for the direction. SHAP partly agrees: `test_temperature` is first in 2 of 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 3, LightGBM 1).
+
 ![ys permutation importance (top 10 columns)](../figures/03_evaluation/perm_importance_ys.png)
 
 ![ys permutation importance by family](../figures/03_evaluation/perm_importance_groups_ys.png)
@@ -137,6 +159,8 @@ Reading rules: correlated columns share importance, so families are read first a
 - Shuffling a whole family raises the fold MAE for element fractions (+28.3 ± 11.2 MPa); for processing and test conditions the increase stays within one SD of zero.
 - No top single column with mean − SD > 0 matches the hypothesis library.
 - `x_Ni` (↓) and `x_Mo` (↑): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself; UTS depends on grain size, annealing temperature and time and precipitation state, none of which are inputs, which is why the model improves on the baseline by only +13.4%.
+
+Cross-check: the main method is permutation importance with ALE for the direction. SHAP partly agrees: `processing` is first in 2 of 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 1, LightGBM 2).
 
 ![uts_t permutation importance (top 10 columns)](../figures/03_evaluation/perm_importance_uts_t.png)
 
@@ -169,6 +193,8 @@ Reading rules: correlated columns share importance, so families are read first a
 - No top single column with mean − SD > 0 matches the hypothesis library.
 - `x_Fe` (non-monotonic, highest near 0.55): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself; elongation is sensitive to defects and specimen geometry and differs between laboratories, one source of the large error.
 
+Cross-check: the main method is permutation importance with ALE for the direction. SHAP ranks `xcat_tm_3d` lower: it is first in none of the 3 tree models (mean |SHAP| rank: RF 3, ExtraTrees 6, LightGBM 5).
+
 ![elong_t permutation importance (top 10 columns)](../figures/03_evaluation/perm_importance_elong_t.png)
 
 ![elong_t permutation importance by family](../figures/03_evaluation/perm_importance_groups_elong_t.png)
@@ -200,6 +226,8 @@ Reading rules: correlated columns share importance, so families are read first a
 - Of the top single columns, `d_homologous_t` (↓), `test_temperature` (↓) and `processing` (CAST > ANNEAL > OTHER > POWDER > WROUGHT) match the hypothesis library — possible reason (hypothesis): a higher homologous temperature helps thermally activated dislocation motion, and above about 0.5–0.6 Tm diffusion, recovery and grain-boundary sliding set in; cold-worked and fine-grained states lose more strength at temperature.
 - `d_dchi` (non-monotonic, highest near 0.34): no entry in the hypothesis library for this task, so no mechanism is proposed (correlated columns may share the importance); `xcat_sp_metal` (↑): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself.
 
+Cross-check: the main method is permutation importance with ALE for the direction. SHAP agrees: `d_homologous_t` is first in all 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 1, LightGBM 1).
+
 ![ys_ht permutation importance (top 10 columns)](../figures/03_evaluation/perm_importance_ys_ht.png)
 
 ![ys_ht permutation importance by family](../figures/03_evaluation/perm_importance_groups_ys_ht.png)
@@ -229,6 +257,8 @@ Reading rules: correlated columns share importance, so families are read first a
 - Shuffling a whole family raises the fold MAE for element fractions (+11.2 ± 5.99 GPa), processing (+2.74 ± 1.97 GPa) and the reference value base_y (+0.92 ± 0.43 GPa); for test conditions the increase stays within one SD of zero.
 - Of the top single columns, `processing` (WROUGHT > POWDER > CAST) matches the hypothesis library — possible reason (hypothesis): processing can bring texture (elastic anisotropy) and porosity from powder or additive routes; on the development records the measured modulus lies below the rule of mixtures on average (-29.2 GPa, 80% of records below, Hf-Nb-Ta-Ti-Zr family -23.7 GPa over 6 records) — possible reason (hypothesis): the atom-fraction-weighted (Voigt-type) rule overestimates the modulus.
 - With 109 records in 50 groups (largest group 47.7%) the ranking is unstable, and the measurement method (tensile slope, ultrasonic, nanoindentation), which is not in the data, can also end up in the residual.
+
+Cross-check: the main method is permutation importance with ALE for the direction. SHAP partly agrees: `x_Cu` is first in 1 of 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 3, LightGBM 3).
 
 ![e_exp permutation importance (top 10 columns)](../figures/03_evaluation/perm_importance_e_exp.png)
 
