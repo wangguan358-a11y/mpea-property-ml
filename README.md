@@ -117,7 +117,7 @@ python -m mpeaml.run_all --notebooks                                  # full pip
 python -m mpeaml.predict --input examples/new_alloys.csv              # predictions with input-coverage status
 ```
 
-Docker, the environment of the committed results: `docker compose build && docker compose run --rm app`. BO numbers can differ in the last digits across platforms. Tests, PostgreSQL mode and how results are produced: [docs/development.md](docs/development.md); why each rule exists: [docs/design_decisions.md](docs/design_decisions.md).
+Docker, the environment of the committed results: `docker compose build && docker compose run --rm app`. Some BO and diagnostic values can differ between machines, even in this image; so far, the selected models and their metrics have not ([details](docs/development.md#environment-of-the-committed-results)). Tests, PostgreSQL mode and how results are produced: [docs/development.md](docs/development.md); why each rule exists: [docs/design_decisions.md](docs/design_decisions.md).
 
 ## How this was built
 
