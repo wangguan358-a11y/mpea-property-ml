@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (evaluate): `20261205T132844Z`
 - Results created (UTC): 2026-12-05T13:28:44+00:00
-- Report created (UTC): 2026-12-05T14:45:50+00:00 (code_commit `0e6881dcbe239b497eeb89af602ddbbab9a9347b`)
+- Report created (UTC): 2026-12-06T01:23:32+00:00 (code_commit `97d9c3bb71f4a500d47d3b201e0cd332b4728bfc`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## All steps at a glance
@@ -73,6 +73,6 @@ Notebook 05 first checks this table against `run_id` and `task_fingerprint` of `
 
 | task_id | task_fingerprint | run_id (bo) | status |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261205T133847Z` | `completed` |
+| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261206T005812Z` | `completed` |
 
 _Data source: Borg, C. K. H. et al. Expanded dataset of mechanical properties and observed phases of multi-principal element alloys. Scientific Data 7, 430 (2020). https://doi.org/10.1038/s41597-020-00768-9 (Apache-2.0)._

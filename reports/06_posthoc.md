@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (posthoc): `20261205T135805Z`
 - Results created (UTC): 2026-12-05T13:58:05+00:00
-- Report created (UTC): 2026-12-05T14:45:50+00:00 (code_commit `0e6881dcbe239b497eeb89af602ddbbab9a9347b`)
+- Report created (UTC): 2026-12-06T01:23:32+00:00 (code_commit `97d9c3bb71f4a500d47d3b201e0cd332b4728bfc`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 > Added on 2026-12-05 after a review, with every result of reports 01–05 already seen. The rules were written into the code and `docs/design_decisions.md` (Post-hoc additions) before these results were produced. Nothing here changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library, and the test set is not used to choose anything.
@@ -97,5 +97,26 @@ _55 records added in 36 groups; 0 development records of the main result are not
 | `e_exp` | 45 / 64 | 58.7% | 52 (Hf-Nb-Ta-Ti-Zr) | 81.2% |
 
 The hold-out takes a fifth of the composition groups, not of the records, by one rule for every task. With uneven group sizes one group can dominate a small test set. A later protocol version will draw the hold-out stratified by group size; this version keeps the split as drawn.
+
+## 6. Extra Trees surrogate in the BO simulation (second review)
+
+Added after a second review the same day, with every result above already seen; the rule was written into the code and `docs/design_decisions.md` first. `et_mean` refits the untuned Extra Trees of `modeling.et_params` at each step on the revealed candidates (random_state = the GP fit seed of the step) and picks the highest prediction, from the same initial designs as the other strategies. Reading: the gain is called specific to the GP only if `gp_mean` found more targets than `et_mean` for more than half of the seeds. Full tables: `reports/05_bo.md`.
+
+- Surrogate (post-hoc): Extra Trees mean (exploitation only, post-hoc) found 7.17 targets on average in 50 experiments, against 9.33 for GP mean (exploitation only), the same greedy pick with the GP. By seed, the GP mean found more for 26, the same for 2 and fewer for 2 (mean of Extra Trees minus GP mean -2.17). The GP mean found more for a majority of seeds, so the gain is specific to the GP.
+
+## 7. Target publications found in the BO simulation (second review)
+
+Target publications: the DOIs of the target candidates. Per strategy and seed, at the budget: the target publications with at least one target found (initial design included), and the follow-ups, targets found in the search phase that share a publication with a target found earlier in the same campaign. Reading: the advantage of GP + qLogNEI is said to reach beyond same-publication neighbours only if it found targets in more publications than random selection for more than half of the seeds.
+
+| strategy | targets found (mean) | target publications found (mean) | follow-ups (mean) | publications, paired with random d>0 / =0 / <0 |
+|---|---|---|---|---|
+| random selection (baseline) | 2.80 | 2.50 | 0.23 | — |
+| GP mean (exploitation only) | 9.33 | 6.13 | 3.13 | 29 / 1 / 0 |
+| GP + qLogNEI (BO) | 8.50 | 4.97 | 3.47 | 28 / 2 / 0 |
+| rule: highest Al first (post-hoc) | 6.40 | 5.10 | 1.23 | 30 / 0 / 0 |
+| rule: lowest VEC first (post-hoc) | 0.73 | 0.67 | 0.00 | 0 / 4 / 26 |
+| Extra Trees mean (exploitation only, post-hoc) | 7.17 | 5.50 | 1.60 | 29 / 1 / 0 |
+
+- Publications (post-hoc): the 12 targets come from 8 publications. Within 50 experiments, GP + qLogNEI (BO) found targets in 4.97 of them on average, random selection in 2.50; paired by seed, d > 0 for 28 seeds, d = 0 for 2, d < 0 for 0. Follow-ups (targets found from a publication in which a target had already been found): 3.47 against 0.23. GP + qLogNEI reached more publications for a majority of seeds, so its advantage reaches beyond same-publication neighbours.
 
 _Data source: Borg, C. K. H. et al. Expanded dataset of mechanical properties and observed phases of multi-principal element alloys. Scientific Data 7, 430 (2020). https://doi.org/10.1038/s41597-020-00768-9 (Apache-2.0)._
