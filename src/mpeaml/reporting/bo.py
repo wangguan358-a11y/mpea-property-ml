@@ -598,14 +598,13 @@ def finding3_numbers(results: Results) -> dict | None:
     if any(bo.strategy(s) is None for s in need):
         return None
     found = {s["strategy"]: float(s["n_top_found_mean"]) for s in rec["strategy_summary"]}
-    best = {s["strategy"]: float(s["best_so_far_median"]) for s in rec["strategy_summary"]}
     pubs = {p["strategy"]: float(p["publications_found_mean"])
             for p in (rec.get("publications") or {}).get("strategies", [])}
     table = reach(results) if bo.table("trajectories") is not None and bo.table("pool") is not None else None
     top = None if table is None else table.loc[table["level"].eq("max")].set_index("strategy")
     surrogates = [s for s in SURROGATES if s in found]
     return {
-        "rec": rec, "found": found, "best": best, "pubs": pubs, "surrogates": surrogates,
+        "rec": rec, "found": found, "pubs": pubs, "surrogates": surrogates,
         "n_target_publications": (rec.get("publications") or {}).get("n_target_publications"),
         "y_max": float(rec["pool"]["y_max"]),
         "reach_n": {} if top is None else {s: (None if pd.isna(v) else int(v))
@@ -623,15 +622,15 @@ def readme_bo_finding(results: Results) -> str:
     if v is None:
         head = L("**発見 3：候補選択の回顧シミュレーション。**", "**Finding 3: retrospective candidate selection.**")
         return L(f"- {head} 結果がない（`python -m mpeaml.bo`）。", f"- {head} No result (`python -m mpeaml.bo`).")
-    rec, found, pubs, best, unit = v["rec"], v["found"], v["pubs"], v["best"], v["unit"]
+    rec, found, pubs, unit = v["rec"], v["found"], v["pubs"], v["unit"]
     c, pool = rec["config"], rec["pool"]
     names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
     plain = {k: x.replace("（事後）", "").replace(" (post-hoc)", "") for k, x in names.items()}
     surrogate_best = max(found[s] for s in v["surrogates"])
     gain_over_rule = surrogate_best > found["rule_al"]
-    shown = [s for s in ("gp_mean", BO_REFERENCE, "rule_al") if s in pubs]
-    gap = max((pubs[s] for s in v["surrogates"] if s in pubs), default=None)
-    gap = None if gap is None or "rule_al" not in pubs else gap - pubs["rule_al"]
+    ranked = sorted((s for s in v["surrogates"] if s in pubs), key=lambda s: -pubs[s])
+    gap = None if not ranked or "rule_al" not in pubs else pubs[ranked[0]] - pubs["rule_al"]
+    shown = ranked[:1] + ["rule_al"]
     close = gap is not None and gap <= CLOSE_PUBLICATIONS
     if gain_over_rule and close:
         head = L("**発見 3：代理モデルで候補を順位づけるとランダムより大きく良いが、一行の冶金ルールに対する上積みは小さい。**",
@@ -658,46 +657,44 @@ def readme_bo_finding(results: Results) -> str:
         listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" for s in shown)
         total = v["n_target_publications"]
         if gap <= 0:
-            parts.append(L(f"目標の出典文献の数で数えると、Al ルールは代理モデルと同じかそれ以上に届いた（{listed}、全 {total} 文献）",
-                           f"Counted by distinct source publications, the Al rule reached as many as the surrogates "
-                           f"({listed}, of {total})"))
+            parts.append(L(f"出典文献の数では Al ルールが代理モデルと同じかそれ以上に届き（{listed}、全 {total} 文献）",
+                           f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})"))
         elif close:
-            parts.append(L(f"目標の出典文献の数で数えると Al ルールとの差は {dec(gap, 1)} 文献以下に縮み（{listed}、全 {total} 文献）",
-                           f"Counted by distinct source publications, the lead over the Al rule shrinks to "
-                           f"{dec(gap, 1)} publication{'s' if gap > 1.05 else ''} or less ({listed}, of {total})"))
+            parts.append(L(f"出典文献の数では Al ルールとの差が {dec(gap, 1)} 文献以下に縮み（{listed}、全 {total} 文献）",
+                           f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
+                           f"of {total})"))
         else:
-            parts.append(L(f"目標の出典文献の数で数えても代理モデルが上回る（{listed}、全 {total} 文献）",
-                           f"Counted by distinct source publications, the surrogates stay ahead ({listed}, of {total})"))
+            parts.append(L(f"出典文献の数でも代理モデルが上回り（{listed}、全 {total} 文献）",
+                           f"By source publication the surrogates stay ahead ({listed}, of {total})"))
     reach_n = v["reach_n"]
     reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
     if reached:
         n_first, s_first = reached[0]
-        sur_best = sorted({best[s] for s in v["surrogates"]})
-        sur_text = num(sur_best[0]) if len(sur_best) == 1 else f"{num(sur_best[0])}–{num(sur_best[-1])}"
         if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):
-            parts.append(L(f"プールで最も硬い合金には Al ルールが先に到達した（中央値の種で {n_first} 回目に "
-                           f"{num(v['y_max'])} {unit}。代理モデルの中央値は {sur_text} {unit} 止まり）",
-                           f"the Al rule reached the hardest alloy of the pool first ({num(v['y_max'])} {unit} by "
-                           f"experiment {n_first} in the median seed; the surrogates' median best stayed at "
-                           f"{sur_text} {unit})"))
+            parts.append(L(f"中央値の種で最も硬い合金（{num(v['y_max'])} {unit}）に届いたのは Al ルールだけで（{n_first} 回目）",
+                           f"in the median seed only the Al rule reached the hardest alloy ({num(v['y_max'])} {unit}, by "
+                           f"experiment {n_first})"))
         else:
-            parts.append(L(f"プールで最も硬い合金（{num(v['y_max'])} {unit}）に最初に到達したのは {plain[s_first]}"
-                           f"（中央値の種で {n_first} 回目）",
-                           f"the hardest alloy of the pool ({num(v['y_max'])} {unit}) was reached first by "
-                           f"{plain[s_first]} (experiment {n_first} in the median seed)"))
-    second = (L("。", ", and ").join(parts) + L("。", ".")) if parts else ""
+            parts.append(L(f"最も硬い合金（{num(v['y_max'])} {unit}）に最初に届いたのは {plain[s_first]}（中央値の種で "
+                           f"{n_first} 回目）で",
+                           f"the hardest alloy ({num(v['y_max'])} {unit}) was reached first by {plain[s_first]} "
+                           f"(experiment {n_first} in the median seed)"))
     ee = v["ee"]
     if ee.get("gp_mean_more", 0) > ee.get("qlognei_more", 0):
-        third = L(f"qLogNEI の探索は単純な順位づけに何も上乗せしなかった（平均 {dec(found[BO_REFERENCE])} 個）ので、この結果が"
-                  "支えるのは代理モデルの順位づけを小規模な閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない。",
-                  f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} targets), so "
-                  "this supports a small closed-loop test of surrogate ranking, not a claim that Bayesian optimization "
-                  "pays off.")
+        parts.append(L(f"qLogNEI の探索は単純な順位づけに何も上乗せしなかった（{dec(found[BO_REFERENCE])} 個）。支えられるのは"
+                       "代理モデルの順位づけを小さな閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない",
+                       f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} "
+                       "targets), so this supports a small closed-loop test, not a claim that Bayesian optimization "
+                       "pays off"))
     else:
-        third = L(f"qLogNEI の探索は単純な順位づけと同等以上だった（平均 {dec(found[BO_REFERENCE])} 個）。",
-                  f"qLogNEI's exploration did at least as well as the plain ranking ({dec(found[BO_REFERENCE])} "
-                  "targets).")
+        parts.append(L(f"qLogNEI の探索は単純な順位づけと同等以上だった（{dec(found[BO_REFERENCE])} 個）",
+                       f"qLogNEI's exploration did at least as well as the plain ranking ({dec(found[BO_REFERENCE])} "
+                       "targets)"))
+    if current_language() == "ja":
+        second = "、".join(parts)
+    else:
+        second = ", ".join(parts[:-1]) + ", and " + parts[-1] if len(parts) > 1 else parts[0]
     report = README_REPORT["05_bo"]
     links = L(f"（[図]({README_SELECTION_FIGURE})、[詳細]({report})、英語）",
               f" ([figure]({README_SELECTION_FIGURE}), [details]({report}))")
-    return f"- {head} {first}{L('', ' ')}{second}{L('', ' ')}{third}{links}"
+    return f"- {head} {first}{L('', ' ')}{second}{links}{L('。', '.')}"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..export import DATA_CITATION
 from .text import (
-    bullets, code, dec, figure_links, integer, md_table, MISSING, num, pct, pm, r2_pm, report_file, REPORT_STEMS,
+    bullets, code, dec, figure_links, integer, md_table, missing, MISSING, num, pct, pm, r2_pm, report_file, REPORT_STEMS,
     scheme_text,
 )
 from .results import Results
@@ -96,6 +96,31 @@ def conclusions_summary(results: Results) -> list[str]:
     return out
 
 
+def table_facts(results: Results) -> list[str]:
+    """Facts about the README results table a reader would otherwise ask about: negative test R², and test
+    MAE below CV MAE with its reasons."""
+    readings = {t.task_id: reading(results, t) for t in results.evaluated}
+    out = []
+    negative = [t for t in results.evaluated if t.has_test and not missing(t.evaluation["layer1"].get("test_r2"))
+                and float(t.evaluation["layer1"]["test_r2"]) < 0]
+    if negative:
+        listed = ", ".join(f"`{t.task_id}` ({dec(t.evaluation['layer1']['test_r2'])})" for t in negative)
+        out.append(f"Test R² is negative for {listed}: the squared error exceeds the spread of those test values, "
+                   "although the MAE beats the baseline.")
+    below = [t for t in results.evaluated if t.has_test and readings[t.task_id]["key"] in ("usable", "indicative")
+             and float(t.evaluation["layer1"]["test_mae"]) < float(t.selection["cv_metrics"]["mae_mean"])]
+    if below:
+        listed = ", ".join(f"`{t.task_id}`" for t in below)
+        easier = [t for t in below if float(t.evaluation["layer1"]["floor_mae_test"]) < float(t.selection["floor_mae"])]
+        fraction = " / ".join(f"{n - 1}/{n}" for n in sorted({t.selection["n_folds"] for t in below}))
+        text = (f"Test MAE is below CV MAE for {listed}: the final model is trained on all development records (each "
+                f"CV fit sees {fraction} of them)")
+        if easier:
+            text += ", and for " + ", ".join(f"`{t.task_id}`" for t in easier) + " the test set is easier for the baseline too"
+        out.append(text + ".")
+    return out
+
+
 def summary_report(results: Results, figures: Mapping[str, Sequence[str]], created_at: str, report_commit: str | None) -> str:
     lines = header(results, "Summary", "summary", created_at, report_commit)
     lines += section("All steps at a glance", [
@@ -104,6 +129,7 @@ def summary_report(results: Results, figures: Mapping[str, Sequence[str]], creat
           "selection (mean, or the reference value where the task has one); the README's strongest control can be "
           "stronger (`reports/06_posthoc.md`). Spearman ρ: descriptive, added after the first results "
           "(`reports/03_evaluation.md`). Units differ by task and are never averaged across tasks._"),
+        *(["", *(f"- {fact}" for fact in table_facts(results))] if table_facts(results) else []),
     ])
     selection_report = report_file("02_model_selection")
     lines += section("README figures", figure_links(figures, (

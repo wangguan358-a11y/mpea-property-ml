@@ -153,23 +153,19 @@ def holdout_limitation(results: Results) -> str:
     """The README limitation on the group hold-out, with the numbers of the tasks read "CV only"."""
     cv_only = [(t, reading(results, t)["balance"]) for t in results.evaluated
                if reading(results, t)["key"] == "cv_only"]
-    head = L("- **レコードではなくグループで保留。** テストセットは組成グループの 5 分の 1 をランダムに取るので、1 つのグループが"
-             "小さなテストセットの大半を占めることがある。",
-             "- **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, so "
-             "one group can dominate a small test set")
+    head = L("- **グループ単位の保留：** 組成グループの 5 分の 1 をランダムにテストセットにした",
+             "- **Group hold-out:** a random fifth of the composition groups form the test set")
     if cv_only:
-        parts = L("。", "; ").join(
-            L(f"`{t.task_id}` では開発 {b['n_dev']} 件に対しテスト {b['n_test']} 件で、その {share(b['largest_share'])} が"
-              f" {b['system']} の 1 グループ",
-              f"`{t.task_id}` has {b['n_dev']} development and {b['n_test']} test records, {share(b['largest_share'])} of "
-              f"them one {b['system']} group")
+        parts = L("、", "; ").join(
+            L(f"`{t.task_id}` ではテスト {b['n_test']} 件の {share(b['largest_share'])} が {b['system']} の 1 グループ",
+              f"in `{t.task_id}` one {b['system']} group fills {share(b['largest_share'])} of its {b['n_test']} test records")
             for t, b in cv_only)
         names = L("、", ", ").join(f"`{t.task_id}`" for t, _ in cv_only)
-        body = L(f"{parts}ので、{names} は CV だけで読む。", f": {parts}, so {names} is read from CV only.")
+        body = L(f"。{parts}なので、{names} は CV だけで読む", f"; {parts}, so {names} is read from CV only")
     else:
-        body = L("", ".")
-    tail = L("分割は引いたまま残す。次のプロトコルの版（2.3）では、このような分割を探索的な CV に切り替える。",
-             " The split is left as drawn; the next protocol version (2.3) turns such a split into exploratory CV.")
+        body = ""
+    tail = L("（版 2.3 ではこうした分割を探索的な CV にする）。",
+             " (protocol 2.3 turns such splits into exploratory CV).")
     return head + body + tail
 
 

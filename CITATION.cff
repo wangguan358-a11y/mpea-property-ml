@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below. Please also cite the dataset paper when you use the data."
+title: "MPEA Property ML: leakage-aware small-data modeling of mechanical properties of multi-principal element alloys"
+type: software
+authors:
+  - family-names: Wang
+    given-names: Guan
+license: MIT
+repository-code: "https://github.com/wangguan358-a11y/mpea-property-ml"
+references:
+  - type: article
+    title: "Expanded dataset of mechanical properties and observed phases of multi-principal element alloys"
+    authors:
+      - family-names: Borg
+        given-names: C. K. H.
+      - name: "et al."
+    journal: "Scientific Data"
+    volume: 7
+    start: 430
+    year: 2020
+    doi: "10.1038/s41597-020-00768-9"

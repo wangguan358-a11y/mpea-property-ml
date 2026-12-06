@@ -10,7 +10,7 @@ from .. import SPEC_VERSION
 from .. import hypotheses as hy
 from .text import (
     BASE_REFERENCE_EN, BASE_REFERENCE_LONG_EN, current_language, dec, FAMILY_TEXT, integer, L, md_table, MISSING,
-    missing, MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, r2_pm,
+    MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, r2_pm,
     README_REPORT, tx,
 )
 from .results import Results, TaskResult
@@ -90,7 +90,7 @@ def readme_rows(results: Results) -> list[dict]:
     read "CV only" shows the CV gain over its control and no test MAE."""
     rows = []
     for t in results.selected():
-        info, s, e = t.info, t.selection, t.evaluation
+        s, e = t.selection, t.evaluation
         l1 = (e or {}).get("layer1") or {}
         task = L(f"`{t.task_id}`（{t.unit}）", f"`{t.task_id}` ({t.unit})")
         prop = L(*PROPERTY_NAMES[t.task_id]) if t.task_id in PROPERTY_NAMES else f"`{t.task_id}`"
@@ -102,7 +102,6 @@ def readme_rows(results: Results) -> list[dict]:
         key = r["key"]
         row = {
             "property": prop, "task": task,
-            "records": f"{integer(info['eligibility_summary']['n_eligible'])} / {integer(info['split']['n_eligible_groups'])}",
             "model": short_model_text(t),
             "cv": pm(s["cv_metrics"]["mae_mean"], s["cv_metrics"]["mae_std"]),
             "cv_r2": dec(s["cv_metrics"].get("r2_mean")),
@@ -126,7 +125,7 @@ def readme_rows(results: Results) -> list[dict]:
 
 
 README_COLUMNS = (
-    ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")), ("records", ("レコード / グループ", "Records / groups")),
+    ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
     ("test", ("テスト MAE", "Test MAE")), ("control", ("最も強い対照（MAE）", "Strongest control (MAE)")),
     ("gain", ("最も強い対照に対する改善（テスト）", "Gain over strongest control (test)")),
@@ -141,80 +140,67 @@ def _fold_counts(results: Results) -> str:
 
 
 def _controls_text(results: Results) -> str:
-    """'the development mean, the rule-of-mixtures modulus (`e_exp`), or ... (`ys_ht`)'."""
-    parts = [L("開発側の平均値", "the development mean")]
+    """'the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`'."""
+    parts = [L("平均値", "the mean")]
     for t in results.trained:
         rule = _base_rule(t)
-        if t.floor_control == "Base" and rule in BASE_LONG and rule != "reference_rt":
-            parts.append(L(f"{BASE_LONG[rule][0]}（`{t.task_id}`）", f"{BASE_LONG[rule][1]} (`{t.task_id}`)"))
         if rule == "reference_rt":
-            parts.append(L(f"開発データの平均の比で補正した{BASE_LONG[rule][0]}（`{t.task_id}`）",
-                           f"{BASE_LONG[rule][1]} scaled by the mean development ratio (`{t.task_id}`)"))
-    if len(parts) == 1:
-        return parts[0]
-    return L("、".join(parts[:-1]) + "、または" + parts[-1], ", ".join(parts[:-1]) + ", or " + parts[-1])
+            parts.append(L(f"`{t.task_id}` は比で補正した室温の値", f"the scaled room-temperature value for `{t.task_id}`"))
+        elif t.floor_control == "Base" and rule in BASE_SHORT:
+            parts.append(L(f"`{t.task_id}` は{BASE_SHORT[rule][0]}", f"the {BASE_SHORT[rule][1]} for `{t.task_id}`"))
+    return L("、".join(parts), "; ".join(parts))
+
+
+def _below_cv_note(results: Results) -> str | None:
+    """One sentence on the tasks whose test MAE is below their CV MAE (details in reports/summary.md)."""
+    keys = {t.task_id: reading(results, t)["key"] for t in results.evaluated}
+    below = [t for t in results.evaluated if t.has_test and keys[t.task_id] in ("usable", "indicative")
+             and float(t.evaluation["layer1"]["test_mae"]) < float(t.selection["cv_metrics"]["mae_mean"])]
+    if not below:
+        return None
+    easier = [t for t in below if float(t.evaluation["layer1"]["floor_mae_test"]) < float(t.selection["floor_mae"])]
+    listed = L("、", ", ").join(f"`{t.task_id}`" for t in below)
+    text = L(f"テストの MAE が CV より小さい（{listed}）のは、最終モデルが開発データ全体で学習するため",
+             f"Test MAE below CV MAE ({listed}): the final model is trained on all development records")
+    if easier:
+        names = L("、", ", ").join(f"`{t.task_id}`" for t in easier)
+        return text + L(f"で、{names} ではテストセットが平均値にとっても易しい。",
+                        f", and for {names} the test set is easier for the mean too.")
+    return text + L("。", ".")
 
 
 def readme_table_notes(results: Results) -> list[str]:
-    """The notes under the results table: how the final model and the strongest control are defined, the
-    Reading rule (set after the first results) and the check fixed before testing, and the facts a reader
-    would otherwise ask about (negative test R², test MAE below CV MAE)."""
+    """The footnote of the results table: how the final model, the strongest control and the Reading are
+    defined (the Reading was added after the first results, the only place the README says so), the check
+    fixed before testing, and one sentence on test MAE below CV MAE (details in reports/summary.md)."""
     cfg_report = results.cfg["report"]
-    tie = results.cfg["modeling"]["simple_tie_pct"]
     passed = [t for t in results.evaluated if t.evaluation["usable"]]
-    readings = {t.task_id: reading(results, t) for t in results.evaluated}
-    first = L(
-        f"**最終モデル**：テストセットを開く前に、組成でグループ化した CV（{_fold_counts(results)}の "
-        "mean ± SD）で決めた。テストセットは同じデータからの内部の保留評価で、一度だけ使った。",
-        f"**Final model**: fixed by composition-grouped CV (mean ± SD over {_fold_counts(results)}) before "
-        "the test set was opened; the test set is an internal hold-out, used once.")
-    second = L(
-        f"**最も強い対照**：同じレコードに対する最良の自明な予測。{_controls_text(results)}。"
-        f"**読み方**：テストの最大の組成グループがテストのレコードの {CV_ONLY_ABOVE:.0%} を超えると CV のみ；"
-        f"最も強い対照に対する改善が {cfg_report['reference_only_below_pct']:g}% 未満か CV の R² が {MIN_CV_R2:g} 未満なら"
-        "参考；それ以外は使える。これらの閾値は最初の結果を見た後に決めた。テスト前に固定した判定（CV で平均値または基準値より "
-        f"{tie:g}% を超えて良く、テストでも勝つ）は {len(passed)}/{len(results.evaluated)} タスクが通り、区別に使えないほど"
-        "緩かった（[監査ログ](docs/audit.md)、英語）。",
-        f"**Strongest control**: the best trivial prediction on the same records: {_controls_text(results)}. "
-        f"**Reading**: CV only when one composition group holds more than {CV_ONLY_ABOVE:.0%} of the test records; "
-        f"indicative when the gain over the strongest control is below {cfg_report['reference_only_below_pct']:g}% or "
-        f"the CV R² is below {MIN_CV_R2:g}; usable otherwise. These thresholds were set after the first results. The "
-        f"check fixed before testing (more than {tie:g}% better than the mean or the reference value in CV, and better "
-        f"on the test set) was passed by {len(passed)} of {len(results.evaluated)} tasks and proved too loose to tell "
-        "them apart ([audit log](docs/audit.md)).")
+    below, r2 = cfg_report["reference_only_below_pct"], MIN_CV_R2
+    lines = [
+        L(f"**最終モデル**：テストセットを開く前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部の保留評価）は"
+          f"一度だけ使った。**最も強い対照**：最良の自明な予測（{_controls_text(results)}）。",
+          f"**Final model**: chosen by composition-grouped CV ({_fold_counts(results)}); the test set, an internal "
+          f"hold-out, was used once. **Strongest control**: the best trivial prediction ({_controls_text(results)})."),
+        L(f"**読み方**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
+          f"{r2:g} 未満なら参考。最初の結果の後に追加した（[docs/audit.md](docs/audit.md) に記録、英語）。テスト前に固定した判定は "
+          f"{len(passed)}/{len(results.evaluated)} タスクが通り、区別に使えなかった。",
+          f"**Reading**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
+          f"if the gain is below {below:g}% or the CV R² below {r2:g}; added after the first results (logged in "
+          f"[docs/audit.md](docs/audit.md)). The check fixed before testing was passed by {len(passed)} of "
+          f"{len(results.evaluated)} tasks and could not tell them apart."),
+    ]
     third = []
     starred = [t for t in passed if needs_reference_input(t)]
     if starred:
         names = L("、", ", ").join(f"`{t.task_id}`" for t in starred)
         third.append(L(f"\\* {names} は同じ合金状態の室温の実測値を入力に使う。",
                        f"\\* {names} needs a measured room-temperature value of the same alloy state."))
-    negative = [t for t in results.evaluated if t.has_test and not missing(t.evaluation["layer1"].get("test_r2"))
-                and float(t.evaluation["layer1"]["test_r2"]) < 0]
-    if negative:
-        listed = L("、", ", ").join(f"`{t.task_id}`（{dec(t.evaluation['layer1']['test_r2'])}）" if current_language() == "ja"
-                                    else f"`{t.task_id}` ({dec(t.evaluation['layer1']['test_r2'])})" for t in negative)
-        third.append(L(f"テストの R² は {listed} で負：二乗誤差がそのテストセットの値のばらつきより大きい。",
-                       f"Test R² is negative for {listed}: the squared error exceeds the spread of those test values."))
-    below = [t for t in results.evaluated if t.has_test and readings[t.task_id]["key"] in ("usable", "indicative")
-             and float(t.evaluation["layer1"]["test_mae"]) < float(t.selection["cv_metrics"]["mae_mean"])]
-    if below:
-        listed = L("、", ", ").join(f"`{t.task_id}`" for t in below)
-        easier = [t for t in below if float(t.evaluation["layer1"]["floor_mae_test"]) < float(t.selection["floor_mae"])]
-        k = sorted({t.selection["n_folds"] for t in below})
-        fraction = " / ".join(f"{n - 1}/{n}" for n in k)
-        text = L(f"テストの MAE が CV より小さい（{listed}）のは、最終モデルが開発データ全体で学習する（CV の各学習はその "
-                 f"{fraction}）ため",
-                 f"Test MAE is below CV MAE for {listed}: the final model is trained on all development records (each CV "
-                 f"fit sees {fraction} of them)")
-        if easier:
-            names = L("、", ", ").join(f"`{t.task_id}`" for t in easier)
-            text += L(f"で、{names} ではテストセットが基準にとっても易しい。",
-                      f", and for {names} the test set is easier for the baseline too.")
-        else:
-            text += L("。", ".")
-        third.append(text)
-    third.append(L("単位はタスクごとに違う。", "Units differ by task."))
-    return [first + L("", " ") + second, L("", " ").join(third)]
+    note = _below_cv_note(results)
+    if note:
+        third.append(note)
+    if third:
+        lines.append(L("", " ").join(third))
+    return lines
 
 
 SPEC_VERSION_DOC = "docs/development.md#spec_version"   # from the README
@@ -240,11 +226,10 @@ def readme_block(results: Results, created_at: str, report_commit: str | None) -
         md_table(readme_rows(results), README_COLUMNS),
         "",
         *(f"{line}\n" for line in readme_table_notes(results) if results.evaluated),
-        L(f"_`python -m mpeaml.report --update-readme` で生成（run `{run}`、コード `{short}`、設定 `{config}`、"
-          f"[spec_version]({SPEC_VERSION_DOC}) `{SPEC_VERSION}`、{created_at[:10]}）。すべての識別子：[{summary}]({summary})（英語）。_",
-          f"_Generated by `python -m mpeaml.report --update-readme` from run `{run}` (code `{short}`, config "
-          f"`{config}`, [spec_version]({SPEC_VERSION_DOC}) `{SPEC_VERSION}`), {created_at[:10]}. All identifiers: "
-          f"[{summary}]({summary})._"),
+        L(f"_run `{run}`（コード `{short}`、設定 `{config}`、[spec_version]({SPEC_VERSION_DOC}) `{SPEC_VERSION}`、"
+          f"{created_at[:10]}）から生成。識別子：[{summary}]({summary})（英語）。_",
+          f"_Generated from run `{run}` (code `{short}`, config `{config}`, [spec_version]({SPEC_VERSION_DOC}) "
+          f"`{SPEC_VERSION}`), {created_at[:10]}; identifiers in [{summary}]({summary})._"),
     ]
     if any(c != PRODUCTION_CONFIG for c in configs):
         lines += ["", L(f"> **注意：** 本番以外の設定（{', '.join(configs)}）で生成した。コミットしない。",
@@ -321,42 +306,37 @@ def parity_notes(results: Results) -> list[str]:
             single = L("記録は 1 件", "a single record") if n_same == 1 else L(f"記録は {n_same} 件", f"{n_same} records")
             out.append(L(
                 f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
-                f"{top['formula']}（{top['processing']}、{single}）"
-                + ("で、候補選択シミュレーションの候補池で最も硬い組成でもある（出典の注記は reports/05_bo.md の表 3）" if pool_max else "")
-                + "。",
-                f"`{t.task_id}`: the test point at {num(top['actual'])} {t.unit} predicted at {num(top['predicted'])} is "
-                f"{top['formula']} ({top['processing']}, {single})"
-                + ("; it is also the hardest composition of the candidate-selection pool (source note: reports/05_bo.md, "
-                   "Table 3)" if pool_max else "") + "."))
+                f"{top['formula']}（{top['processing']}、{single}"
+                + ("、候補選択の候補池で最も硬い組成" if pool_max else "") + "）。",
+                f"`{t.task_id}`: the {num(top['actual'])} {t.unit} test point (predicted {num(top['predicted'])}) is "
+                f"{top['formula']} ({top['processing']}, {single}"
+                + (", the hardest of the selection pool" if pool_max else "") + ")."))
         if r.get("key") == "cv_only":
             b = r["balance"]
             group = part.loc[part["system_key"].astype(str).eq(str(b["system"]))]
             out.append(L(
-                f"`{t.task_id}`：{num(group['predicted'].median())} {t.unit} 付近の帯は 1 つの合金系 {b['system']}"
-                f"（テスト {b['n_test']} 件中 {b['largest']} 件）で、開発側に同じ組成はない。このタスクは CV だけで読む。",
-                f"`{t.task_id}`: the band near {num(group['predicted'].median())} {t.unit} is one alloy system, "
-                f"{b['system']} ({b['largest']} of {b['n_test']} test records), a composition never seen in development; "
-                "this task is read from CV only."))
+                f"`{t.task_id}`：{num(group['predicted'].median())} {t.unit} 付近の帯は {b['system']}"
+                f"（テスト {b['n_test']} 件中 {b['largest']} 件）で、CV だけで読む。",
+                f"`{t.task_id}`: the band near {num(group['predicted'].median())} {t.unit} is {b['system']} "
+                f"({b['largest']} of {b['n_test']} test records), read from CV only."))
         if ((t.info or {}).get("base_rule") or {}).get("rule") == "physics_rom_e" and "base_y" in part:
             low = part.loc[part["actual"].astype(float) < FAR_BELOW_BASE * part["base_y"].astype(float)]
             if len(low):
                 out.append(L(
-                    f"`{t.task_id}`：実測 {num(low['actual'].min())}–{num(low['actual'].max())} {t.unit}、予測 "
-                    f"{num(low['predicted'].median())} 付近の {len(low)} 点は、混合則の値の半分より低く記録されている"
-                    "（著者の読みを参照）。",
-                    f"`{t.task_id}`: the {len(low)} points measured at {num(low['actual'].min())}–"
-                    f"{num(low['actual'].max())} {t.unit} and predicted near {num(low['predicted'].median())} are recorded "
-                    "below half the rule-of-mixtures modulus (see the author's reading)."))
+                    f"`{t.task_id}`：{len(low)} 点（実測 {num(low['actual'].min())}–{num(low['actual'].max())} {t.unit}）は"
+                    "混合則の値の半分より低く記録されている。",
+                    f"`{t.task_id}`: {len(low)} points ({num(low['actual'].min())}–{num(low['actual'].max())} {t.unit}) "
+                    "are recorded below half the rule-of-mixtures modulus."))
         if r.get("key") == "indicative":
             both = table.loc[table["task_id"].eq(t.task_id)]
             pred = both["predicted"].astype(float).quantile([0.05, 0.95]).to_numpy()
             act = both["actual"].astype(float).quantile([0.05, 0.95]).to_numpy()
             if (pred[1] - pred[0]) < SQUEEZED_BELOW * (act[1] - act[0]):
                 out.append(L(
-                    f"`{t.task_id}`：予測は {num(pred[0])}–{num(pred[1])} {t.unit} に押し込まれ、実測は "
-                    f"{num(act[0])}–{num(act[1])}（いずれも 5–95 パーセンタイル）に広がる。",
-                    f"`{t.task_id}`: predictions are squeezed into {num(pred[0])}–{num(pred[1])} {t.unit} while measured "
-                    f"values span {num(act[0])}–{num(act[1])} (5th–95th percentiles)."))
+                    f"`{t.task_id}`：予測は {num(pred[0])}–{num(pred[1])} {t.unit}、実測は {num(act[0])}–{num(act[1])}"
+                    "（5–95 パーセンタイル）。",
+                    f"`{t.task_id}`: predictions span {num(pred[0])}–{num(pred[1])} {t.unit}, measurements "
+                    f"{num(act[0])}–{num(act[1])} (5th–95th percentiles)."))
     return out
 
 
@@ -387,34 +367,15 @@ def readme_figures_block(results: Results, figures: Mapping[str, Sequence[str]])
 
 
 def split_caption(results: Results) -> str:
-    """Caption of the split figure, numbers from the recorded ratios."""
-    random, doi, strict = (split_ratios(results, m) for m in ("random", "doi", "comp_key+doi"))
-    if not random:
+    """Caption of the split figure; the recorded ratios are in Finding 1 and reports/summary.md."""
+    if not split_ratios(results, "random"):
         return L("分割方式の感度は計算していない（`split_sensitivity: false`）。",
                  "Split sensitivity was not computed (`split_sensitivity: false`).")
-    ordered = L("、", ", ").join(f"`{k}` {dec(v)}" for k, v in sorted(random.items(), key=lambda kv: kv[1]))
-    low, high = dec(min(random.values())), dec(max(random.values()))
-    text = L("選定に使った組成グループ CV に対する、各分割方式の CV MAE の比（縦線が 1.0）。同じ組成のレコードを学習と検証の"
-             f"両方に置くランダム KFold は {low}–{high} 倍（{ordered}）：漏れによる楽観の大きさはタスクによって違う。",
-             "CV MAE of each alternative split divided by that of the composition-grouped CV used for selection "
-             "(line at 1.0). Random KFold, which lets records of one composition sit on both sides, gives "
-             f"{low}–{high}× ({ordered}): the leak flatters some tasks and hardly others.")
-    parts = []
-    if doi:
-        above = sum(v > 1 for v in doi.values())
-        parts.append(L(f"文献単位（`doi`）では {dec(min(doi.values()))}–{dec(max(doi.values()))} 倍（{above}/{len(doi)} タスクで 1 超）",
-                       f"by publication (`doi`) {dec(min(doi.values()))}–{dec(max(doi.values()))}× "
-                       f"({above} of {len(doi)} tasks above 1)"))
-    if strict:
-        above = sum(v > 1 for v in strict.values())
-        parts.append(L(f"組成と文献の両方（`comp_key+doi`）では {dec(min(strict.values()))}–{dec(max(strict.values()))} 倍"
-                       f"（{above}/{len(strict)}）",
-                       f"by composition and publication (`comp_key+doi`) {dec(min(strict.values()))}–"
-                       f"{dec(max(strict.values()))}× ({above} of {len(strict)})"))
-    if parts:
-        text += L("見たことのない文献の合金は予測が難しい：" + "；".join(parts) + "。",
-                  " Alloys from unseen publications are harder: grouping " + "; ".join(parts) + ".")
-    return text + L("ランダム KFold は反例で、選定には使わない。", " Random KFold is a counterexample only, never used for selection.")
+    return L("選定に使った組成グループ CV に対する各分割方式の CV MAE の比（縦線が 1.0）。同じ組成のレコードを両側に置く"
+             "ランダム KFold は反例で、選定には使わない。",
+             "CV MAE of each split divided by that of the composition-grouped CV used for selection (line at 1.0); "
+             "random KFold, which puts records of one composition on both sides, is a counterexample, never used for "
+             "selection.")
 
 
 def readme_learned_block(results: Results) -> str:
@@ -433,17 +394,17 @@ def readme_learned_block(results: Results) -> str:
         rows.append({"task": f"`{t.task_id}`", "families": families, "matched": matched})
     evaluation = README_REPORT["03_evaluation"]
     lines = [
-        L(f"開発側の {first['n_folds']} フォールドでの置換重要度（族を先に読む）と、最終モデルの ALE による効きの向き。"
-          "向きが結果を読む前に文献から書き出しておいた予想と一致するときだけ、物理的な理由を示す。",
-          f"Permutation importance on the {first['n_folds']} development folds (families first) and effect directions "
-          "(ALE) of the final model; a physical reason is given only where the direction matches the effect expected "
-          "from the literature, written down before the results were read."),
+        L(f"開発側 {first['n_folds']} フォールドの置換重要度（族を先に読む）と最終モデルの ALE の向き。理由は、向きが結果を読む前に"
+          "書いた仮説の一覧と一致するときだけ示す。",
+          f"Permutation importance on the {first['n_folds']} development folds (families first) and ALE directions of the "
+          "final model; a reason is given only where the direction matches the hypothesis library written before the "
+          "results were read."),
         "",
         md_table(rows, LEARNED_COLUMNS),
         "",
-        hy.CLOSING[lang] + L(f"値・残りの列・SHAP による照合・タスクごとの注意：[{evaluation}]({evaluation})（英語）。",
-                             f" Values, the remaining columns, the SHAP cross-check and the caveats per task: "
-                             f"[{evaluation}]({evaluation})."),
+        L(f"理由は仮説で、結論ではない。値・残りの列・SHAP による照合・注意：[{evaluation}]({evaluation})（英語）。",
+          f"Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-check and caveats: "
+          f"[{evaluation}]({evaluation})."),
     ]
     keys = list(dict.fromkeys(k for t in ready for k in hy.cited_keys(
         t.task_id, t.evaluation["importance"], t.table("feature_effects"), max_matched=LEARNED_MAX_MATCHED)))
@@ -455,9 +416,9 @@ def readme_learned_block(results: Results) -> str:
 
 LEARNED_MAX_MATCHED = 3
 LEARNED_COLUMNS = (
-    ("task", ("タスク", "Task")), ("families", ("効いている列の族（大きい順）", "Column families that matter, largest first")),
-    ("matched", ("上位の列とその効き方（予想どおりの向きなら考えられる理由）",
-                 "Top columns and their effect (with a possible reason where the direction is as expected)")),
+    ("task", ("タスク", "Task")), ("families", ("効いている列の族（大きい順）", "Column families, largest first")),
+    ("matched", ("上位の列と効き方（予想どおりの向きなら考えられる理由）",
+                 "Top columns and effect (possible reason where the direction is as expected)")),
 )
 
 
@@ -467,18 +428,17 @@ LEARNED_COLUMNS = (
 LITERATURE = (
     {
         "task": "hv", "cite": "Berry et al. 2024", "doi": "10.1002/adem.202302064",
-        "data": ("Gorsse らの集成、370 合金。欠けた硬さは可能なら耐力から換算し、残りはデータセットの平均値で埋めた",
-                 "Gorsse et al. compilation, 370 alloys; missing hardness converted from yield strength where "
-                 "possible, the rest set to the dataset mean"),
+        "data": ("Gorsse らの集成、370 合金（欠けた硬さは耐力からの換算か平均値）",
+                 "Gorsse et al. compilation, 370 alloys (missing hardness converted or set to the mean)"),
         "validation": ("ランダム 5 分割 CV", "random 5-fold CV"),
         "reported": ("ランダムフォレスト：MAE 66.1 HV、R² 0.74", "random forest: MAE 66.1 HV, R² 0.74"),
     },
     {
         "task": "ys", "cite": "Giles et al. 2022", "doi": "10.1038/s41524-022-00926-0",
-        "data": ("Couzinié らの高融点合金、圧縮のみ：試験温度の違う 284 個の耐力",
-                 "Couzinié et al. refractory alloys, compression only: 284 yield strengths across test temperatures"),
-        "validation": ("ランダム 5 分割 CV を 1,000 回反復。記述子とハイパーパラメータは同じ CV で選んだ",
-                       "random 5-fold CV repeated 1,000×; descriptors and hyperparameters chosen on the same CV"),
+        "data": ("Couzinié らの高融点合金、圧縮の耐力 284 件",
+                 "Couzinié et al. refractory alloys, 284 compression yield strengths"),
+        "validation": ("ランダム 5 分割 CV ×1,000（記述子と設定も同じ CV で選択）",
+                       "random 5-fold CV ×1,000, also used to choose descriptors and settings"),
         "reported": ("ランダムフォレスト：MAE 118 MPa、R² 0.895", "random forest: MAE 118 MPa, R² 0.895"),
         "subset": ("test_type", "C", ("圧縮のレコードだけ", "compression records only")),
     },
@@ -487,7 +447,7 @@ LEAK_FLATTERS_BELOW = 0.95   # random-KFold / grouped CV MAE below this reads as
 LITERATURE_COLUMNS = (
     ("study", ("文献", "Study")), ("data", ("データ", "Data")), ("validation", ("検証", "Validation")),
     ("reported", ("報告値", "Reported")),
-    ("ours", ("本プロジェクト、同じ物性（組成グループ CV）", "This project, same property (composition-grouped CV)")),
+    ("ours", ("本プロジェクト（組成グループ CV）", "This project (composition-grouped CV)")),
 )
 
 
@@ -521,10 +481,8 @@ def readme_literature_block(results: Results) -> str:
                 column, value, label = ref["subset"]
                 sub = _oof_subset_mae(results, t.task_id, column, value)
                 if sub is not None:
-                    ours += sep + L(f"{tx(label)}：MAE {num(sub[0])} {t.unit}（折外予測 {integer(sub[1])} 件）",
-                                    f"{tx(label)}: MAE {num(sub[0])} {t.unit} ({integer(sub[1])} out-of-fold predictions)")
-            if t.task_id in random:
-                ours += sep + L(f"ランダム KFold ×{dec(random[t.task_id])}", f"random KFold ×{dec(random[t.task_id])}")
+                    ours += sep + L(f"{tx(label)}：MAE {num(sub[0])} {t.unit}（{integer(sub[1])} 件）",
+                                    f"{tx(label)}: MAE {num(sub[0])} {t.unit} ({integer(sub[1])} records)")
         rows.append({"study": f"[{ref['cite']}](https://doi.org/{ref['doi']})", "data": tx(ref["data"]),
                      "validation": tx(ref["validation"]), "reported": tx(ref["reported"]), "ours": ours})
     lines = [md_table(rows, LITERATURE_COLUMNS), ""]
@@ -538,11 +496,11 @@ def readme_literature_block(results: Results) -> str:
             L(f"{optimistic} では楽観的", f"optimistic for {optimistic}") if optimistic else "",
             L(f"{fair} ではほぼ公平", f"close to fair for {fair}") if fair else ""]))
         lines.append(L(
-            f"データ・範囲・分割が違うので順位づけではなく文脈である。このデータでは、ランダムな分割の誤差は組成グループ CV の "
-            f"{flatter} 倍（文献のランダム分割の誤差は {verdict}）、文献ごと保留すると {harder} 倍になる（図 1）。",
-            f"Data, scope and splits differ, so this is context, not a ranking: on this data a random split gives {flatter} "
-            f"of the composition-grouped CV error (so a published random-split error is {verdict}), and holding out whole "
-            f"publications, which neither study did, gives {harder} (Figure 1)."))
+            f"データ・範囲・分割が違うので順位づけではなく文脈である。ここではランダムな分割の誤差は組成グループ CV の "
+            f"{flatter} 倍（文献の値は{verdict}）、文献ごと保留すると {harder} 倍。",
+            f"Data, scope and splits differ, so this is context, not a ranking. Here a random split gives {flatter} of the "
+            f"grouped-CV error, so published random-split errors are {verdict}; holding out whole publications gives "
+            f"{harder}."))
     return "\n".join(lines)
 
 

@@ -277,14 +277,14 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     for part in ("(226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds)",
                  "always testing the GP's highest prediction found 9.33 targets on average, random selection 2.80 "
                  "and the highest-Al-first rule 6.40.",
-                 "Counted by distinct source publications, the lead over the Al rule shrinks to 1.0 publication or "
-                 "less (GP mean 6.13, GP + qLogNEI 4.97, Al-first rule 5.10, of 8)",
-                 "the Al rule reached the hardest alloy of the pool first (1183 HV by experiment 19 in the median "
-                 "seed; the surrogates' median best stayed at 1084 HV)",
-                 "qLogNEI's exploration added nothing over the plain ranking (8.50 targets)",
-                 "figures/readme/fig3_selection_simulation.png", "reports/05_bo.md"):
+                 "By source publication the lead over the Al rule shrinks to 1.0 or less (GP mean 6.13, Al-first "
+                 "rule 5.10, of 8), in the median seed only the Al rule reached the hardest alloy (1183 HV, by "
+                 "experiment 19), and qLogNEI's exploration added nothing over the plain ranking (8.50 targets), so "
+                 "this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure]("
+                 "figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).",):
         assert part in text
     assert "post-hoc" not in text and "review" not in text
+    assert text.count(". ") == 1 and text.endswith("))."), "two sentences after the headline, links inside the last"
     with rp.readme_language("ja"):
         ja = readme_bo_finding(results)
         assert ja.startswith("- **発見 3：") and "9.33 個" in ja and "事後" not in ja

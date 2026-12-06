@@ -7,7 +7,7 @@ Predicts six mechanical properties of multi-principal element alloys from compos
 ## Findings
 
 - **Finding 1: the split decides what you believe.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
-- **Finding 2: hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions and keep the ranking (test Spearman ρ RHO_HV and RHO_YS); high-temperature yield strength does too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
+- **Finding 2: hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions and keep the ranking (test Spearman ρ 0.88 and 0.87); high-temperature yield strength does too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
 <!-- bo_finding:start -->
 - **Finding 3: A GP surrogate pays off here; exploration is not shown.** In a retrospective simulation on cast-alloy hardness (226 literature compositions, the top 5% as targets), a GP surrogate found on average 8.50 targets within 50 experiments with qLogNEI and 9.33 by always picking the highest prediction, against 2.80 for random selection; paired by seed (30 seeds), GP + qLogNEI found more than random selection for 30. Of the domain rules added after the results had been seen, the Al-first rule found 6.40, and GP + qLogNEI found more than it for 28 seeds; the low-VEC rule found 0.73, fewer than random selection, so it is no real comparison ([Limitations](#limitations)). Exploration added nothing on top: picking the highest prediction found more than qLogNEI for 17 seeds and fewer for 6 ([Figure 4](#4-retrospective-bayesian-optimization)). A check added after the results had been seen: an untuned Extra Trees, refitted at each step and picking its highest prediction, found 7.17 against 9.33 for the GP mean; the GP mean found more for 26 seeds and fewer for 2, so the gain is specific to the GP. A second check: the 12 targets come from 8 publications: GP + qLogNEI found targets in 4.97 of them on average, random selection in 2.50, and GP + qLogNEI reached more than random selection for 28 seeds, so its advantage reaches beyond neighbours from the same publication. Added after these results had been seen: GP + qLogNEI reached fewer target publications (4.97 on average) than GP mean 6.13, Extra Trees mean (post-hoc) 5.50, Al-first rule (post-hoc) 5.10, so this verdict compares it with random selection only.
 <!-- bo_finding:end -->
@@ -82,9 +82,9 @@ All reasons are hypotheses, not conclusions; testing them would need phase or mi
 
 **Author's reading:**
 
-- **Act on first: a small closed loop on cast hardness that tests the GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and an arc-melted button can be Vickers-tested within a day. The simulation does not show that the GP beats a metallurgist's rule: it found more targets, mostly neighbours from the same papers, and the Al rule reached the hardest alloys first. A first round of about ten alloys, half picked by the GP's highest prediction and half by the Al rule, would settle exactly that in about a week of melting and indentation.
-- **Test next: what VEC and Δχ stand for in hardness.** VEC ranks first but acts non-monotonically: the median hardness of cast alloys peaks at VEC 6–7 (655 HV), mostly 3d-transition-metal alloys recorded as BCC/B2 with Laves or other secondary phases, against 396 HV at VEC ≤ 5 (mainly BCC refractory alloys) and 231 HV above 8 (FCC wherever a single phase is recorded); an observation from the recorded phases, made after the results and not in the hypothesis library. Δχ, VEC and δ move together across the literature alloys, so alloy pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would tell whether hardness tracks ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
-- **The largest errors point at the data.** Tensile strength: Al0.3CoCrFeNi appears in cast, annealed and cold-rolled-and-annealed states that one processing label covers, so grain size and ageing conditions are the inputs to add first. Young's modulus: a Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope taken without an extensometer), and the hardest hardness record, Al1Co1Cr1Ni1 at 1183 HV labelled as cast, is to be checked against its paper. These records stay as published because the test set was fixed before any result was read ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
+- **Act on first: a small closed loop on cast hardness, GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and an arc-melted button can be Vickers-tested within a day. The simulation does not show that the GP beats a metallurgist's rule: it found more targets, mostly neighbours from the same papers, while the Al rule reached the hardest alloy first. About ten alloys, half picked by the GP and half by the Al rule, would settle that in a week of melting and indentation.
+- **Test next: what VEC and Δχ stand for in hardness.** VEC ranks first but acts non-monotonically: median cast hardness peaks at VEC 6–7 (655 HV, 3d-transition-metal alloys recorded mostly as BCC/B2, some with Laves or other secondary phases), against 396 HV at VEC ≤ 5 (mainly BCC refractory alloys) and 231 HV above 8 (FCC where a single phase is recorded), an observation from the recorded phases made after the results, not in the hypothesis library. Δχ, VEC and δ move together across these alloys, so pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would tell whether hardness tracks ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
+- **The largest errors point at the data.** Al0.3CoCrFeNi appears cast, annealed and cold-rolled-and-annealed under one processing label, so grain size and ageing are the first inputs to add for tensile strength. A Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope without an extensometer), and the hardest record, Al1Co1Cr1Ni1 at 1183 HV labelled as cast, is to be checked against its paper. These records stay as published because the test set was fixed before any result was read ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
 
 ## Compared with published work
 
@@ -99,9 +99,9 @@ Data, scope and splits differ, so this is context, not a ranking. Random folds p
 
 ## Limitations
 
-- **Literature data:** systematic differences between laboratories; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate, and test type tracks the family.
-- **Internal hold-out only:** the test set comes from the same dataset, and the input-coverage status of a prediction is a risk flag, not a confidence level.
-- **Retrospective selection:** the simulation chooses among alloys already reported, a small and selectively reported pool, for one property and processing route; its targets cluster in a few publications.
+- **Literature data:** lab-to-lab differences; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate.
+- **Internal hold-out only:** the test set comes from the same dataset; a prediction's input-coverage status is a risk flag, not a confidence level.
+- **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
 <!-- limitations:start -->
 - **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, by the same rule for every task. Group sizes are uneven, so one group can dominate a small test set. `e_exp` has 45 development / 64 test records, and its largest composition group (Hf-Nb-Ta-Ti-Zr, 52 records) fell into the test set, 81.2% of it: the test R² there describes that group more than the property, so read `e_exp` from the grouped CV. The split was fixed before any model was trained and is left as drawn; a later protocol version will draw the hold-out stratified by group size.
 - **Indicative (post-hoc reading).** `uts_t` beats its baseline, but its test MAE (218 MPa) is only +13.4% better than the strongest control (mean, 252 MPa), short of 20%; and its CV R² (0.18) is below 0.3: treat its predictions as indicative only. This does not change the check.
@@ -110,37 +110,21 @@ Data, scope and splits differ, so this is context, not a ranking. Random folds p
 
 ## Quick start
 
-Python 3.11 or newer, from the repository root; CSV mode, the default, needs no database.
+Python 3.11 or newer, from the repository root (CSV mode, no database needed):
 
 ```bash
 pip install -r requirements-bo.txt -r requirements-dev.txt && pip install -e ".[bo]"
 python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp     # smoke test, a few minutes
-python -m mpeaml.run_all --notebooks                                  # full pipeline, hours (train dominates)
+python -m mpeaml.run_all --notebooks                                  # full pipeline, about 2 hours
 python -m mpeaml.predict --input examples/new_alloys.csv              # predictions with input-coverage status
 ```
 
-Without local Python: `docker compose build && docker compose run --rm app` (fast pipeline in Docker, the environment of the committed results). Numbers of the GP strategies can differ in the last digits across platforms. Tests, PostgreSQL mode and how committed results are produced: [docs/development.md](docs/development.md); why each rule exists: [docs/design_decisions.md](docs/design_decisions.md).
+Docker, the environment of the committed results: `docker compose build && docker compose run --rm app`. BO numbers can differ in the last digits across platforms. Tests, PostgreSQL mode and how results are produced: [docs/development.md](docs/development.md); why each rule exists: [docs/design_decisions.md](docs/design_decisions.md).
 
 ## How this was built
 
-I defined the question, the validation protocol and the hypothesis library, and wrote the specification the code follows; the code was written with an AI coding assistant (Claude Code), and I checked it, ran the pipeline and verified the outputs. I also used the assistant as a critical reviewer of the results and the README; which criticism to act on was my decision, and every change made after results had been seen is logged with that fact ([docs/audit.md](docs/audit.md)). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results for every later addition, but not for the original protocol.
+I defined the question, the validation protocol and the hypothesis library and wrote the specification; the code was written with an AI coding assistant (Claude Code), and I checked it, ran the pipeline and verified the outputs. I also asked the assistant to criticize the results and this README; which criticism to act on was my decision, and every change made after results had been seen is logged as such ([docs/audit.md](docs/audit.md)). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results for later additions, not for the original protocol.
 
-## Data and license
+## Data, license and citation
 
-- **Data:** Borg, C. K. H. et al. *Expanded dataset of mechanical properties and observed phases of multi-principal element alloys.* Scientific Data 7, 430 (2020). https://doi.org/10.1038/s41597-020-00768-9
-- **Source and license:** `MPEA_dataset.csv` from [CitrineInformatics/MPEA_dataset](https://github.com/CitrineInformatics/MPEA_dataset), Apache-2.0, pinned to commit `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e` and verified by sha256. The data is not redistributed here; `python -m mpeaml.fetch` downloads it.
-- **Code:** MIT (see [LICENSE](LICENSE)). Reports, figures and model cards are derived from the data and cite the source.
-
-## Citation
-
-Please cite the dataset paper above when you use the data. To cite this repository:
-
-```bibtex
-@misc{mpeaml,
-  title        = {MPEA Property ML: leakage-aware small-data modeling of mechanical properties of multi-principal element alloys},
-  author       = {Wang, Guan},
-  year         = {2026},
-  howpublished = {GitHub repository},
-  url          = {https://github.com/wangguan358-a11y/mpea-property-ml}
-}
-```
+Data: Borg, C. K. H. et al. *Expanded dataset of mechanical properties and observed phases of multi-principal element alloys.* Scientific Data 7, 430 (2020), https://doi.org/10.1038/s41597-020-00768-9. `python -m mpeaml.fetch` downloads `MPEA_dataset.csv` from [CitrineInformatics/MPEA_dataset](https://github.com/CitrineInformatics/MPEA_dataset) (Apache-2.0) at a pinned commit and checks its sha256; the data is not redistributed here. Code: MIT ([LICENSE](LICENSE)); reports, figures and model cards are derived from the data and cite it. Please cite the dataset paper when you use the data, and this repository as in [CITATION.cff](CITATION.cff).
