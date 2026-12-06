@@ -110,16 +110,16 @@ Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 
 
 The committed results (`07c4655`) were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`), run under Docker Desktop on Windows 11 (WSL2) with 16 CPUs; [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit.
 
-The same image does not give bit-identical numbers on every machine. The production config was run twice in images with the same pins, on a 4-core Linux machine (`8ac5888`) and on the 16-CPU machine above (`07c4655`). The selected models, their CV and test metrics, the task fingerprints and the README results table were identical. These differed:
+The same image does not give bit-identical numbers on every machine. The production config was run twice in images with the same pins, on a 4-core Linux machine (`8ac5888`) and on the 16-CPU machine above (`07c4655`); the CPU counts are recorded in the messages of these commits, not in environment.json. The selected models, their CV and test metrics, the task fingerprints and the README results table were identical. These differed:
 
 - **GP strategies of the candidate-selection simulation**, in intermediate values: for example the GP mean reached 6.13 and 6.17 target publications on average. The numbers of targets found were the same (GP mean 9.37, GP + qLogNEI 8.43).
-- **Tuned LightGBM**, which is not selected for any task, in its nested-CV score (`hv` MAE 80.83 and 80.82, `ys_ht` 129.6 and 133.6).
+- **Tuned LightGBM**, which is not selected for any task, in its nested-CV score (`hv` MAE 80.83 and 80.82, `ys_ht` 129.6 and 133.6; shown in the output of [notebooks/02_model_selection.ipynb](../notebooks/02_model_selection.ipynb) of each commit).
 - **`stability_grade` of `hv`**: `relatively_stable` in every earlier results commit, `intermediate` in `07c4655`. The grade splits all candidates of a task into thirds by the SD and the worst value of their fold MAE, so a change in a candidate that was not selected can move the grade of the selected one. It is descriptive and not part of any rule.
-- A correlation in `data/processed/quality_report.json`, in the 16th digit.
+- A correlation in `data/processed/quality_report.json`, in the 16th digit. The file is git-ignored and the notebook rounds the value, so this is recorded only in the message of `07c4655`.
 
 The cause of these differences was not investigated. Between Windows and Linux the GP strategies differ more (the GP mean found 9.33 and GP + qLogNEI 8.50 targets on average on Windows, 9.37 and 8.43 in Docker), because the GP fits in torch round differently.
 
-Results committed up to `f63b637` were made natively on Windows 11; their environment is recorded in the messages of their commits (`b6ed259`, `4ee5dd0`, `f63b637`). `8ac5888` is the first results commit made in the Docker image.
+Results committed from `b6ed259` to `f63b637` were made natively on Windows 11; their environment is recorded in the messages of those commits (`b6ed259`, `4ee5dd0`, `f63b637`). The platform of the first results commit, `188011e` (run `20261201T212711Z`), is not recorded. `8ac5888` is the first results commit made in the Docker image.
 
 ### spec_version
 
