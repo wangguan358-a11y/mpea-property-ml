@@ -94,13 +94,17 @@ Numeric settings live in `configs/default.yaml` (production) and `configs/fast.y
    export MPEAML_CODE_COMMIT=$(git rev-parse HEAD)
    docker compose build
    docker compose run --rm app python -m mpeaml.run_all
+   ```
+4. Copy the run-time folders of the container to the checkout (`cp -r docker-out/{data,runs,models,predictions} .`), then write the reports and the README on the host: `python -m mpeaml.report --update-readme`. It refuses when the code commit is unrecorded or the git working tree has any uncommitted or untracked file (git-ignored folders such as `runs/` excepted), so run it before anything else is written into the checkout. The README, reports and model cards then name the commit that produced them; the results name the commit the image was built from.
+5. Only then execute the notebooks and record the environment of the image:
+   ```bash
+   python -m jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb
    docker compose run --rm app python -m mpeaml.environment \
        --image-id "$(docker image inspect -f '{{.Id}}' mpeaml:local)" > reports/environment.json
    ```
-4. Copy the run-time folders of the container to the checkout (`cp -r docker-out/{data,runs,models,predictions} .`), then write the reports, the README and the notebooks on the host: `python -m mpeaml.report --update-readme`, then `python -m jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb`. `report --update-readme` refuses to write the README when the code commit is unrecorded or the working tree has uncommitted changes under `src/`, `configs/` or `db/`, so the README, reports and model cards always name the commit that produced them; the results name the commit the image was built from.
-5. Commit the regenerated `README.md`, `README-日本語.md`, `reports/` (with `environment.json`), `figures/` and `notebooks/`.
+6. Commit the regenerated `README.md`, `README-日本語.md`, `reports/` (with `environment.json`), `figures/` and `notebooks/`.
 
-Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 and 4 in one go.
+Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 to 5 in one go, except `reports/environment.json`, which records the Docker image of the committed results.
 
 ### Environment of the committed results
 
