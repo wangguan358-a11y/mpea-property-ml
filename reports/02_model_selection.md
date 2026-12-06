@@ -2,17 +2,17 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `37e15ca3694eecaf0b3246418f4b94b08d806ff6`
+- code_commit (code that made the results): `74f5bb4aec9b5540741be4bc224c841bfd695b49`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Results created (UTC): 2026-12-06T04:18:31+00:00 to 2026-12-06T05:32:26+00:00
-- Report created (UTC): 2026-12-06T06:10:33+00:00 (code_commit `563a6024fabedd6190c8e49f6d968a6ccb9302b8`)
+- Results created (UTC): 2026-12-06T12:43:44+00:00 to 2026-12-06T13:46:18+00:00
+- Report created (UTC): 2026-12-06T14:08:11+00:00 (code_commit `74f5bb4aec9b5540741be4bc224c841bfd695b49`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Unified metrics and selection
 
 | task_id | floor_control | n_dev_records | n_dev_groups | selected | cv_mae ± sd | worst_fold_mae | cv_r2 ± sd | oof_r2 | floor_mae | improvement_vs_floor_pct | beat_floor_rate | stability_grade | selection_agreement | status |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `hv` | Mean | 289 | 228 | Extra Trees (direct, engineered) | 72.0 ± 14.0 | 105 | 0.70 ± 0.09 | 0.70 | 161 | +55.3% | 1.00 | relatively_stable | 1.00 (5 sets) | `model_selected` |
+| `hv` | Mean | 289 | 228 | Extra Trees (direct, engineered) | 72.0 ± 14.0 | 105 | 0.70 ± 0.09 | 0.70 | 161 | +55.3% | 1.00 | intermediate | 1.00 (5 sets) | `model_selected` |
 | `ys` | Mean | 841 | 310 | Extra Trees (direct, original) | 230 ± 30.5 | 297 | 0.69 ± 0.06 | 0.70 | 484 | +52.6% | 1.00 | intermediate | 0.80 (5 sets) | `model_selected` |
 | `uts_t` | Mean | 249 | 78 | GP (direct, original) | 223 ± 27.2 | 267 | 0.18 ± 0.15 | 0.21 | 258 | +13.6% | 0.96 | relatively_stable | 0.80 (5 sets) | `model_selected` |
 | `elong_t` | Mean | 245 | 66 | LightGBM untuned (direct, engineered) | 16.8 ± 3.11 | 20.8 | 0.16 ± 0.24 | 0.25 | 21.3 | +21.1% | 0.88 | relatively_stable | 0.20 (5 sets) | `model_selected` |

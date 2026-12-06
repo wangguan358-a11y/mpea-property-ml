@@ -2,11 +2,11 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `37e15ca3694eecaf0b3246418f4b94b08d806ff6`
+- code_commit (code that made the results): `74f5bb4aec9b5540741be4bc224c841bfd695b49`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (posthoc): `20261206T060142Z`
-- Results created (UTC): 2026-12-06T06:01:42+00:00
-- Report created (UTC): 2026-12-06T06:10:33+00:00 (code_commit `563a6024fabedd6190c8e49f6d968a6ccb9302b8`)
+- run_id (posthoc): `20261206T140627Z`
+- Results created (UTC): 2026-12-06T14:06:27+00:00
+- Report created (UTC): 2026-12-06T14:08:11+00:00 (code_commit `74f5bb4aec9b5540741be4bc224c841bfd695b49`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 > Added on 2026-12-05, with every result of reports 01–05 already seen. The rules were written into the code and `docs/design_decisions.md` (Post-hoc additions) before these results were produced. Nothing here changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library, and the test set is not used to choose anything. Every addition, with the commit that fixed its rule and the commit of its results, is listed in [docs/audit.md](../docs/audit.md).
@@ -102,7 +102,7 @@ The hold-out takes a fifth of the composition groups, not of the records, by one
 
 Added later the same day, with every result above already seen; the rule was written into the code and `docs/design_decisions.md` first. `et_mean` refits the untuned Extra Trees of `modeling.et_params` at each step on the revealed candidates (random_state = the GP fit seed of the step) and picks the highest prediction, from the same initial designs as the other strategies. Reading: the gain is called specific to the GP only if `gp_mean` found more targets than `et_mean` for more than half of the seeds. Full tables: `reports/05_bo.md`.
 
-- Surrogate (post-hoc): Extra Trees mean (exploitation only, post-hoc) found 7.17 targets on average in 50 experiments, against 9.37 for GP mean (exploitation only), the same greedy pick with the GP. By seed, the GP mean found more for 26, the same for 2 and fewer for 2 (mean of Extra Trees minus GP mean -2.20). The GP mean found more for a majority of seeds, so the gain is specific to the GP.
+- Surrogate (post-hoc): Extra Trees mean (exploitation only, post-hoc) found 7.17 targets on average in 50 experiments, against 9.37 for GP mean (exploitation only), the same greedy pick with the GP. By seed, the GP mean found more for 27, the same for 1 and fewer for 2 (mean of Extra Trees minus GP mean -2.20). The GP mean found more for a majority of seeds, so the gain is specific to the GP.
 
 ## 7. Target publications found in the BO simulation (second round)
 
@@ -111,7 +111,7 @@ Target publications: the DOIs of the target candidates. Per strategy and seed, a
 | strategy | targets found (mean) | target publications found (mean) | follow-ups (mean) | publications, paired with random d>0 / =0 / <0 |
 |---|---|---|---|---|
 | random selection (baseline) | 2.80 | 2.50 | 0.23 | — |
-| GP mean (exploitation only) | 9.37 | 6.13 | 3.17 | 29 / 1 / 0 |
+| GP mean (exploitation only) | 9.37 | 6.17 | 3.13 | 29 / 1 / 0 |
 | GP + qLogNEI (Bayesian optimization) | 8.43 | 4.93 | 3.43 | 28 / 2 / 0 |
 | rule: highest Al first (post-hoc) | 6.40 | 5.10 | 1.23 | 30 / 0 / 0 |
 | rule: lowest VEC first (post-hoc) | 0.73 | 0.67 | 0.00 | 0 / 4 / 26 |

@@ -2,11 +2,11 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `37e15ca3694eecaf0b3246418f4b94b08d806ff6`
+- code_commit (code that made the results): `74f5bb4aec9b5540741be4bc224c841bfd695b49`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (evaluate): `20261206T053231Z`
-- Results created (UTC): 2026-12-06T05:32:31+00:00
-- Report created (UTC): 2026-12-06T06:10:33+00:00 (code_commit `563a6024fabedd6190c8e49f6d968a6ccb9302b8`)
+- run_id (evaluate): `20261206T134624Z`
+- Results created (UTC): 2026-12-06T13:46:24+00:00
+- Report created (UTC): 2026-12-06T14:08:11+00:00 (code_commit `74f5bb4aec9b5540741be4bc224c841bfd695b49`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## All steps at a glance
@@ -62,12 +62,12 @@ Each display notebook first checks this table against the files in `runs/` (`tas
 
 | task_id | task_fingerprint | run_id | config |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261206T053231Z` | `default` |
-| `ys` | `2d4e2a41dc62f62b05cd3ae00ea7e50e759a11aec1305a966ac0c8aa2735f1d1` | `20261206T053231Z` | `default` |
-| `uts_t` | `18087cd9b0d6ddf6ea892c282864920830977d464b54eada93f026b4b86e48e3` | `20261206T053231Z` | `default` |
-| `elong_t` | `516a90aeb3716b0b91140fb927323ad519f0c9bf0cf2bc9c85f92ce1258edcb1` | `20261206T053231Z` | `default` |
-| `ys_ht` | `81fa187b98be081c9120368db9182b7033cfa5826f6bae3d258c47dad5fbc61a` | `20261206T053231Z` | `default` |
-| `e_exp` | `4579842fe7702931d27ec6658892772f77e2b1c55070c7ac0856ca8f9753a395` | `20261206T053231Z` | `default` |
+| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261206T134624Z` | `default` |
+| `ys` | `2d4e2a41dc62f62b05cd3ae00ea7e50e759a11aec1305a966ac0c8aa2735f1d1` | `20261206T134624Z` | `default` |
+| `uts_t` | `18087cd9b0d6ddf6ea892c282864920830977d464b54eada93f026b4b86e48e3` | `20261206T134624Z` | `default` |
+| `elong_t` | `516a90aeb3716b0b91140fb927323ad519f0c9bf0cf2bc9c85f92ce1258edcb1` | `20261206T134624Z` | `default` |
+| `ys_ht` | `81fa187b98be081c9120368db9182b7033cfa5826f6bae3d258c47dad5fbc61a` | `20261206T134624Z` | `default` |
+| `e_exp` | `4579842fe7702931d27ec6658892772f77e2b1c55070c7ac0856ca8f9753a395` | `20261206T134624Z` | `default` |
 
 ## Identifiers for checking (BO)
 
@@ -75,6 +75,6 @@ Notebook 05 first checks this table against `run_id` and `task_fingerprint` of `
 
 | task_id | task_fingerprint | run_id (bo) | status |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261206T053850Z` | `completed` |
+| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261206T135140Z` | `completed` |
 
 _Data source: Borg, C. K. H. et al. Expanded dataset of mechanical properties and observed phases of multi-principal element alloys. Scientific Data 7, 430 (2020). https://doi.org/10.1038/s41597-020-00768-9 (Apache-2.0)._

@@ -2,10 +2,10 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `37e15ca3694eecaf0b3246418f4b94b08d806ff6`
+- code_commit (code that made the results): `74f5bb4aec9b5540741be4bc224c841bfd695b49`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Results created (UTC): 2026-12-06T04:09:46+00:00
-- Report created (UTC): 2026-12-06T06:10:33+00:00 (code_commit `563a6024fabedd6190c8e49f6d968a6ccb9302b8`)
+- Results created (UTC): 2026-12-06T12:33:21+00:00
+- Report created (UTC): 2026-12-06T14:08:11+00:00 (code_commit `74f5bb4aec9b5540741be4bc224c841bfd695b49`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Task status
