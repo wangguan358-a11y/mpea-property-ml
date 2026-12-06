@@ -2,7 +2,13 @@
 
 **English** · [日本語](README-日本語.md) · [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-Predicts six mechanical properties of multi-principal element alloys from composition, processing route and test conditions (about 1,500 public literature records), scored only on compositions the models never saw, against the best trivial prediction. A personal project on public data, not affiliated with any employer.
+At work I build models that predict the properties of recycled-plastic formulations. That data can't be made public, so this repository reproduces the same approach on public data.
+
+The thing I most want to show is that the way you split the data for evaluation changes how good a model looks. A random split puts the same composition on both the training and the evaluation side, so the error tends to look small and understates the error you will get when predicting a new alloy. That is why everything here is scored on compositions the model has not seen.
+
+As a result, hardness and yield strength are accurate enough to screen candidates. Tensile strength and elongation, on the other hand, are hard to predict without grain size and heat-treatment information. That is my honest conclusion.
+
+The models predict six mechanical properties of multi-principal element alloys from composition, processing route and test conditions (about 1,500 public literature records) and are compared against the best trivial prediction. A personal project on public data, not affiliated with any employer.
 
 ## Findings
 
@@ -72,6 +78,13 @@ Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-c
 - **Test next: what VEC and Δχ stand for in hardness.** VEC ranks first but acts non-monotonically: median cast hardness peaks at VEC 6–7 (655 HV, 3d-transition-metal alloys recorded mostly as BCC/B2, some with Laves or other secondary phases), against 396 HV at VEC ≤ 5 (mainly BCC refractory alloys) and 231 HV above 8 (FCC where a single phase is recorded), an observation from the recorded phases made after the results, not in the hypothesis library. Δχ, VEC and δ move together across these alloys, so pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would tell whether hardness tracks ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
 - **The largest errors point at the data.** Al0.3CoCrFeNi appears cast, annealed and cold-rolled-and-annealed under one processing label, so grain size and ageing are the first inputs to add for tensile strength. A Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope without an extensometer), and the hardest record, Al1Co1Cr1Ni1 at 1183 HV labelled as cast, is to be checked against its paper. These records stay as published because the test set was fixed before any result was read ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
 
+## How this maps to formulation work
+
+- An alloy's **composition group** → a formulation's **raw-material lot**: if the same lot is in both training and evaluation, accuracy is overestimated, just as here.
+- **Processing route** (CAST / WROUGHT, …) → **extrusion and molding conditions**.
+- **Residual and ratio models** against the rule of mixtures or the room-temperature value → models that predict the **change from a reference sample** (e.g. antioxidant only).
+- The **candidate-selection simulation** → deciding **which formulation to try next** with a limited number of trial batches.
+
 ## Compared with published work
 
 <!-- literature:start -->
@@ -108,7 +121,7 @@ Docker, the environment of the committed results: `docker compose build && docke
 
 ## How this was built
 
-I defined the question, the validation protocol and the hypothesis library and wrote the specification; the code was written with an AI coding assistant (Claude Code), and I checked it, ran the pipeline and verified the outputs. I also asked the assistant to criticize the results and this README; which criticism to act on was my decision, and every change made after results had been seen is logged as such ([docs/audit.md](docs/audit.md)). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results for later additions, not for the original protocol.
+I set the problem, the validation method and the hypothesis library myself, and wrote the code together with Claude Code. I checked every output myself, and I also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results only for what I added after that.
 
 ## Data, license and citation
 
