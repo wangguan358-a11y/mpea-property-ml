@@ -1,8 +1,8 @@
 # Model card: `ys_ht` (0.2% yield strength at temperatures other than room temperature)
 
-- spec_version: `2.2` / config: `default` / run_id: `20261206T053231Z`
-- code_commit: `37e15ca3694eecaf0b3246418f4b94b08d806ff6` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-06T05:32:31+00:00
+- spec_version: `2.2` / config: `default` / run_id: `20261206T134624Z`
+- code_commit: `74f5bb4aec9b5540741be4bc224c841bfd695b49` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-06T13:46:24+00:00
 
 ## 1. Target property and unit
 
