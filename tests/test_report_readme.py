@@ -243,11 +243,21 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert ("A second check: the 12 targets come from 8 publications: GP + qLogNEI found targets in 5.20 of them on "
             "average, random selection in 2.10, and GP + qLogNEI reached more than random selection for 16 seeds, so "
             "its advantage reaches beyond neighbours from the same publication.") in text
+    assert "Added after these results" not in text          # no strategy reached more publications than qLogNEI
     assert "for 30 seeds" not in text                       # a rule below random selection is not counted as beaten
     record["strategy_summary"][4]["n_top_found_mean"] = 3.0          # the same rule above random selection
     assert "the low-VEC rule found 3.00, and GP + qLogNEI found more than it for 30 seeds" in readme_bo_finding(results)
     with rp.readme_language("ja"):
         assert "発見 3" in readme_bo_finding(results) and "9.33 個" in readme_bo_finding(results)
+    record["publications"]["strategies"] += [{"strategy": "gp_mean", "publications_found_mean": 6.133},
+                                             {"strategy": "rule_al", "publications_found_mean": 5.1},
+                                             {"strategy": "et_mean", "publications_found_mean": 5.5},
+                                             {"strategy": "rule_low_vec", "publications_found_mean": 0.667}]
+    assert (" Added after these results had been seen: GP + qLogNEI reached fewer target publications (5.20 on "
+            "average) than GP mean 6.13, Extra Trees mean (post-hoc) 5.50, so this verdict compares it with random "
+            "selection only.") in readme_bo_finding(results)            # 5.10 is below 5.20 and not listed
+    with rp.readme_language("ja"):
+        assert "GP 平均 6.13、Extra Trees 平均（事後） 5.50 より少なく" in readme_bo_finding(results)
     record["surrogate_comparison"]["gp_mean_more"] = 15
     record["publications"]["strategies"][1]["vs_random"]["d_pos"] = 15
     text = readme_bo_finding(results)

@@ -515,7 +515,9 @@ def readme_bo_finding(results: Results) -> str:
     the domain rules (post-hoc), picking by the GP mean against qLogNEI, and the two checks of the second
     review (post-hoc): Extra Trees against the GP mean, and the target publications found. A rule that
     found fewer targets than random selection is reported as no real comparison, not as a baseline the
-    GP beat; the headline names the GP only when the gain is specific to it."""
+    GP beat; the headline names the GP only when the gain is specific to it. The strategies other than
+    random selection that reached more publications than GP + qLogNEI are listed after the publication
+    verdict (added after the results had been seen)."""
     bo = results.bo
     gp_specific = None if bo is None or not bo.completed else surrogate_verdict(bo.record)
     head = (L("**発見 3：ここでは代理モデルが役に立つが、GP に限らない。探索の価値は示されない。**",
@@ -572,6 +574,18 @@ def readme_bo_finding(results: Results) -> str:
             f"{q['vs_random']['d_pos']} seeds, so "
             + ("its advantage reaches beyond neighbours from the same publication." if beyond else
                "its advantage is not shown beyond neighbours from the same publication.")))
+        above = sorted((x for x in pub["strategies"] if x["strategy"] not in (BO_REFERENCE, BASELINE)
+                        and x["publications_found_mean"] > q["publications_found_mean"]),
+                       key=lambda x: -x["publications_found_mean"])
+        if above:
+            names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
+            listed = L("、", ", ").join(f"{names[x['strategy']]} {dec(x['publications_found_mean'])}" for x in above)
+            checks.append(L(
+                f"結果を見た後に加えた注記：GP + qLogNEI が目標を見つけた文献の数（平均 {dec(q['publications_found_mean'])}）は、"
+                f"{listed} より少なく、この判定はランダム選択との比較にとどまる。",
+                f" Added after these results had been seen: GP + qLogNEI reached fewer target publications "
+                f"({dec(q['publications_found_mean'])} on average) than {listed}, so this verdict compares it with "
+                "random selection only."))
     return L(
         f"- {head} 鋳造材の硬さの回顧シミュレーション（文献にある {pool['n_candidates']} 組成、上位 {c['top_pct']:g}% が目標）"
         f"で、GP の代理モデルは {c['budget']} 回の実験までに平均 {found['gp_qlognei']} 個の目標を qLogNEI で、"
