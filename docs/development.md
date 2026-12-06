@@ -56,7 +56,7 @@ docker compose run --rm app python -m mpeaml.run_all                         # p
 docker compose run --rm app sh -c 'python -m mpeaml.fetch && pytest -m "not db"'   # the tests inside the image
 ```
 
-The fast run took about 8 minutes in CI (a GitHub-hosted runner); the production config took 1.9 hours on 4 CPU cores (train 83 min, candidate-selection simulation 23 min). Outputs go to `docker-out/` (`data/`, `runs/`, `models/`, `predictions/`, `reports/`, `figures/`; git-ignored), never to the committed `reports/` and `figures/`, so a production run in the container can be compared with them: `diff -r docker-out/reports reports`. Besides run identifiers and dates, a Linux machine reproduces every number; on Windows or macOS, expect differences in the last digits of the GP strategies of the candidate-selection simulation (see [Environment of the committed results](#environment-of-the-committed-results)). Executed notebooks stay in the container.
+The fast run took about 8 minutes in CI (a GitHub-hosted runner). The production config took 94 minutes for the committed results (16 CPUs: train 73 min, candidate-selection simulation 15 min) and 1.9 hours on a 4-core machine (train 83 min, simulation 23 min). Outputs go to `docker-out/` (`data/`, `runs/`, `models/`, `predictions/`, `reports/`, `figures/`; git-ignored), never to the committed `reports/` and `figures/`, so a production run in the container can be compared with them: `diff -r docker-out/reports reports`. Even in this image, another machine does not reproduce every number bit for bit: the GP strategies of the candidate-selection simulation and tuned LightGBM can differ, while the selected models and their CV and test metrics have so far been identical (see [Environment of the committed results](#environment-of-the-committed-results)). Executed notebooks stay in the container.
 
 **Code commit.** The image carries no git metadata. Pass the commit it is built from as the build argument `MPEAML_CODE_COMMIT`, and every result records it as `code_commit`; without it, `code_commit` is unrecorded. Only a full 40-character hash, optionally ending in `-dirty`, is accepted, and a git checkout always takes precedence over it:
 
@@ -108,7 +108,18 @@ Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 
 
 ### Environment of the committed results
 
-The committed results were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`); [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit. Every number except those of the GP strategies of the candidate-selection simulation is bit-identical across platforms; those differ in the last digits (for example the GP mean found 9.33 and GP + qLogNEI 8.50 targets on average on Windows, 9.37 and 8.43 on Linux), because the GP fits in torch round differently. Results committed before 2026-12-06 were made on Windows 11; their environment is recorded in the messages of their commits (`b6ed259`, `4ee5dd0`, `f63b637`).
+The committed results (`07c4655`) were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`), run under Docker Desktop on Windows 11 (WSL2) with 16 CPUs; [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit.
+
+The same image does not give bit-identical numbers on every machine. The production config was run twice in images with the same pins, on a 4-core Linux machine (`8ac5888`) and on the 16-CPU machine above (`07c4655`). The selected models, their CV and test metrics, the task fingerprints and the README results table were identical. These differed:
+
+- **GP strategies of the candidate-selection simulation**, in intermediate values: for example the GP mean reached 6.13 and 6.17 target publications on average. The numbers of targets found were the same (GP mean 9.37, GP + qLogNEI 8.43).
+- **Tuned LightGBM**, which is not selected for any task, in its nested-CV score (`hv` MAE 80.83 and 80.82, `ys_ht` 129.6 and 133.6).
+- **`stability_grade` of `hv`**: `relatively_stable` in every earlier results commit, `intermediate` in `07c4655`. The grade splits all candidates of a task into thirds by the SD and the worst value of their fold MAE, so a change in a candidate that was not selected can move the grade of the selected one. It is descriptive and not part of any rule.
+- A correlation in `data/processed/quality_report.json`, in the 16th digit.
+
+The cause of these differences was not investigated. Between Windows and Linux the GP strategies differ more (the GP mean found 9.33 and GP + qLogNEI 8.50 targets on average on Windows, 9.37 and 8.43 in Docker), because the GP fits in torch round differently.
+
+Results committed up to `f63b637` were made natively on Windows 11; their environment is recorded in the messages of their commits (`b6ed259`, `4ee5dd0`, `f63b637`). `8ac5888` is the first results commit made in the Docker image.
 
 ### spec_version
 

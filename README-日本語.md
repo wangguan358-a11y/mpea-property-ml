@@ -117,7 +117,7 @@ python -m mpeaml.run_all --notebooks                                  # パイ�
 python -m mpeaml.predict --input examples/new_alloys.csv              # 入力カバレッジの状態付きの予測
 ```
 
-Docker（コミットした結果と同じ環境）：`docker compose build && docker compose run --rm app`。BO の数値はプラットフォームによって末尾の桁が違うことがある。テスト、PostgreSQL モード、結果の作り方：[docs/development.md](docs/development.md)。各規則の理由：[docs/design_decisions.md](docs/design_decisions.md)（いずれも英語）。
+Docker（コミットした結果と同じ環境）：`docker compose build && docker compose run --rm app`。同じイメージでも、BO と一部の診断値はマシンによって違うことがある。選ばれたモデルとその指標はこれまで同じだった（[詳細](docs/development.md#environment-of-the-committed-results)、英語）。テスト、PostgreSQL モード、結果の作り方：[docs/development.md](docs/development.md)。各規則の理由：[docs/design_decisions.md](docs/design_decisions.md)（いずれも英語）。
 
 ## 作り方
 
