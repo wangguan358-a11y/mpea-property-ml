@@ -1,4 +1,4 @@
-"""Post-hoc analyses added after review (2026-12-05), kept apart from the fixed protocol.
+"""Post-hoc analyses added after the first results (2026-12-05), kept apart from the fixed protocol.
 
     python -m mpeaml.posthoc [--config FILE] [--tasks TASK ...] [--log-level LEVEL]
 
@@ -175,7 +175,7 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = base_parser("posthoc", "Post-hoc analyses added after review (not used for selection or the check).")
+    parser = base_parser("posthoc", "Post-hoc analyses added after the first results (not used for selection or the check).")
     args = parser.parse_args(argv)
     setup_logging("posthoc", args.log_level)
     try:

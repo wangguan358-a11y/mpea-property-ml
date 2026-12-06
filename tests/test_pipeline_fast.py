@@ -41,10 +41,6 @@ old figures
 old learned
 <!-- learned:end -->
 
-<!-- posthoc:start -->
-old posthoc
-<!-- posthoc:end -->
-
 - hand-written limitation
 <!-- limitations:start -->
 old limitation
@@ -184,28 +180,30 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
         assert "`fast`" in text and "must not be committed" in text, name
         assert not japanese.search(text), (name, japanese.search(text))
     assert sorted(p.name for p in paths.reports_dir().glob("*.md")) == sorted(REPORT_FILES)
-    assert (paths.figures_dir() / "readme" / "fig2_outer_fold_mae.png").is_file()
+    assert (paths.figures_dir() / "readme" / "fig1_split_sensitivity.png").is_file()
+    assert not (paths.figures_dir() / "readme" / "fig2_outer_fold_mae.png").exists()
     assert (paths.figures_dir() / "01_data" / "a1_target_distributions.png").is_file()
     readme = (root / "README.md").read_text(encoding="utf-8")
     before, rest = readme.split(README_START)
     block, after = rest.split(README_END)
     assert before == README.split(README_START)[0]
     assert "old block" not in block and f"`{TASK}`" in block and "spec_version" in block
-    assert "Final model" in block and "Test R²" in block and "Beats baseline (check fixed before testing)" in block
-    assert "Reading (post-hoc)" in block and "docs/development.md#spec_version" in block
+    assert "Final model" in block and "Strongest control (MAE)" in block and "Gain over strongest control (test)" in block
+    assert "| Reading |" in block and "docs/development.md#spec_version" in block and "docs/audit.md" in block
+    assert "Test R²" not in block.split("\n\n")[0] and "Beats baseline" not in block   # one reading per task
     assert "| Property | Task (unit) |" in block and "| Young’s modulus | `e_exp` (GPa) |" in block
     # only the generated blocks change: the text outside every block is the same as before
     block_pattern = re.compile(r"<!-- (\w+):start -->.*?<!-- \1:end -->", re.DOTALL)
     assert block_pattern.sub("", readme) == block_pattern.sub("", README)
     assert "old figures" not in after and "old learned" not in after and "old limitation" not in after
-    assert "old posthoc" not in after and "Reading column" in after
     assert "old finding" not in after and "**Finding 3:" in after                # no BO in this run: says so
     assert "old literature" not in after and "https://doi.org/" in after         # literature block
-    assert "figures/readme/fig5_parity.png" in after
-    assert (paths.figures_dir() / "readme" / "fig5_parity.png").is_file()
+    assert "figures/readme/fig2_parity.png" in after and "figures/readme/fig1_split_sensitivity.png" in after
+    assert (paths.figures_dir() / "readme" / "fig2_parity.png").is_file()
+    assert (paths.figures_dir() / "03_evaluation" / "physics_baseline.png").is_file()
     readme_ja = (root / README_FILES["ja"]).read_text(encoding="utf-8")        # the Japanese README
     assert block_pattern.sub("", readme_ja) == block_pattern.sub("", README)
-    assert "old block" not in readme_ja and "最終モデル" in readme_ja and "基準に勝つ（テスト前に固定した判定）" in readme_ja
+    assert "old block" not in readme_ja and "最終モデル" in readme_ja and "最も強い対照（MAE）" in readme_ja
     assert "| 特性 | タスク（単位） |" in readme_ja and "| ヤング率 | `e_exp`（GPa） |" in readme_ja
     assert "old literature" not in readme_ja and "old learned" not in readme_ja and "発見 3" in readme_ja
     if pipeline["deliverables"]["tasks"][TASK]["status"] == "evaluated":

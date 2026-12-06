@@ -2,19 +2,20 @@
 
 The block updater rewrites only the text between the markers; --update-readme is refused when
 the code commit is unrecorded or the git working tree has uncommitted changes, before anything is
-written; the reference-only note is descriptive and never changes the baseline check.
+written; the Reading notes are descriptive and never change the baseline check.
 """
 
 import shutil
 import subprocess
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from mpeaml import paths, report
 from mpeaml.config import resolve_config
 from mpeaml.fileio import CODE_COMMIT_ENV
-from mpeaml.reporting import ReadmeBlockError, Results, TaskResult, reference_only, update_readme_blocks
+from mpeaml.reporting import ReadmeBlockError, Results, TaskResult, update_readme_blocks
 
 README = """# T
 
@@ -143,27 +144,53 @@ def test_refused_update_writes_nothing(tmp_path, monkeypatch):
     assert report.main(["--update-readme", "--tasks", "e_exp"]) == 1
 
 
-def _task(task_id, improvement, usable=True):
+def _task(task_id, improvement, usable=True, cv_r2=0.6):
     return TaskResult(
         task_id, task_id, "MPa",
         info={"base_rule": None, "evaluation_scope": "internal_holdout"},
-        selection={"floor_control": "Mean", "improvement_vs_floor_pct": improvement, "cv_metrics": {"mae_mean": 1.0},
-                   "floor_mae": 2.0},
+        selection={"floor_control": "Mean", "improvement_vs_floor_pct": improvement,
+                   "cv_metrics": {"mae_mean": 1.0, "r2_mean": cv_r2}, "floor_mae": 2.0},
         evaluation={"status": "evaluated", "usable": usable, "test": {"beats_floor": usable},
-                    "layer1": {"mae_improvement_vs_floor_pct": improvement, "test_mae": 100.0, "floor_mae_test": 120.0}},
+                    "layer1": {"mae_improvement_vs_floor_pct": improvement, "test_mae": 100.0, "floor_mae_test": 120.0,
+                               "mean_mae_test": 100.0 / (1 - improvement / 100)}},
     )
 
 
-def test_reference_only_note_is_descriptive():
+def test_indicative_limitation_follows_the_reading(monkeypatch):
+    """The README and summary note on weak tasks comes from the Reading: a small gain over the strongest
+    control or a low CV R², never from a separate rule; the check itself is untouched."""
+    from mpeaml.reporting import posthoc
+
     cfg = resolve_config()
     threshold = cfg["report"]["reference_only_below_pct"]
-    tasks = {"a": _task("a", threshold - 5), "b": _task("b", threshold + 5), "c": _task("c", threshold - 5, usable=False)}
+    tasks = {"a": _task("a", threshold - 5), "b": _task("b", threshold + 5), "c": _task("c", threshold - 5, usable=False),
+             "d": _task("d", threshold + 5, cv_r2=posthoc.MIN_CV_R2 - 0.1)}
     results = Results(cfg=cfg, task_ids=list(tasks), tasks=tasks, quality=None, manifest=None, sql_checks=None,
                       deliverables=None, predictions=None, predictions_file=None)
-    rows = reference_only(results)
-    assert [r["task_id"] for r in rows] == ["a"]          # only usable tasks below the line; c is not usable at all
-    assert "does not change the check" in rows[0]["en"] and "判定は変えない" in rows[0]["ja"]
-    assert tasks["a"].evaluation["usable"] is True        # the note never touches the check
+    monkeypatch.setattr(posthoc, "test_balance", lambda t: {"largest_share": 0.1})
+    assert [posthoc.reading(results, tasks[k])["key"] for k in "abcd"] == ["indicative", "usable", "not_shown",
+                                                                           "indicative"]
+    (line,) = posthoc.indicative_limitation(results)
+    assert line.startswith("- **`a` and `d` are indicative only:**")
+    assert f"`a` only +{threshold - 5:.1f}% better than the strongest control (mean)" in line
+    assert f"`d` CV R² {posthoc.MIN_CV_R2 - 0.1:.2f}" in line
+    assert tasks["a"].evaluation["usable"] is True        # the reading never touches the check
+
+
+def test_learned_table_always_shows_the_top_column():
+    """The column ranked first is shown with its effect even when its direction does not match the library."""
+    from mpeaml import hypotheses as hy
+    from mpeaml.reporting.text import FAMILY_TEXT
+
+    summary = {"families": [], "top_features": [
+        {"name": "d_vec", "rank": 1, "mean": 35.0, "sd": 6.0, "positive": True, "direction": "non-monotonic"},
+        {"name": "d_dchi", "rank": 2, "mean": 20.0, "sd": 5.0, "positive": True, "direction": "increasing"}]}
+    effects = pd.DataFrame({"feature": ["d_vec"] * 3, "method": ["ale"] * 3, "level": [None] * 3,
+                            "x": [4.5, 6.26, 8.5], "effect": [-50.0, 80.0, -60.0]})
+    _, cell = hy.readme_cells("hv", summary, effects, FAMILY_TEXT)
+    assert cell.startswith("`d_vec` (peak near 6.26, non-monotonic; library direction not adopted)")
+    _, cell = hy.readme_cells("hv", summary, effects, FAMILY_TEXT, lang="ja")
+    assert cell.startswith("`d_vec`（6.26 付近で最大、非単調。仮説の向きは採らない）")
 
 
 def test_literature_rows_name_configured_tasks_and_render_without_results():
@@ -214,58 +241,64 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     from mpeaml.reporting.bo import readme_bo_finding
     from mpeaml.reporting.results import BoResult
 
-    def strategy(name, found, d_pos=None, vs_q_neg=None):
-        return {"strategy": name, "n_top_found_mean": found, "d_pos": d_pos,
-                "vs_gp_qlognei": None if vs_q_neg is None else {"d_neg": vs_q_neg}}
+    def strategy(name, found, best):
+        return {"strategy": name, "n_top_found_mean": found, "best_so_far_median": best}
 
-    record = {"status": "completed", "config": {"n_seeds": 30, "budget": 50, "top_pct": 5.0},
-              "pool": {"n_candidates": 226}, "explore_vs_exploit": {"qlognei_more": 6, "equal": 7, "gp_mean_more": 17},
-              "strategy_summary": [strategy("random", 2.8), strategy("gp_mean", 9.333), strategy("gp_qlognei", 8.5, 29),
-                                   strategy("rule_al", 6.4, vs_q_neg=26), strategy("rule_low_vec", 0.733, vs_q_neg=30),
-                                   strategy("et_mean", 8.0)],
-              "surrogate_comparison": {"mean_diff": -1.3, "et_more": 5, "equal": 9, "gp_mean_more": 16},
+    names = ["random", "gp_mean", "gp_qlognei", "rule_al", "rule_low_vec", "et_mean"]
+    record = {"status": "completed",
+              "config": {"n_seeds": 30, "budget": 50, "top_pct": 5.0, "strategies": names},
+              "pool": {"n_candidates": 226, "K_actual": 12, "y_max": 1183.0},
+              "explore_vs_exploit": {"qlognei_more": 6, "equal": 7, "gp_mean_more": 17},
+              "strategy_summary": [strategy("random", 2.8, 900.0), strategy("gp_mean", 9.333, 1084.0),
+                                   strategy("gp_qlognei", 8.5, 1084.0), strategy("rule_al", 6.4, 1183.0),
+                                   strategy("rule_low_vec", 0.733, 600.0), strategy("et_mean", 7.167, 1084.0)],
               "publications": {"n_target_publications": 8, "n_targets": 12, "strategies": [
-                  {"strategy": "random", "publications_found_mean": 2.1, "vs_random": None},
-                  {"strategy": "gp_qlognei", "publications_found_mean": 5.2, "vs_random": {"d_pos": 16}}]}}
+                  {"strategy": "random", "publications_found_mean": 2.5},
+                  {"strategy": "gp_mean", "publications_found_mean": 6.133},
+                  {"strategy": "gp_qlognei", "publications_found_mean": 4.967},
+                  {"strategy": "rule_al", "publications_found_mean": 5.1},
+                  {"strategy": "et_mean", "publications_found_mean": 5.5}]}}
+
+    def trajectory(name, reach_at, final):
+        best = [900.0 if step < reach_at else final for step in range(1, 51)]
+        return pd.DataFrame({"strategy": name, "seed": 0, "step": range(1, 51), "best_so_far": best,
+                             "n_top_found": 0})
+
+    tables = {"pool": pd.DataFrame({"y_oracle": [1183.0, 1084.0, 900.0, 500.0]}),
+              "trajectories": pd.concat([trajectory("random", 60, 900.0), trajectory("gp_mean", 36, 1084.0),
+                                         trajectory("gp_qlognei", 24, 1084.0), trajectory("rule_al", 19, 1183.0),
+                                         trajectory("rule_low_vec", 60, 600.0), trajectory("et_mean", 36, 1084.0)])}
     results = Results(cfg=resolve_config(), task_ids=[], tasks={}, quality=None, manifest=None, sql_checks=None,
-                      deliverables=None, predictions=None, predictions_file=None, bo=BoResult("hv", record))
+                      deliverables=None, predictions=None, predictions_file=None,
+                      bo=BoResult("hv", record, [], tables))
     text = readme_bo_finding(results)
-    assert text.startswith("- **Finding 3: A GP surrogate pays off here; exploration is not shown.**")
-    for part in ("226 literature compositions", "8.50 targets within 50 experiments", "9.33 by always picking",
-                 "against 2.80 for random selection", "more than random selection for 29",
-                 "the Al-first rule found 6.40, and GP + qLogNEI found more than it for 26 seeds",
-                 "the low-VEC rule found 0.73, fewer than random selection, so it is no real comparison",
-                 "more than qLogNEI for 17 seeds and fewer for 6"):
+    assert text.startswith("- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a "
+                           "one-line metallurgical rule the gain is small.**")
+    for part in ("(226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds)",
+                 "always testing the GP's highest prediction found 9.33 targets on average, random selection 2.80 "
+                 "and the highest-Al-first rule 6.40.",
+                 "Counted by distinct source publications, the lead over the Al rule shrinks to 1.0 publication or "
+                 "less (GP mean 6.13, GP + qLogNEI 4.97, Al-first rule 5.10, of 8)",
+                 "the Al rule reached the hardest alloy of the pool first (1183 HV by experiment 19 in the median "
+                 "seed; the surrogates' median best stayed at 1084 HV)",
+                 "qLogNEI's exploration added nothing over the plain ranking (8.50 targets)",
+                 "figures/readme/fig3_selection_simulation.png", "reports/05_bo.md"):
         assert part in text
-    # the two checks of the second review: more than half of the 30 seeds (16) passes, half (15) does not
-    assert ("found 8.00 against 9.33 for the GP mean; the GP mean found more for 16 seeds and fewer for 5, so the gain "
-            "is specific to the GP.") in text
-    assert ("A second check: the 12 targets come from 8 publications: GP + qLogNEI found targets in 5.20 of them on "
-            "average, random selection in 2.10, and GP + qLogNEI reached more than random selection for 16 seeds, so "
-            "its advantage reaches beyond neighbours from the same publication.") in text
-    assert "Added after these results" not in text          # no strategy reached more publications than qLogNEI
-    assert "for 30 seeds" not in text                       # a rule below random selection is not counted as beaten
-    record["strategy_summary"][4]["n_top_found_mean"] = 3.0          # the same rule above random selection
-    assert "the low-VEC rule found 3.00, and GP + qLogNEI found more than it for 30 seeds" in readme_bo_finding(results)
+    assert "post-hoc" not in text and "review" not in text
     with rp.readme_language("ja"):
-        assert "発見 3" in readme_bo_finding(results) and "9.33 個" in readme_bo_finding(results)
-    record["publications"]["strategies"] += [{"strategy": "gp_mean", "publications_found_mean": 6.133},
-                                             {"strategy": "rule_al", "publications_found_mean": 5.1},
-                                             {"strategy": "et_mean", "publications_found_mean": 5.5},
-                                             {"strategy": "rule_low_vec", "publications_found_mean": 0.667}]
-    assert (" Added after these results had been seen: GP + qLogNEI reached fewer target publications (5.20 on "
-            "average) than GP mean 6.13, Extra Trees mean (post-hoc) 5.50, so this verdict compares it with random "
-            "selection only.") in readme_bo_finding(results)            # 5.10 is below 5.20 and not listed
-    with rp.readme_language("ja"):
-        assert "GP 平均 6.13、Extra Trees 平均（事後） 5.50 より少なく" in readme_bo_finding(results)
-    record["surrogate_comparison"]["gp_mean_more"] = 15
-    record["publications"]["strategies"][1]["vs_random"]["d_pos"] = 15
+        ja = readme_bo_finding(results)
+        assert ja.startswith("- **発見 3：") and "9.33 個" in ja and "事後" not in ja
+    # the surrogates far ahead of the rule in publications: no "small gain" headline
+    record["publications"]["strategies"][3]["publications_found_mean"] = 3.0
     text = readme_bo_finding(results)
-    assert text.startswith("- **Finding 3: A surrogate model pays off here, not the GP in particular; exploration is "
-                           "not shown.**")
-    assert "so the gain is shown for a surrogate model, not for the GP in particular." in text
-    assert "so its advantage is not shown beyond neighbours from the same publication." in text
-    with rp.readme_language("ja"):
-        assert "GP に限らない" in readme_bo_finding(results) and "超えては示されない" in readme_bo_finding(results)
+    assert "beats both random picking and a one-line metallurgical rule" in text
+    assert "the surrogates stay ahead" in text
+    # the rule ahead in targets: the surrogate does not beat it
+    record["publications"]["strategies"][3]["publications_found_mean"] = 5.1
+    record["strategy_summary"][3]["n_top_found_mean"] = 9.5
+    assert "beats random picking but not a one-line metallurgical rule" in readme_bo_finding(results)
+    # exploration ahead of the plain ranking
+    record["explore_vs_exploit"] = {"qlognei_more": 17, "equal": 7, "gp_mean_more": 6}
+    assert "did at least as well as the plain ranking" in readme_bo_finding(results)
     results.bo = None
-    assert "No BO result" in readme_bo_finding(results)
+    assert "No result" in readme_bo_finding(results)

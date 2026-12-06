@@ -3,7 +3,7 @@
     python -m mpeaml.run_all [--source {csv,postgres}] [--config FILE] [--tasks TASK ...] [--notebooks]
 
 fetch -> (load_db, with --source postgres) -> prepare -> train -> evaluate -> predict (the
-example input, --no-log) -> bo -> posthoc (analyses added after review; they read the results
+example input, --no-log) -> bo -> posthoc (analyses added after the first results; they read the results
 and feed nothing back) -> report -> notebooks (with --notebooks). The bo step
 needs the optional bo dependencies; without them it is skipped with the install command, and
 the results then lack BO, so they must not be committed. Each step runs as

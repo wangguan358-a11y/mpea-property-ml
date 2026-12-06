@@ -397,7 +397,7 @@ def test_bo_step_end_to_end(tmp_path):
         text = (tmp_path / "reports" / rp.report_file("05_bo")).read_text(encoding="utf-8")
         assert "Table 1 Strategies" in text and saved["run_id"] in text
         assert "Surrogate (post-hoc)" in text and "Publications (post-hoc)" in text
-        assert (tmp_path / "figures" / "readme" / "fig4_bo_retrospective.png").is_file()
+        assert (tmp_path / "figures" / "readme" / "fig3_selection_simulation.png").is_file()
         assert len(list((tmp_path / "figures" / "05_bo").glob("*.png"))) == 4
         identity = rp.read_bo_identity(tmp_path / "reports" / rp.report_file("summary"))
         assert identity["run_id"] == saved["run_id"] and identity["status"] == "completed"

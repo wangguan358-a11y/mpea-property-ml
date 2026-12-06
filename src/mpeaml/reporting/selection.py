@@ -217,8 +217,7 @@ def model_selection_report(results: Results, figures: Mapping[str, Sequence[str]
           "both training and validation: a **counterexample**, never used for selection._"),
     ])
     lines += section("Main figures", figure_links(figures, (
-        ("readme_fig2", "Outer-fold MAE (best per model and the selected scheme; grey: the floor)"),
-        ("readme_fig1", "Split sensitivity (ratio to composition-grouped CV)"),
+        ("readme_split", "Split sensitivity (ratio to composition-grouped CV)"),
     )))
     lines += section("Conclusions", bullets(conclusions_model_selection(results)))
     lines += section("Next steps", bullets([

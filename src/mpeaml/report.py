@@ -73,9 +73,10 @@ from .tuning import TUNED_PARAMS
 log = logging.getLogger("mpeaml.report")  # not __name__: it is "__main__" under `python -m`
 
 FIGURE_DIRS = ("01_data", "02_model_selection", "03_evaluation", "04_prediction", "05_bo", "readme")
-README_FIGURES = {"readme_fig1": "fig1_split_sensitivity", "readme_fig2": "fig2_outer_fold_mae",
-                  "readme_fig3": "fig3_physics_baseline", "readme_fig4": "fig4_bo_retrospective",
-                  "readme_fig5": "fig5_parity"}
+# Figures linked from the README (figures/readme/), numbered in README order; the physics-baseline figure of
+# e_exp is in figures/03_evaluation/.
+README_FIGURES = {"readme_split": "fig1_split_sensitivity", "readme_parity": "fig2_parity",
+                  "readme_selection": "fig3_selection_simulation"}
 
 
 class FigureWriter:
@@ -190,11 +191,11 @@ def evaluation_figures(results: Results, out: FigureWriter, per_page: int) -> No
 
 
 def bo_figures(results: Results, out: FigureWriter) -> None:
-    """README figure 4 and figures/05_bo/, when the BO run completed."""
+    """The selection-simulation figure (linked from Finding 3) and figures/05_bo/, when the BO run completed."""
     inputs = bo_figure_inputs(results)
     if inputs is None:
         return
-    out.put("readme_fig4", "readme", README_FIGURES["readme_fig4"], plots.fig_bo_retrospective(**inputs["fig4"]))
+    out.put("readme_selection", "readme", README_FIGURES["readme_selection"], plots.fig_bo_retrospective(**inputs["fig4"]))
     out.put("bo_pool", "05_bo", "bo_pool_distribution", plots.fig_bo_pool_distribution(**inputs["pool"]))
     out.put("bo_paired", "05_bo", "bo_paired_difference", plots.fig_bo_paired(**inputs["paired"]))
     out.put("bo_paired_reference", "05_bo", "bo_paired_difference_qlognei",
@@ -204,17 +205,13 @@ def bo_figures(results: Results, out: FigureWriter) -> None:
 
 def readme_figures(results: Results, out: FigureWriter) -> None:
     if results.trained:
-        out.put("readme_fig1", "readme", README_FIGURES["readme_fig1"],
+        out.put("readme_split", "readme", README_FIGURES["readme_split"],
                 plots.fig_readme_split_sensitivity(readme_split_tables(results)))
-        out.put("readme_fig2", "readme", README_FIGURES["readme_fig2"],
-                plots.fig_outer_fold_mae(outer_fold_panels(results), per_page=6, ncols=3,
-                                         suptitle="Final model vs baseline: outer-fold MAE of every compared "
-                                                  "model configuration"))
     if results.evaluated:
-        out.put("readme_fig5", "readme", README_FIGURES["readme_fig5"], plots.fig_parity(parity_panels(results)))
+        out.put("readme_parity", "readme", README_FIGURES["readme_parity"], plots.fig_parity(parity_panels(results)))
     if "e_exp" in results.tasks and results.tasks["e_exp"].evaluated:
         inputs = readme_physics_inputs(results)
-        out.put("readme_fig3", "readme", README_FIGURES["readme_fig3"], plots.fig_readme_physics_baseline(**inputs))
+        out.put("physics_baseline", "03_evaluation", "physics_baseline", plots.fig_readme_physics_baseline(**inputs))
 
 
 def make_figures(results: Results) -> dict[str, list[str]]:

@@ -6,7 +6,7 @@ value only through `Oracle.reveal`: strategy functions receive the candidate
 features, the indices chosen so far and the values revealed so far, never the pool's values.
 All strategies share the initial candidates of a seed, so they differ only in how they pick
 afterwards. Besides random selection and the GP strategies, two domain rules pick by one
-composition descriptor (`RULE_STRATEGIES`, added after review; see bo.change_log). Metrics are
+composition descriptor (`RULE_STRATEGIES`, added after the first results; see bo.change_log). Metrics are
 computed from the recorded trajectories (`summarize_bo`).
 
 torch / BoTorch / GPyTorch are optional dependencies (`pip install -r requirements-bo.txt`);
@@ -39,13 +39,13 @@ INSTALL_HINT = "pip install -r requirements-bo.txt   (pinned CPU torch, BoTorch 
 GP_STRATEGIES = ("gp_mean", "gp_qlognei")
 BASELINE = "random"
 BO_REFERENCE = "gp_qlognei"          # second reference of the paired comparison
-# Domain rules (added 2026-12-05 after review, see bo.change_log): strategy -> (pool column, sign);
+# Domain rules (added 2026-12-05 after the first results, see bo.change_log): strategy -> (pool column, sign);
 # the rule picks the remaining candidate with the largest sign * column, ties to the smaller candidate_id.
 RULE_STRATEGIES = {
     "rule_al": ("x_Al", 1),          # highest Al atomic fraction first (Kao et al. 2009)
     "rule_low_vec": ("d_vec", -1),   # lowest VEC first (Guo et al. 2011: low VEC favours BCC)
 }
-# Extra Trees surrogate, exploitation only (added 2026-12-05 after review, see bo.change_log): the untuned
+# Extra Trees surrogate, exploitation only (added 2026-12-05 after the first results, see bo.change_log): the untuned
 # Extra Trees of modeling.et_params, refitted at each step with random_state = the GP fit seed of that step.
 ET_STRATEGY = "et_mean"
 RANDOM_SEED_OFFSET = 10_000          # rng of the random strategy: seed + 10_000 + s
@@ -498,7 +498,7 @@ def init_hit_seeds(trajectories: pd.DataFrame) -> int:
 
 def curve_table(trajectories: pd.DataFrame) -> pd.DataFrame:
     """Per strategy and n = 1..budget: mean and quartiles of n_top_found, median and quartiles
-    of best_so_far over the seeds (figure 4 and n_to_match_random)."""
+    of best_so_far over the seeds (the selection-simulation figure and n_to_match_random)."""
     g = trajectories.groupby(["strategy", "step"], sort=False)
     out = pd.DataFrame({
         "n_top_found_mean": g["n_top_found"].mean(),
@@ -520,6 +520,32 @@ def n_to_match(curve: pd.Series, target: float) -> int | None:
     """First n at which a mean curve (indexed by n) reaches `target`; None when it never does."""
     reached = curve.index[curve.to_numpy(dtype=float) >= target - 1e-12]
     return int(reached.min()) if len(reached) else None
+
+
+REACH_COLUMNS = ("strategy", "level", "value", "share_reached", "n_median_reached")
+
+
+def reach_levels(pool_table: pd.DataFrame) -> dict[str, float]:
+    """The two highest distinct values of the pool: 'max' and 'second'."""
+    values = sorted(set(pool_table["y_oracle"].to_numpy(dtype=float)), reverse=True)
+    return {"max": values[0], **({"second": values[1]} if len(values) > 1 else {})}
+
+
+def reach_table(trajectories: pd.DataFrame, levels: Mapping[str, float], budget: int) -> pd.DataFrame:
+    """When each strategy reached the hardest compositions of the pool. Per strategy and level: the share of
+    seeds whose best value reached the level within the budget, and the first n at which the median best
+    value over the seeds reached it (the median curve of panel b of the selection-simulation figure; None when it never does). Computed from
+    the recorded trajectories; added after the first results had been seen (descriptive only)."""
+    curves = curve_table(trajectories).set_index(["strategy", "n"])["best_so_far_median"]
+    final = trajectories.loc[trajectories["step"].eq(budget)]
+    rows = []
+    for name in dict.fromkeys(trajectories["strategy"]):
+        best = final.loc[final["strategy"].eq(name), "best_so_far"].to_numpy(dtype=float)
+        for level, value in levels.items():
+            rows.append({"strategy": name, "level": level, "value": float(value),
+                         "share_reached": float(np.mean(best >= value - 1e-9)),
+                         "n_median_reached": n_to_match(curves.loc[name], value)})
+    return pd.DataFrame(rows, columns=list(REACH_COLUMNS))
 
 
 def summarize_bo(trajectories: pd.DataFrame, *, n_candidates: int, n_top: int, budget: int,

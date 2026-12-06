@@ -50,7 +50,7 @@ from .posthoc import (
 )
 from .summary import read_bo_identity, summary_report
 from .readme import (
-    LITERATURE, readme_blocks, readme_commit, readme_literature_block, ReadmeBlockError, reference_only,
+    LITERATURE, readme_blocks, readme_commit, readme_literature_block, ReadmeBlockError,
     update_readme_blocks, write_report,
 )
 from .figures import (
@@ -78,7 +78,7 @@ __all__ = [
     "PREDICTION_TASK_COLUMNS", "prediction_task_rows", "PRODUCTION_CONFIG", "provenance", "read_bo_identity",
     "reading", "READING_COLUMNS", "reading_rows", "README_BLOCKS", "readme_blocks", "readme_commit", "README_END", "README_FILES", "readme_language",
     "readme_literature_block", "readme_physics_inputs", "readme_split_tables", "README_START", "ReadmeBlockError",
-    "reference_only", "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scaled_reference", "scheme_text",
+    "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scaled_reference", "scheme_text",
     "SELECTION_COLUMNS",
     "selection_rows", "selection_stability_panels", "SHAP_COLUMNS", "shap_panels", "shap_rows", "share",
     "SPLIT_METHOD_COLUMNS", "split_method_rows", "split_panels", "split_ratios", "summary_report", "task_frames",

@@ -90,8 +90,8 @@ def test_indicative_limitation_names_both_reasons():
         (en,) = indicative_limitation(results)
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
-    assert "`both`" in en and "short of 20%; and its CV R² (0.29) is below 0.3" in en
-    assert "20% に届かない、また CV の R²（0.29）が 0.3 未満。" in ja       # a space between また and CV
+    assert en == "- **`both` is indicative only:** only +19.0% better than the strongest control (mean), CV R² 0.29."
+    assert ja == "- **`both` は参考扱い：** 最も強い対照（平均値）より +19.0% しか良くない、CV の R² が 0.29 と低い。"
 
 
 # ---------------------------------------------------------- scaled reference

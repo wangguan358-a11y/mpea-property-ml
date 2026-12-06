@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
+import numpy as np
 import pandas as pd
 
 from .. import hypotheses as hy
@@ -80,6 +81,133 @@ def shap_rows(results: Results) -> list[dict]:
 
 SHAP_COLUMNS = (("task_id", "task_id"), ("unit", "SHAP unit"),
                 ("top5", "top 5 inputs (direction, times in the top 5 of the three tree models)"))
+
+
+RANK_TOP_SHARE = 0.10    # top share of the test records for the screening precision
+MIN_RANK_RECORDS = 3
+
+
+def _spearman(frame: pd.DataFrame) -> float | None:
+    if len(frame) < MIN_RANK_RECORDS:
+        return None
+    rho = frame["actual"].astype(float).corr(frame["predicted"].astype(float), method="spearman")
+    return None if pd.isna(rho) else float(rho)
+
+
+def rank_stats(results: Results, t: TaskResult) -> dict | None:
+    """Spearman ρ between predicted and measured values, from the saved predictions: on the test set,
+    and per main CV fold of the development out-of-fold predictions (mean ± SD over the folds), plus
+    the share of the top RANK_TOP_SHARE of the test records by prediction that are also in the top
+    share by measurement. Descriptive only; added after the first results, not used by any check."""
+    table = results.all_predictions()
+    if table is None or not t.evaluated:
+        return None
+    part = table.loc[table["task_id"].eq(t.task_id)]
+    out: dict = {}
+    test = part.loc[part["prediction_source"].eq("test")]
+    rho = _spearman(test)
+    if rho is not None:
+        k = max(1, int(round(RANK_TOP_SHARE * len(test))))
+        top_pred = set(test.nlargest(k, "predicted")["record_id"])
+        top_actual = set(test.nlargest(k, "actual")["record_id"])
+        out.update(test_rho=rho, n_test=int(len(test)), top_k=k, top_hits=len(top_pred & top_actual))
+    data = t.dataset()
+    oof = part.loc[part["prediction_source"].eq("development_oof")]
+    if data is not None and "cv_fold" in data and len(oof):
+        folds = data.drop_duplicates("record_id").set_index("record_id")["cv_fold"]
+        frame = oof.assign(fold=oof["record_id"].map(folds)).dropna(subset=["fold"])
+        rhos = [r for r in (_spearman(g) for _, g in frame.groupby("fold", sort=True)) if r is not None]
+        if rhos:
+            out.update(cv_rho_mean=float(np.mean(rhos)),
+                       cv_rho_sd=float(np.std(rhos, ddof=1)) if len(rhos) > 1 else None, n_folds=len(rhos))
+    return out or None
+
+
+def rho_text(value) -> str:
+    return MISSING if value is None else f"{value:.2f}"
+
+
+def cv_rho_text(stats: Mapping | None) -> str:
+    if not stats or stats.get("cv_rho_mean") is None:
+        return MISSING
+    sd = stats.get("cv_rho_sd")
+    return rho_text(stats["cv_rho_mean"]) + ("" if sd is None else f" ± {sd:.2f}")
+
+
+def mixed_conditions(t: TaskResult) -> bool:
+    """True when the task's records span more than one test temperature or test type."""
+    data = t.dataset()
+    if data is None:
+        return False
+    return any(c in data and data[c].nunique(dropna=True) > 1 for c in ("test_temperature", "test_type"))
+
+
+def rank_rows(results: Results) -> list[dict]:
+    rows = []
+    for t in results.evaluated:
+        stats = rank_stats(results, t) or {}
+        rows.append({
+            "task_id": code(t.task_id),
+            "test": MISSING if stats.get("test_rho") is None else f"{rho_text(stats['test_rho'])} (n = {stats['n_test']})",
+            "cv": cv_rho_text(stats) + (f" ({stats['n_folds']} folds)" if stats.get("n_folds") else ""),
+            "top": MISSING if stats.get("top_k") is None else f"{stats['top_hits']} / {stats['top_k']}",
+        })
+    return rows
+
+
+RANK_COLUMNS = (("task_id", "task_id"), ("test", "test Spearman ρ"),
+                ("cv", "CV Spearman ρ, mean ± SD over the main folds"),
+                ("top", f"top {RANK_TOP_SHARE:.0%} of the test set by prediction also in the top {RANK_TOP_SHARE:.0%} measured"))
+
+
+def rank_section(results: Results) -> list[str]:
+    """Section of 03_evaluation.md: how well the predictions rank the records (descriptive)."""
+    if not results.evaluated:
+        return []
+    mixed = [t for t in results.evaluated if mixed_conditions(t)]
+    lines = [md_table(rank_rows(results), RANK_COLUMNS), "",
+             ("_Spearman ρ between predicted and measured values, computed from the saved predictions without "
+              "retraining: once on the test set, and per fold of the main CV partition (development out-of-fold "
+              "predictions), summarized as mean ± SD over the folds. A screening use ranks candidates rather than "
+              "reading single values, so this is the number to look at for `hv`. Descriptive only: added after the "
+              "first results and not used by any check or by the Reading._")]
+    if mixed:
+        names = joined(f"`{t.task_id}`" for t in mixed)
+        lines += ["", (f"_{names}: the records span several test temperatures or test types, so ρ also counts ranking "
+                       "across conditions (a hot test below a room-temperature one), which is not how these models "
+                       "would be used to compare alloys._")]
+    return section("Ranking (descriptive, added after the first results)", lines + [""])
+
+
+def shap_cross_check(t: TaskResult) -> str | None:
+    """The column ranked first by permutation importance and its mean |SHAP| rank in each tree
+    comparison model (RF, ExtraTrees, LightGBM)."""
+    perm = t.table("perm_importance")
+    shap = t.table("shap_global")
+    comparison = (t.selection or {}).get("comparison_schemes") or {}
+    if perm is None or shap is None or not comparison:
+        return None
+    features = perm.loc[perm["kind"].eq("feature")].sort_values("rank", kind="mergesort")
+    if features.empty:
+        return None
+    top = str(features["name"].iloc[0])
+    ranks = []
+    for name, comp in comparison.items():
+        part = shap.loc[shap["scheme_id"].eq(comp["scheme_id"]) & shap["feature"].eq(top)]
+        if not part.empty:
+            ranks.append((name, int(part["rank"].iloc[0])))
+    if not ranks:
+        return None
+    first = sum(rank == 1 for _, rank in ranks)
+    listed = ", ".join(f"{name} {rank}" for name, rank in ranks)
+    if first == len(ranks):
+        verdict = f"SHAP agrees: `{top}` is first in all {len(ranks)} tree models"
+    elif first:
+        verdict = f"SHAP partly agrees: `{top}` is first in {first} of {len(ranks)} tree models"
+    else:
+        verdict = f"SHAP ranks `{top}` lower: it is first in none of the {len(ranks)} tree models"
+    return (f"Cross-check: the main method is permutation importance with ALE for the direction. {verdict} "
+            f"(mean |SHAP| rank: {listed}).")
 
 
 def _below_floor_text(t: TaskResult) -> str:
@@ -215,6 +343,9 @@ def importance_section(results: Results, figures: Mapping[str, Sequence[str]]) -
         lines += [f"### `{t.task_id}` ({t.unit}, {scheme})", ""]
         lines += [md_table(fam_rows, IMPORTANCE_FAMILY_COLUMNS), "", md_table(feat_rows, IMPORTANCE_FEATURE_COLUMNS), ""]
         lines += [bullets(task_interpretation(t)), ""]
+        check = shap_cross_check(t)
+        if check:
+            lines += [check, ""]
         lines += figure_links(figures, (
             (f"perm_importance_{t.task_id}", f"{t.task_id} permutation importance (top 10 columns)"),
             (f"perm_families_{t.task_id}", f"{t.task_id} permutation importance by family")))
@@ -250,10 +381,12 @@ def evaluation_report(results: Results, figures: Mapping[str, Sequence[str]], cr
           "is an association in the predictions, not a causal effect._"),
     ])
     lines += section("Main figures", figure_links(figures, (
-        ("readme_fig5", "Predicted vs measured (parity; filled: test, hollow: development OOF, y=x)"),
+        ("readme_parity", "Predicted vs measured (parity; filled: test, hollow: development OOF, y=x)"),
+        ("physics_baseline", "Young's modulus: rule of mixtures vs the final model (e_exp)"),
         ("shap_beeswarm", "SHAP beeswarm (selected scheme, out of fold)"),
         ("locked_floor_test", "Outer-fold and test MAE of the selected scheme and the floor"),
     )))
+    lines += rank_section(results)
     lines += importance_section(results, figures)
     lines += section("Conclusions", bullets(conclusions_evaluation(results)))
     lines += section("Next steps", bullets([

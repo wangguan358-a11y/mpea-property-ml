@@ -1,10 +1,10 @@
 # Development notes
 
-Details moved out of the README: installation variants, the optional PostgreSQL mode, Docker, environment variables, tests and CI, pinned requirements, and how the committed results are produced.
+Details moved out of the README: installation variants, the optional PostgreSQL mode, Docker, environment variables, tests and CI, pinned requirements, how the committed results are produced and the platform they were produced on.
 
 ## Install
 
-Python 3.11 or newer. The committed results are made with Python 3.14 and the exact pins below (the platform and torch build of each production run: [Environment of the committed results](#environment-of-the-committed-results)); CI also runs the tests on Python 3.11 with the version ranges of `pyproject.toml`. All commands run from the repository root.
+Python 3.11 or newer. The committed results are made in the Docker image of this repository, with Python 3.14 and the exact pins below ([Environment of the committed results](#environment-of-the-committed-results)); CI also runs the tests on Python 3.11 with the version ranges of `pyproject.toml`. All commands run from the repository root.
 
 ```bash
 pip install -r requirements-bo.txt -r requirements-dev.txt   # exact pins (Python 3.14): requirements.txt + CPU torch, BoTorch, GPyTorch
@@ -32,7 +32,7 @@ python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp   # smoke test
 
 ### PostgreSQL mode (optional)
 
-PostgreSQL mode exists to show the database design: the normalized schema with constraints (`db/schema.sql`), the quality-check views (`db/views.sql`) and the queries `prepare` reads through (`db/queries/`). `prepare --source postgres` also compares every view with the same aggregation in pandas and writes `data/processed/sql_checks.json`. The `db` test `test_prepare_gives_identical_files_for_both_sources` proves that both modes write byte-identical prepared files (records, task datasets, folds and groups), so the results do not depend on the mode.
+PostgreSQL mode is an optional data layer: constraints and quality-check views reject bad records at load time, and both modes give byte-identical inputs. It consists of the normalized schema with constraints (`db/schema.sql`), the quality-check views (`db/views.sql`) and the queries `prepare` reads through (`db/queries/`). It adds nothing to the analysis itself; it is the layer a team that keeps loading new measurements (as in a LIMS) would need. `prepare --source postgres` also compares every view with the same aggregation in pandas and writes `data/processed/sql_checks.json`. The `db` test `test_prepare_gives_identical_files_for_both_sources` proves that both modes write byte-identical prepared files (records, task datasets, folds and groups), so the results do not depend on the mode.
 
 ```bash
 pip install -e ".[db]"            # SQLAlchemy and psycopg 3 (already in the pinned requirements.txt)
@@ -56,7 +56,7 @@ docker compose run --rm app python -m mpeaml.run_all                         # p
 docker compose run --rm app sh -c 'python -m mpeaml.fetch && pytest -m "not db"'   # the tests inside the image
 ```
 
-The fast run took about 8 minutes in CI (a GitHub-hosted runner). The production config runs the whole pipeline, which takes hours on the host; it has not been timed in the container. Outputs go to `docker-out/` (`data/`, `runs/`, `models/`, `predictions/`, `reports/`, `figures/`; git-ignored), never to the committed `reports/` and `figures/`, so a production run in the container can be compared with them: `diff -r docker-out/reports reports`. Besides run identifiers and dates, expect differences only in the numbers of the BO step that depend on the GP (its GP strategies and the comparisons with them): the container is Linux and the committed results were made on Windows (see [Environment of the committed results](#environment-of-the-committed-results)). Executed notebooks stay in the container.
+The fast run took about 8 minutes in CI (a GitHub-hosted runner); the production config took PRODUCTION_DURATION on 4 CPU cores. Outputs go to `docker-out/` (`data/`, `runs/`, `models/`, `predictions/`, `reports/`, `figures/`; git-ignored), never to the committed `reports/` and `figures/`, so a production run in the container can be compared with them: `diff -r docker-out/reports reports`. Besides run identifiers and dates, a Linux machine reproduces every number; on Windows or macOS, expect differences in the last digits of the GP strategies of the candidate-selection simulation (see [Environment of the committed results](#environment-of-the-committed-results)). Executed notebooks stay in the container.
 
 **Code commit.** The image carries no git metadata. Pass the commit it is built from as the build argument `MPEAML_CODE_COMMIT`, and every result records it as `code_commit`; without it, `code_commit` is unrecorded. Only a full 40-character hash, optionally ending in `-dirty`, is accepted, and a git checkout always takes precedence over it:
 
@@ -67,7 +67,7 @@ docker compose build
 
 In PowerShell: `$env:MPEAML_CODE_COMMIT = (git rev-parse HEAD) + $(if (git status --porcelain) { "-dirty" })`.
 
-**README.** A container never updates the README: with the production config, `run_all` skips the README update with a warning and still completes, and `report --update-readme` refuses. Committed results are produced on the host from a git checkout (below).
+**README.** A container never updates the README: with the production config, `run_all` skips the README update with a warning and still completes, and `report --update-readme` refuses. The README is written on the host from a git checkout, from the results of the container (below).
 
 **PostgreSQL mode.** The optional `app` service of `db/docker-compose.yml` uses the same image (tag `mpeaml:local`) and the same `docker-out/` folders, and points `DATABASE_URL` at the `db` service:
 
@@ -89,18 +89,22 @@ Numeric settings live in `configs/default.yaml` (production) and `configs/fast.y
 
 1. Commit every code, config and documentation change; `git status` must be clean.
 2. Run `python -m pytest -m "not db"` (and `-m db` with a database) and check that it passes.
-3. Run `python -m mpeaml.run_all --notebooks` with the default config.
-4. `report --update-readme` (called by `run_all`) refuses to write the README when the code commit is unrecorded or the working tree has uncommitted changes, so the README, reports and model cards always name the commit that produced them.
-5. Commit the regenerated `README.md`, `reports/`, `figures/` and `notebooks/`.
+3. Build the image from that commit and run the production config in it (Docker above):
+   ```bash
+   export MPEAML_CODE_COMMIT=$(git rev-parse HEAD)
+   docker compose build
+   docker compose run --rm app python -m mpeaml.run_all
+   docker compose run --rm app python -m mpeaml.environment \
+       --image-id "$(docker image inspect -f '{{.Id}}' mpeaml:local)" > reports/environment.json
+   ```
+4. Copy the run-time folders of the container to the checkout (`cp -r docker-out/{data,runs,models,predictions} .`), then write the reports, the README and the notebooks on the host: `python -m mpeaml.report --update-readme`, then `python -m jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb`. `report --update-readme` refuses to write the README when the code commit is unrecorded or the working tree has uncommitted changes under `src/`, `configs/` or `db/`, so the README, reports and model cards always name the commit that produced them; the results name the commit the image was built from.
+5. Commit the regenerated `README.md`, `README-日本語.md`, `reports/` (with `environment.json`), `figures/` and `notebooks/`.
+
+Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 and 4 in one go.
 
 ### Environment of the committed results
 
-- **Results on `main` before 2026-12-05 (commit `b6ed259`, code `bd04a89`):** Windows 11, Python 3.14.7, the exact pins of `requirements-bo.txt` and `requirements-dev.txt`, including torch `2.15.0+cpu`. This is recorded in the message of `b6ed259`; the `software` field of `bo.json` that names the torch build sits in `runs/`, which is not committed, so the commit message is the only record.
-- **An earlier rerun that was not merged (`989254b`, closed pull request #1):** Linux, Python 3.14.6, torch `2.15.0` from PyPI instead of `2.15.0+cpu`, because the PyTorch CPU index was unreachable from that environment. Its GP + qLogNEI found 8.47 targets on average instead of 8.50 (one seed found one fewer); the other results were unchanged. A note on this exception was never merged; this section replaces it.
-- **A check rerun of 2026-12-05 on Linux (not committed):** Linux, Python 3.14.6, the exact pins including torch `2.15.0+cpu` from the PyTorch CPU index, with the post-hoc additions. Every result outside the BO step matched `b6ed259` exactly. The BO step did not: the GP mean found 9.37 targets on average instead of 9.33, GP + qLogNEI 8.43 instead of 8.50, and the GP length scales differ. Unchanged code (`bd04a89`) on the same machine gave the same BO numbers as this rerun, and the post-hoc code reproduced its original three strategies bit for bit, so the platform causes the difference, not the post-hoc changes. These results were not committed.
-- **Results with the post-hoc additions (commit `4ee5dd0`, code `8a1cde1`):** made on the Windows 11 environment of `b6ed259` (Python 3.14.7, the same pins). Every original number came out as in `b6ed259`; the message of `4ee5dd0` records the comparison.
-
-Results made on another platform can differ in the last digits; the BO step, which fits GPs in torch, is the most sensitive.
+The committed results were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`); [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit. Every number except those of the GP strategies of the candidate-selection simulation is bit-identical across platforms; those differ in the last digits (for example GP + qLogNEI found 8.50 targets on average on Windows and 8.43 on Linux), because the GP fits in torch round differently. Results committed before 2026-12-06 were made on Windows 11; their environment is recorded in the messages of their commits (`b6ed259`, `4ee5dd0`, `f63b637`).
 
 ### spec_version
 
@@ -110,7 +114,7 @@ Results made on another platform can differ in the last digits; the BO step, whi
 
 The settings of the BO simulation (`bo` in `configs/default.yaml`) were fixed before its first production run; any later change goes into `bo.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/05_bo.md`.
 
-Analyses added after the results had been seen are kept apart from them: `python -m mpeaml.posthoc` (run by `run_all` after `bo`) writes `runs/posthoc/`, and `reports/06_posthoc.md` reports it. Their rules are in [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05), written before the step was run, and nothing they compute feeds the selection, the check or the BO results.
+Analyses added after the results had been seen are kept apart from them: `python -m mpeaml.posthoc` (run by `run_all` after `bo`) writes `runs/posthoc/`, and `reports/06_posthoc.md` reports it. Their rules are in [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05), written before the step was run, and nothing they compute feeds the selection, the check or the BO results. [audit.md](audit.md) lists every addition with the commit of its rule and the commit of its results.
 
 ## Tests and CI
 
@@ -182,8 +186,8 @@ src/mpeaml/reporting/  report and README texts: loading, one module per report, 
 tests/          pytest
 notebooks/      executed display notebooks (Japanese)
 examples/       new_alloys.csv, example input for prediction
-docs/           design_decisions.md, development.md
-reports/        generated step reports and model cards
+docs/           design_decisions.md, development.md, audit.md (what was added after results were seen)
+reports/        generated step reports and model cards; environment.json (platform of the committed results)
 figures/        generated figures (figures/readme/ holds the README figures)
 .github/        workflows/ci.yml
 ```

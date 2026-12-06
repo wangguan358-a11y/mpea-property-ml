@@ -1,6 +1,17 @@
 # Design decisions
 
-Each row records a design decision and why it was made. The README keeps only the short version ("Why this much process for about 1,500 records").
+Each row records a design decision and why it was made. What was fixed before testing and what was added after results had been seen, with the commits that show the order: [audit.md](audit.md).
+
+## Why this much process for about 1,500 records
+
+Small, clustered literature data make it easy to fool yourself; each rule below closes one specific way of doing so.
+
+- **Composition-grouped validation.** One alloy appears in many records (temperature series, repeats across papers), so random folds reward memorizing alloys. Records of one composition never sit on both sides of a split, so the scores estimate accuracy on unseen compositions; Figure 1 of the README shows how much a random split would flatter some tasks.
+- **Rules fixed before the test set.** Dozens of model × target × feature-set combinations are compared on a few hundred composition groups, so the best CV score is partly luck. Nested grouped CV picks one configuration, the pass/fail check was written down beforehand, and the test set scores that single choice once.
+- **A baseline to beat, with physics inside.** An R² of 0.7 means little until a model beats the mean or a reference value, so every score is shown next to its baseline. Young's modulus is learned as the residual on the rule of mixtures, high-temperature yield strength as the ratio to the room-temperature value.
+- **Reasons only where expected in advance.** Importance plots invite after-the-fact stories; a physical reason is offered only when an effect's direction matches what the literature predicts, written down before the results were read.
+- **No measured phases as inputs.** The observed FCC/BCC phase is an outcome unknown at design time, so it only describes the data.
+- **Traceable outputs.** The README, reports and notebooks are regenerated from saved results and name the run they came from; a step refuses to mix results from different runs or rule versions.
 
 ## Validation and selection
 
@@ -30,22 +41,25 @@ Each row records a design decision and why it was made. The README keeps only th
 | Physical reasons only from a hypothesis library written in advance, and only when the effect direction agrees | Prevents inventing a mechanism for whatever ranks high |
 | "Indicative only" note below a 20% improvement, without changing the check | The baseline check, fixed before testing, stays as it was; the note only tells readers how far to trust a weak pass |
 | Published results shown next to this project's, with each study's split method and this data's recorded split ratios | Readers compare with the literature anyway; showing how much a random split flatters each property here keeps that comparison honest |
-| Reports, model cards and notebooks in English; the README in English and Japanese (`README.md`, `README-日本語.md`) | One language for everything a reviewer opens, plus a Japanese entry page; both READMEs take their numbers from the same generated blocks, so they cannot drift apart |
+| Reports, model cards and notebooks in English; the README in English and Japanese (`README.md`, `README-日本語.md`) | One language for everything a reader opens, plus a Japanese entry page; both READMEs take their numbers from the same generated blocks, so they cannot drift apart |
 | `report --update-readme` refuses uncommitted code or an unrecorded commit | Every number in the README can be traced to one committed code state |
 | CSV mode is the default; PostgreSQL mode is optional | A db test proves both modes prepare identical files, so the database is a design showcase, not a requirement |
 | Database packages are an optional `db` extra, imported only in PostgreSQL mode | Follows from the row above: a reader who only wants to reproduce the results should not need a database driver |
 | Python 3.11 or newer; committed results made with 3.14 and exact pins | Ranges keep the code usable on the Python a reader has; CI tests the oldest supported version, while the pins keep the committed numbers reproducible |
+| The README shows one Reading per task; the check fixed before testing stays in `reports/summary.md`, `reports/03_evaluation.md` and [audit.md](audit.md) (2026-12-06, after the results) | Two verdicts side by side made the reader reconcile them; the check passed every task, so the Reading is the one that informs, and its post-hoc status is stated under the table |
+| Spearman ρ and a top-10% screening share are reported as descriptive numbers, computed from saved predictions (2026-12-06, after the results) | Hardness is meant for ranking candidates, and an error estimate alone does not say whether the ranking holds; nothing is retrained or reselected |
+| The README's learned table always shows the column ranked first, also when its direction does not match the hypothesis library (2026-12-06) | Hiding the top column because its effect is non-monotonic (`d_vec` for `hv`) looked like hiding an inconvenient result; the library still decides which reasons are offered |
 
 ## Retrospective Bayesian optimization
 
 | Decision | Why |
 |---|---|
-| Evaluate BO by retrospective simulation against random selection, checked with its analytic expectation | Without comparing to the simplest way of choosing, there is no telling whether BO helps |
+| Evaluate candidate selection by retrospective simulation against random selection, checked with its analytic expectation; the README calls it a candidate-selection simulation, with GP + qLogNEI (Bayesian optimization) as one of its strategies | Without comparing to the simplest way of choosing, there is no telling whether BO helps |
 | Fix the BO settings in the config before seeing results and log every later change | Adjusting settings to the results amounts to tuning on the test set |
 
 ## Post-hoc additions (2026-12-05)
 
-Added after a review on 2026-12-05, with every committed result already seen. Each rule below was written into the code and this file before its results were produced, and none of them changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library. The results are shown apart from the original ones, in `reports/06_posthoc.md` and in columns marked "post-hoc".
+Added on 2026-12-05, after the first results, with every committed result already seen. Each rule below was written into the code and this file before its results were produced, and none of them changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library. The results are shown apart from the original ones, in `reports/06_posthoc.md` and in columns marked "post-hoc".
 
 | Decision | Why |
 |---|---|
@@ -59,7 +73,7 @@ Added after a review on 2026-12-05, with every committed result already seen. Ea
 
 **Added later the same day, after the results of the rule strategies had been seen** (a reporting rule only; no strategy, setting or number changes): in the README summary (Finding 3), a domain rule that found fewer targets than random selection is called no real comparison and is not counted as a baseline the GP beat. The low-VEC rule is such a case. The VEC–phase relation of Guo et al. holds within the 3d transition-metal alloys, but the lowest-VEC candidates of the pool are soft alloys built mainly from Ti, Zr, Hf, Nb, Ta, Sc and Y, while the targets sit at intermediate VEC. The rule is kept as it was fixed, not replaced by a better one after the results.
 
-### Second review (2026-12-05): two checks of the BO result
+### Second round (2026-12-05): two checks of the BO result
 
 Written into the code and this file before either was run, with every result above already seen, the domain-rule strategies included. Logged in `bo.change_log`; nothing else in the BO settings changes.
 

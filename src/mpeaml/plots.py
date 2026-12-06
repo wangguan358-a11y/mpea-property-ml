@@ -1248,7 +1248,7 @@ def _bo_label(strategy: str) -> str:
 def fig_bo_retrospective(curves: pd.DataFrame | None, analytic: pd.DataFrame | None, *, strategies: Sequence[str],
                          n_init: int, threshold: float, y_max: float, n_candidates: int, n_top: int, n_seeds: int,
                          task_id: str, unit: str, fixed: str) -> Figure:
-    """README figure 4: (a) mean n_top_found(n) per strategy with the interquartile band over
+    """Selection-simulation figure (linked from Finding 3): (a) mean n_top_found(n) per strategy with the interquartile band over
     seeds and the analytic expectation of random selection (dashed); (b) median best_so_far(n)
     with quartiles, the target threshold and the pool maximum. `curves` comes from
     bo_sim.curve_table; `analytic` has the columns n and n_top_found."""
@@ -1284,7 +1284,7 @@ def fig_bo_retrospective(curves: pd.DataFrame | None, analytic: pd.DataFrame | N
     ax_b.set_ylabel(f"best value so far ({unit}, median over seeds)")
     ax_b.set_title("(b) best value found; band: interquartile range over seeds", fontsize=9)
     ax_b.legend(fontsize=7, loc="lower right")
-    fig.suptitle(f"Retrospective BO: {task_id} ({fixed}) | N={n_candidates}, top={n_top}, seeds={n_seeds}",
+    fig.suptitle(f"Retrospective candidate selection: {task_id} ({fixed}) | N={n_candidates}, top={n_top}, seeds={n_seeds}",
                  fontsize=11)
     return fig
 

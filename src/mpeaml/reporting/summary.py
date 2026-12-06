@@ -14,10 +14,9 @@ from .results import Results
 from .header import header, section
 from .data import conclusions_data
 from .selection import conclusions_leakage, conclusions_model_selection
-from .evaluation import conclusions_evaluation
+from .evaluation import conclusions_evaluation, cv_rho_text, rank_stats, rho_text
 from .bo import conclusions_bo
-from .readme import reference_only
-from .posthoc import reading_text
+from .posthoc import holdout_limitation, indicative_limitation, reading, reading_text
 
 
 def summary_rows(results: Results) -> list[dict]:
@@ -25,6 +24,7 @@ def summary_rows(results: Results) -> list[dict]:
     for t in results.selected():
         info, s, e = t.info, t.selection, t.evaluation
         l1 = (e or {}).get("layer1") or {}
+        ranks = (rank_stats(results, t) if t.evaluated else None) or {}
         rows.append({
             "task_id": code(t.task_id), "scope": code(t.scope),
             "records": f"{integer(info['eligibility_summary']['n_eligible'])} / {integer(info['split']['n_eligible_groups'])}"
@@ -32,8 +32,10 @@ def summary_rows(results: Results) -> list[dict]:
             "selected": scheme_text(s["scheme_id"]) if s else MISSING,
             "cv": pm(s["cv_metrics"]["mae_mean"], s["cv_metrics"]["mae_std"]) if s else MISSING,
             "cv_r2": r2_pm(s["cv_metrics"]) if s else MISSING, "test_r2": dec(l1.get("test_r2")),
+            "cv_improvement": pct(s["improvement_vs_floor_pct"]) if s else MISSING,
             "test": num(l1.get("test_mae")), "floor": f"{s['floor_control']} {num(l1.get('floor_mae_test'))}" if s else MISSING,
-            "improvement": pct(l1.get("mae_improvement_vs_floor_pct")),
+            "test_improvement": pct(l1.get("mae_improvement_vs_floor_pct")),
+            "test_rho": rho_text(ranks.get("test_rho")), "cv_rho": cv_rho_text(ranks),
             "usable": MISSING if not t.evaluated else ("yes" if e["usable"] else "no"),
             "reading": reading_text(results, t),
         })
@@ -43,25 +45,50 @@ def summary_rows(results: Results) -> list[dict]:
 SUMMARY_COLUMNS = (
     ("task_id", "task_id"), ("scope", "evaluation_scope"), ("records", "records / groups"),
     ("selected", "selected scheme"),
-    ("cv", "CV MAE ± SD"), ("cv_r2", "CV R² ± SD"), ("test", "test MAE"), ("test_r2", "test R²"),
-    ("floor", "floor (test)"), ("improvement", "improvement"),
+    ("cv", "CV MAE ± SD"), ("cv_r2", "CV R² ± SD"), ("cv_improvement", "CV improvement vs baseline"),
+    ("test", "test MAE"), ("test_r2", "test R²"), ("floor", "baseline (test MAE)"),
+    ("test_improvement", "test improvement vs baseline"), ("cv_rho", "CV Spearman ρ"), ("test_rho", "test Spearman ρ"),
     ("usable", "beats baseline (check fixed before testing)"), ("reading", "Reading (post-hoc)"),
 )
+
+
+def reading_overview(results: Results) -> str | None:
+    """'5 tasks read on the test set, 1 exploratory (CV only)', from the Reading of each task."""
+    keys = {t.task_id: reading(results, t)["key"] for t in results.evaluated}
+    if not keys:
+        return None
+    on_test = [k for k, v in keys.items() if v in ("usable", "indicative")]
+    cv_only = [k for k, v in keys.items() if v == "cv_only"]
+    hidden = [k for k, v in keys.items() if v == "not_shown"]
+    text = f"{len(on_test)} tasks read on the test set"
+    if on_test:
+        text += " (" + ", ".join(f"`{k}`" for k in on_test) + ")"
+    if cv_only:
+        text += f", {len(cv_only)} exploratory (CV only: " + ", ".join(f"`{k}`" for k in cv_only) + ")"
+    if hidden:
+        text += f", {len(hidden)} not shown (did not pass the check: " + ", ".join(f"`{k}`" for k in hidden) + ")"
+    return text + "."
 
 
 def conclusions_summary(results: Results) -> list[str]:
     """Overall conclusions and limitations (summary.md)."""
     out = []
-    data = conclusions_data(results)
-    if data:
-        out.append(data[0])
+    overview = reading_overview(results)
+    if overview:
+        out.append(overview)
+    else:
+        data = conclusions_data(results)
+        if data:
+            out.append(data[0])
     if results.trained:
         out.append(conclusions_model_selection(results)[0])
-        out += [f"Effect of the split method (README figure 2): {text}"
+        out += [f"Effect of the split method (README figure 1): {text}"
                 for text in conclusions_leakage(results)]
     if results.evaluated:
         out.append(conclusions_evaluation(results)[0])
-        out += [f"Indicative-only note (not used for the check): {row['en']}" for row in reference_only(results)]
+        out += [line.removeprefix("- ") for line in indicative_limitation(results)]
+        if any(reading(results, t)["key"] == "cv_only" for t in results.evaluated):
+            out.append(holdout_limitation(results).removeprefix("- "))
     out.append(("Limits: the data are compiled from the literature, with systematic differences between publications "
                  "and a bias in alloy families (mainly 3d transition-metal and refractory systems). The test set is an "
                  "internal hold-out from the same data, not prospective validation. Development-side CV scores are not "
@@ -73,18 +100,19 @@ def summary_report(results: Results, figures: Mapping[str, Sequence[str]], creat
     lines = header(results, "Summary", "summary", created_at, report_commit)
     lines += section("All steps at a glance", [
         md_table(summary_rows(results), SUMMARY_COLUMNS), "",
-        ("_Records / groups: eligible records and their validation groups. Units differ by task and are never "
-          "averaged across tasks._"),
+        ("_Records / groups: eligible records and their validation groups. Baseline: the floor control of "
+          "selection (mean, or the reference value where the task has one); the README's strongest control can be "
+          "stronger (`reports/06_posthoc.md`). Spearman ρ: descriptive, added after the first results "
+          "(`reports/03_evaluation.md`). Units differ by task and are never averaged across tasks._"),
     ])
     selection_report = report_file("02_model_selection")
     lines += section("README figures", figure_links(figures, (
-        ("readme_fig5", "Figure 1 Predicted vs measured (parity; filled: test, hollow: development OOF)"),
-        ("readme_fig1", "Figure 2 How the split method changes the estimate (ratio to composition-grouped CV)"),
-        ("readme_fig3", "Figure 3 Physics baseline vs machine learning (e_exp)"),
-        ("readme_fig4", "Figure 4 Retrospective Bayesian-optimization simulation"),
+        ("readme_split", "Figure 1 How the split method changes the estimate (ratio to composition-grouped CV)"),
+        ("readme_parity", "Figure 2 Predicted vs measured (parity; filled: test, hollow: development OOF)"),
+        ("readme_selection", "Linked from Finding 3: retrospective candidate-selection simulation"),
     )) + [f"Box plots of the outer-fold MAE (models vs the floor) are in `{selection_report}`.", ""])
     lines += section("Conclusions and limitations", bullets(conclusions_summary(results)))
-    lines += section("Bayesian optimization (retrospective simulation)",
+    lines += section("Candidate-selection simulation (retrospective)",
                      bullets(conclusions_bo(results)[:2]))
     step_reports = ", ".join(f"`reports/{report_file(stem)}`" for stem in REPORT_STEMS if stem != "summary")
     lines += section("Next steps", bullets([

@@ -11,18 +11,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from ..bo_sim import BASELINE, BO_REFERENCE, ET_STRATEGY, RULE_STRATEGIES
 from ..export import DATA_CITATION
 from ..fileio import read_csv
 from ..selection import improvement_pct
 from ..posthoc import BLANK_TEMPERATURE_FILE, folder as posthoc_folder
 from .text import (
-    bullets, code, current_language, dec, joined, L, md_table, MISSING, missing, num, pct, pm, README_REPORT, share, tx,
+    bullets, code, dec, joined, L, md_table, MISSING, missing, num, pct, pm, share, tx,
 )
 from .results import Results, TaskResult
 from .header import header, section
 from .bo import (
-    BO_NAMES_EN, BO_NAMES_JA, bo_unavailable, init_hit_text, publication_conclusion, publication_rows,
+    bo_unavailable, init_hit_text, publication_conclusion, publication_rows,
     PUBLICATION_COLUMNS, rule_conclusions, surrogate_conclusion,
 )
 
@@ -154,105 +153,49 @@ def holdout_limitation(results: Results) -> str:
     """The README limitation on the group hold-out, with the numbers of the tasks read "CV only"."""
     cv_only = [(t, reading(results, t)["balance"]) for t in results.evaluated
                if reading(results, t)["key"] == "cv_only"]
-    head = L("- **レコードではなくグループで保留。** テストセットは組成グループの 5 分の 1 をランダムに取り、全タスクで同じ規則に"
-             "よる。グループの大きさは不ぞろいなので、1 つのグループが小さなテストセットの大半を占めることがある。",
-             "- **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, by "
-             "the same rule for every task. Group sizes are uneven, so one group can dominate a small test set. ")
+    head = L("- **レコードではなくグループで保留。** テストセットは組成グループの 5 分の 1 をランダムに取るので、1 つのグループが"
+             "小さなテストセットの大半を占めることがある。",
+             "- **Hold-out by groups, not records.** The test set takes a fifth of the composition groups at random, so "
+             "one group can dominate a small test set")
     if cv_only:
         parts = L("。", "; ").join(
-            L(f"`{t.task_id}` は開発 {b['n_dev']} 件 / テスト {b['n_test']} 件で、最大の組成グループ（{b['system']}）の "
-              f"{b['largest']} 件がテストセットに入り、テストの {share(b['largest_share'])} を占める",
-              f"`{t.task_id}` has {b['n_dev']} development / {b['n_test']} test records, and its largest composition "
-              f"group ({b['system']}, {b['largest']} records) fell into the test set, {share(b['largest_share'])} of it")
+            L(f"`{t.task_id}` では開発 {b['n_dev']} 件に対しテスト {b['n_test']} 件で、その {share(b['largest_share'])} が"
+              f" {b['system']} の 1 グループ",
+              f"`{t.task_id}` has {b['n_dev']} development and {b['n_test']} test records, {share(b['largest_share'])} of "
+              f"them one {b['system']} group")
             for t, b in cv_only)
         names = L("、", ", ").join(f"`{t.task_id}`" for t, _ in cv_only)
-        body = L(f"{parts}。そのテストの R² は物性よりもそのグループを表すので、{names} は組成グループ CV で読む。",
-                 f"{parts}: the test R² there describes that group more than the property, so read {names} from the "
-                 "grouped CV.")
+        body = L(f"{parts}ので、{names} は CV だけで読む。", f": {parts}, so {names} is read from CV only.")
     else:
-        body = L(f"ここではどのタスクでも、テストの最大グループはテストのレコードの {CV_ONLY_ABOVE:.0%} 以下である。",
-                 f"Here no task's largest test group holds more than {CV_ONLY_ABOVE:.0%} of its test records.")
-    tail = L("分割はモデルを学習する前に決め、引いたまま残している。以後のプロトコルの版では、グループの大きさで層別して保留を抽出する。",
-             " The split was fixed before any model was trained and is left as drawn; a later protocol version will "
-             "draw the hold-out stratified by group size.")
+        body = L("", ".")
+    tail = L("分割は引いたまま残す。次のプロトコルの版（2.3）では、このような分割を探索的な CV に切り替える。",
+             " The split is left as drawn; the next protocol version (2.3) turns such a split into exploratory CV.")
     return head + body + tail
 
 
 def indicative_limitation(results: Results) -> list[str]:
-    """README limitation bullets for the tasks read "indicative", with the reason from the rule."""
-    out = []
+    """One README limitation bullet for the tasks read "indicative", each with its reason from the rule."""
+    found = []
     for t in results.evaluated:
         r = reading(results, t)
         if r["key"] != "indicative":
             continue
-        reasons_en, reasons_ja = [], []
+        en, ja = [], []
         if r["weak"]:
-            reasons_en.append(f"its test MAE ({num(t.evaluation['layer1']['test_mae'])} {t.unit}) is only "
-                              f"{pct(r['improvement'])} better than the strongest control "
-                              f"({control_name(t, r['strongest'])}, {num(r['strongest_mae'])} {t.unit}), short of "
-                              f"{r['threshold']:g}%")
-            reasons_ja.append(f"テストの MAE（{num(t.evaluation['layer1']['test_mae'])} {t.unit}）が最も強い対照"
-                              f"（{control_name(t, r['strongest'])}、{num(r['strongest_mae'])} {t.unit}）より "
-                              f"{pct(r['improvement'])} しか良くなく {r['threshold']:g}% に届かない")
+            en.append(f"only {pct(r['improvement'])} better than the strongest control ({control_name(t, r['strongest'])})")
+            ja.append(f"最も強い対照（{control_name(t, r['strongest'])}）より {pct(r['improvement'])} しか良くない")
         if r["low_r2"]:
-            reasons_en.append(f"its CV R² ({dec(r['cv_r2'])}) is below {MIN_CV_R2:g}")
-            reasons_ja.append(f"CV の R²（{dec(r['cv_r2'])}）が {MIN_CV_R2:g} 未満")
-        out.append(L(f"- **参考扱い（事後の読み方）。** `{t.task_id}` は基準に勝ったが、{'、また '.join(reasons_ja)}。"
-                     "予測は参考にとどめる。判定は変えない。",
-                     f"- **Indicative (post-hoc reading).** `{t.task_id}` beats its baseline, but "
-                     f"{'; and '.join(reasons_en)}: treat its predictions as indicative only. This does not change the "
-                     "check."))
-    return out
-
-
-def readme_posthoc_block(results: Results) -> str:
-    """The README block on the post-hoc additions, numbers from the recorded results."""
-    report = README_REPORT["06_posthoc"]
-    lines = [L(f"{POSTHOC_DATE} にレビューを受けて、上の結果をすべて見た後に加えた。規則は "
-               "[docs/design_decisions.md](docs/design_decisions.md#post-hoc-additions-2026-12-05) に先に書き、詳細は "
-               f"[{report}]({report})（英語）にある。分割・選定・判定はどれも変えていない。",
-               f"Added on {POSTHOC_DATE} after a review, with every result above already seen. The rules were written "
-               "first in [docs/design_decisions.md](docs/design_decisions.md#post-hoc-additions-2026-12-05); details in "
-               f"[{report}]({report}). None of it changes the split, the selection or the check."), ""]
-    items = [L(f"**読み方の列。** 判定に通らない → 示さない；テストの最大の組成グループがテストのレコードの "
-               f"{CV_ONLY_ABOVE:.0%} 超 → CV のみ；最も強い対照に対するテストの改善が "
-               f"{results.cfg['report']['reference_only_below_pct']:g}% 未満、または CV の R² が {MIN_CV_R2:g} 未満 → 参考；"
-               "それ以外 → 使える。",
-               f"**Reading column.** Did not pass the check → not shown; the largest composition group holds more than "
-               f"{CV_ONLY_ABOVE:.0%} of the test records → CV only; the test MAE beats the strongest control by less "
-               f"than {results.cfg['report']['reference_only_below_pct']:g}%, or the CV R² is below {MIN_CV_R2:g} → "
-               "indicative; otherwise → usable.")]
-    items += scaled_reference_lines(results)
-    items += bo_rule_lines(results)
-    items += bo_check_lines(results)
-    items += blank_temperature_lines(results)
-    lines.append("\n".join(f"- {item}" for item in items))
-    return "\n".join(lines)
-
-
-def scaled_reference_lines(results: Results) -> list[str]:
-    out = []
-    for t in results.evaluated:
-        ref = scaled_reference(results, t.task_id)
-        if ref is None or not t.has_test:
-            continue
-        s, l1 = t.selection, t.evaluation["layer1"]
-        cv_gain = improvement_pct(ref["cv_mae_mean"], s["cv_metrics"]["mae_mean"])
-        test_gain = improvement_pct(ref["test_mae"], l1["test_mae"])
-        direct = best_direct(t)
-        direct_en = (f"; the best `direct` model, which does not learn the ratio (the room-temperature value is still one "
-                     f"of its inputs), has CV MAE {pm(direct['cv_mae_mean'], direct['cv_mae_std'])}") if direct else ""
-        direct_ja = (f"。比を学ばない最良の `direct` モデル（室温の値は入力の一つとして残る）の CV MAE は "
-                     f"{pm(direct['cv_mae_mean'], direct['cv_mae_std'])}") if direct else ""
-        out.append(L(
-            f"**`{t.task_id}` と比で補正した室温の値。** 室温の値 × 開発データの平均の比（{dec(ref['ratio_dev'], 3)}）は "
-            f"CV MAE {pm(ref['cv_mae_mean'], ref['cv_mae_std'])}、テスト MAE {num(ref['test_mae'])} {t.unit}。"
-            f"選んだモデルはこれより CV で {pct(cv_gain)}、テストで {pct(test_gain)} 良い{direct_ja}。",
-            f"**`{t.task_id}` against a scaled reference.** The room-temperature value × the mean development ratio "
-            f"({dec(ref['ratio_dev'], 3)}) gives CV MAE {pm(ref['cv_mae_mean'], ref['cv_mae_std'])} and test MAE "
-            f"{num(ref['test_mae'])} {t.unit}; the selected model improves on it by {pct(cv_gain)} in CV and "
-            f"{pct(test_gain)} on the test set{direct_en}."))
-    return out
+            en.append(f"CV R² {dec(r['cv_r2'])}")
+            ja.append(f"CV の R² が {dec(r['cv_r2'])} と低い")
+        found.append((f"`{t.task_id}`", ", ".join(en), "、".join(ja)))
+    if not found:
+        return []
+    if len(found) == 1:
+        name, en, ja = found[0]
+        return [L(f"- **{name} は参考扱い：** {ja}。", f"- **{name} is indicative only:** {en}.")]
+    names_en = ", ".join(n for n, _, _ in found[:-1]) + " and " + found[-1][0]
+    return [L(f"- **{'、'.join(n for n, _, _ in found)} は参考扱い：** " + "。".join(f"{n} は{ja}" for n, _, ja in found) + "。",
+              f"- **{names_en} are indicative only:** " + "; ".join(f"{n} {en}" for n, en, _ in found) + ".")]
 
 
 def best_direct(t: TaskResult) -> dict | None:
@@ -261,63 +204,6 @@ def best_direct(t: TaskResult) -> dict | None:
         return None
     row = table.loc[table["role"].eq("best_direct")]
     return None if row.empty else row.iloc[0].to_dict()
-
-
-def bo_rule_lines(results: Results) -> list[str]:
-    if bo_unavailable(results) or not any(results.bo.strategy(s) for s in RULE_STRATEGIES):
-        return []
-    rec = results.bo.record
-    names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
-    rules = []
-    for name in RULE_STRATEGIES:
-        s = results.bo.strategy(name)
-        if s is None:
-            continue
-        d = s[f"vs_{BO_REFERENCE}"]
-        rules.append(L(f"{names[name]} − GP + qLogNEI の d > 0 / = 0 / < 0 は {d['d_pos']} / {d['d_zero']} / {d['d_neg']}",
-                       f"{names[name]} minus GP + qLogNEI: d > 0 / = 0 / < 0 for {d['d_pos']} / {d['d_zero']} / "
-                       f"{d['d_neg']} seeds"))
-    k, n = rec.get("init_hit_seeds"), rec["config"]["n_seeds"]
-    return [L(f"**ベイズ最適化と領域の経験則。** 同じ初期候補から、Al の原子分率が高い順、VEC が低い順に選ぶ 2 つの規則を加えた。"
-              f"見つけた数の平均は上の結果にある。種ごとの対比：{'；'.join(rules)}。初期候補にすでに目標が入っていた種は {k}/{n}。",
-              f"**BO against domain rules.** Two rules start from the same initial designs and then pick the highest Al "
-              f"atomic fraction or the lowest VEC first; the mean numbers found are in the results above. Paired by "
-              f"seed: {'; '.join(rules)}. Seeds whose initial design already held a target: {k}/{n}.")]
-
-
-def bo_check_lines(results: Results) -> list[str]:
-    """The README bullet on the two BO checks of the second review; their verdicts are in Finding 3."""
-    if bo_unavailable(results) or not results.bo.record.get("publications"):
-        return []
-    rec = results.bo.record
-    names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
-    follow = {p["strategy"]: p["followups_mean"] for p in rec["publications"]["strategies"]}
-    shown = [s for s in (BO_REFERENCE, BASELINE, ET_STRATEGY) if s in follow]
-    listed = L("、", ", ").join(f"{names[s]} {dec(follow[s])}" for s in shown)
-    return [L(f"**ベイズ最適化の 2 つの確認。** 同じ日の 2 回目のレビューを受けて、同じ初期候補から調整しない Extra Trees を各ステップで"
-              "学習し直して予測が最も高いものを選ぶ戦略を加え、各試行で目標を見つけた文献の数も数えた。判定は発見 3 にある。"
-              f"すでに目標を見つけた文献から続けて見つけた目標の数（平均）：{listed}。",
-              "**Two checks of the BO result.** After a second review the same day, an untuned Extra Trees, refitted at "
-              "each step, picks its highest prediction from the same initial designs, and each campaign also counts "
-              "the publications in which it found targets; the verdicts are in Finding 3. Targets found from a "
-              f"publication in which a target had already been found, on average: {listed}.")]
-
-
-def blank_temperature_lines(results: Results) -> list[str]:
-    b = (results.posthoc or {}).get("blank_temperature")
-    if not b:
-        return []
-    m, s, e = b["main"], b["sensitivity"], b["excluded"]
-    return [L(f"**試験温度が空の `{b['task_id']}` のレコード。** {e['n_records']} 件（{e['n_dois']} 文献）が試験温度の欠けだけで"
-              f"除かれている。テストグループの組成のものを除いて室温として加えると（{s['n_added']} 件追加）、固定した方式の CV MAE は "
-              f"{pm(s['cv_mae_mean'], s['cv_mae_std'])}（主な結果は {pm(m['cv_mae_mean'], m['cv_mae_std'])}）。"
-              "既定（`missing_temperature_as_rt: {}`）は原文を確かめるまで変えない。",
-              f"**`{b['task_id']}` records without a test temperature.** {e['n_records']} records ({e['n_dois']} "
-              f"publications) are excluded only because their test temperature is blank. Added as room temperature "
-              f"after removing those whose composition is in a test group ({s['n_added']} added), the locked scheme "
-              f"gives CV MAE {pm(s['cv_mae_mean'], s['cv_mae_std'])} (main result "
-              f"{pm(m['cv_mae_mean'], m['cv_mae_std'])}). The default (`missing_temperature_as_rt: {{}}`) stays until "
-              "the sources are checked.")]
 
 
 # ---------------------------------------------------------------- report
@@ -403,12 +289,13 @@ def blank_temperature_rows(results: Results) -> list[dict]:
 
 def posthoc_report(results: Results, figures: Mapping[str, Sequence[str]], created_at: str,
                    report_commit: str | None) -> str:
-    lines = header(results, "06 Post-hoc analyses (added after review)", "posthoc", created_at, report_commit)
-    lines += [(f"> Added on {POSTHOC_DATE} after a review, with every result of reports 01–05 already seen. The rules "
+    lines = header(results, "06 Post-hoc analyses (added after the first results)", "posthoc", created_at, report_commit)
+    lines += [(f"> Added on {POSTHOC_DATE}, with every result of reports 01–05 already seen. The rules "
                "were written into the code and `docs/design_decisions.md` (Post-hoc additions) before these results "
                "were produced. Nothing here changes the test split, the folds, the selection rules, the "
                "hyperparameters, the baseline check or the hypothesis library, and the test set is not used to choose "
-               "anything."), ""]
+               "anything. Every addition, with the commit that fixed its rule and the commit of its results, is listed "
+               "in [docs/audit.md](../docs/audit.md)."), ""]
     if results.posthoc is None:
         lines += section("Status", ["No post-hoc result (`runs/posthoc/posthoc.json`). Run `python -m mpeaml.posthoc`, "
                                     "then `python -m mpeaml.report`."])
@@ -493,8 +380,8 @@ def posthoc_report(results: Results, figures: Mapping[str, Sequence[str]], creat
     ])
     if not bo_unavailable(results) and results.bo.record.get("publications"):
         rec = results.bo.record
-        lines += section("6. Extra Trees surrogate in the BO simulation (second review)", [
-            ("Added after a second review the same day, with every result above already seen; the rule was written "
+        lines += section("6. Extra Trees surrogate in the BO simulation (second round)", [
+            ("Added later the same day, with every result above already seen; the rule was written "
              "into the code and `docs/design_decisions.md` first. `et_mean` refits the untuned Extra Trees of "
              "`modeling.et_params` at each step on the revealed candidates (random_state = the GP fit seed of the "
              "step) and picks the highest prediction, from the same initial designs as the other strategies. "
@@ -502,7 +389,7 @@ def posthoc_report(results: Results, figures: Mapping[str, Sequence[str]], creat
              f"more than half of the seeds. Full tables: `reports/05_bo.md`."), "",
             bullets(surrogate_conclusion(results)),
         ])
-        lines += section("7. Target publications found in the BO simulation (second review)", [
+        lines += section("7. Target publications found in the BO simulation (second round)", [
             ("Target publications: the DOIs of the target candidates. Per strategy and seed, at the budget: the target "
              "publications with at least one target found (initial design included), and the follow-ups, targets "
              "found in the search phase that share a publication with a target found earlier in the same campaign. "

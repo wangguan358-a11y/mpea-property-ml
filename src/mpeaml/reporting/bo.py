@@ -1,4 +1,5 @@
-"""reports/05_bo.md: the retrospective Bayesian-optimization simulation."""
+"""reports/05_bo.md: the retrospective candidate-selection simulation (random selection, surrogate ranking,
+Bayesian optimization and domain rules), and Finding 3 of the README."""
 
 from __future__ import annotations
 
@@ -6,11 +7,13 @@ from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
-from ..bo_sim import analytic_random, BASELINE, BO_REFERENCE, curve_table, ET_STRATEGY, RULE_STRATEGIES
+from ..bo_sim import (
+    analytic_random, BASELINE, BO_REFERENCE, curve_table, ET_STRATEGY, reach_levels, reach_table, RULE_STRATEGIES,
+)
 from ..export import DATA_CITATION
 from .text import (
     bullets, code, current_language, dec, figure_links, integer, joined, L, md_table, MISSING, num,
-    report_file, share, tx,
+    README_REPORT, report_file, share, tx,
 )
 from .results import Results
 from .header import header, section
@@ -18,7 +21,7 @@ from .header import header, section
 
 BO_NAMES = {"random": "random selection (baseline)",
             "gp_mean": "GP mean (exploitation only)",
-            "gp_qlognei": "GP + qLogNEI (BO)",
+            "gp_qlognei": "GP + qLogNEI (Bayesian optimization)",
             "rule_al": "rule: highest Al first (post-hoc)",
             "rule_low_vec": "rule: lowest VEC first (post-hoc)",
             "et_mean": "Extra Trees mean (exploitation only, post-hoc)"}
@@ -91,18 +94,118 @@ def bo_strategy_rows(results: Results) -> tuple[list[dict], list[tuple[str, str]
     return rows, columns
 
 
-def bo_target_rows(results: Results) -> list[dict]:
-    """Table 2 of 05_bo.md: every composition of the target set, highest first."""
+def _targets(results: Results) -> pd.DataFrame:
     pool = results.bo.table("pool")
-    top = pool.loc[pool["is_top"].astype(str).eq("True")].sort_values(["y_oracle", "candidate_id"],
-                                                                        ascending=[False, True], kind="mergesort")
-    return [{"candidate_id": code(r.candidate_id), "comp_key": code(r.comp_key), "y_oracle": num(r.y_oracle),
-             "n_records": integer(r.n_records), "doi": joined(str(r.dois).split(";"), MISSING)}
-            for r in top.itertuples()]
+    return pool.loc[pool["is_top"].astype(str).eq("True")].sort_values(["y_oracle", "candidate_id"],
+                                                                      ascending=[False, True], kind="mergesort")
+
+
+# Notes on the sources of target compositions, written by the author after the results had been seen,
+# from the publications' titles; keyed by DOI. They describe the record, they remove nothing.
+TARGET_SOURCE_NOTES = {
+    "10.1016/j.jallcom.2018.11.057": ("source: 'Chemical evolution-induced strengthening on AlCoCrNi dual-phase "
+                                      "high-entropy alloy with high specific strength' (J. Alloys Compd. 2019); the "
+                                      "processing label (CAST) is to be checked against the paper"),
+    "10.1038/s41467-019-10533-1": "source: an informatics-guided alloy-screening study (Nat. Commun. 2019)",
+}
+
+
+def _target_roles(results: Results, record_ids: str) -> set[str]:
+    """Roles (dev / test) of the target's records in the prediction task of the same property."""
+    t = results.tasks.get(results.bo.task_id)
+    data = None if t is None else t.dataset()
+    if data is None or "role" not in data.columns:
+        return set()
+    ids = {x for x in str(record_ids).split(";") if x}
+    return set(data.loc[data["record_id"].astype(str).isin(ids), "role"].astype(str))
+
+
+def bo_target_rows(results: Results) -> list[dict]:
+    """Table 3 of 05_bo.md: every composition of the target set, highest first, with notes: shared
+    publications, records in the hold-out test set of the prediction task, and source notes."""
+    top = _targets(results)
+    per_doi = pd.Series([d for v in top["dois"] for d in str(v).split(";") if d]).value_counts()
+    n_targets, task_id = len(top), results.bo.task_id
+    rows = []
+    for r in top.itertuples():
+        dois = [d for d in str(r.dois).split(";") if d]
+        notes = []
+        if int(r.n_records) == 1:
+            notes.append("single record")
+        shared = max((int(per_doi[d]) for d in dois), default=0)
+        if shared > 1:
+            notes.append(f"{shared} of {n_targets} targets from this publication")
+        if "test" in _target_roles(results, r.record_ids):
+            notes.append(f"in the `{task_id}` test set")
+        notes += [TARGET_SOURCE_NOTES[d] for d in dois if d in TARGET_SOURCE_NOTES]
+        rows.append({"candidate_id": code(r.candidate_id), "comp_key": code(r.comp_key), "y_oracle": num(r.y_oracle),
+                     "n_records": integer(r.n_records), "doi": joined(dois, MISSING), "note": "; ".join(notes) or MISSING})
+    return rows
 
 
 BO_TARGET_COLUMNS = (("candidate_id", "candidate_id"), ("comp_key", "comp_key"), ("y_oracle", "y_oracle"),
-                     ("n_records", "n_records"), ("doi", "doi"))
+                     ("n_records", "n_records"), ("doi", "doi"), ("note", "note"))
+
+
+SURROGATES = ("gp_mean", BO_REFERENCE, ET_STRATEGY)
+
+
+def reach(results: Results) -> pd.DataFrame | None:
+    """When each strategy reached the two hardest compositions of the pool (bo_sim.reach_table), from the
+    recorded trajectories; None without a completed run."""
+    bo = results.bo
+    if bo is None or not bo.completed:
+        return None
+    return reach_table(bo.table("trajectories"), reach_levels(bo.table("pool")), bo.record["config"]["budget"])
+
+
+def reach_rows(results: Results) -> list[dict]:
+    table = reach(results)
+    rows = []
+    for name in results.bo.record["config"]["strategies"]:
+        part = table.loc[table["strategy"].eq(name)].set_index("level")
+        row = {"strategy": bo_name(name)}
+        for level in part.index:
+            row[f"{level}_share"] = share(part.loc[level, "share_reached"])
+            row[f"{level}_n"] = integer(part.loc[level, "n_median_reached"])
+        rows.append(row)
+    return rows
+
+
+def reach_columns(results: Results) -> list[tuple[str, str]]:
+    table, budget = reach(results), results.bo.record["config"]["budget"]
+    unit = results.cfg["tasks"][results.bo.task_id]["unit"]
+    values = table.drop_duplicates("level").set_index("level")["value"]
+    names = {"max": "pool maximum", "second": "second highest"}
+    out = [("strategy", "strategy")]
+    for level, value in values.items():
+        label = f"{names[level]} ({num(value)} {unit})"
+        out += [(f"{level}_share", f"{label}: seeds reaching it by {budget}"),
+                (f"{level}_n", f"{label}: experiment of the median best")]
+    return out
+
+
+def reach_conclusion(results: Results) -> list[str]:
+    """Which strategy reached the hardest composition first (median curve), and why a rule's success is one
+    ordering repeated over the seeds rather than independent successes."""
+    table = reach(results)
+    if table is None or table.empty:
+        return []
+    top = table.loc[table["level"].eq("max")]
+    reached = top.dropna(subset=["n_median_reached"]).sort_values("n_median_reached", kind="mergesort")
+    unit = results.cfg["tasks"][results.bo.task_id]["unit"]
+    value = num(top["value"].iloc[0])
+    if reached.empty:
+        text = f"No strategy's median best value reached the pool maximum ({value} {unit}) within the budget."
+    else:
+        listed = joined(f"{bo_name(r.strategy)} at experiment {int(r.n_median_reached)}" for r in reached.itertuples())
+        text = f"Median best value reaching the pool maximum ({value} {unit}): {listed}; the others never did."
+    rules = [s for s in RULE_STRATEGIES if s in set(top["strategy"])]
+    if rules:
+        text += (f" A rule orders the pool once and only its {results.bo.record['config']['n_init']} random initial "
+                 "designs differ between seeds, so a rule reaching a composition in many seeds is one ordering repeated, "
+                 "not many independent successes.")
+    return [text + " Added after the first results had been seen (descriptive only)."]
 BO_CHANGE_COLUMNS = (("date", "date"), ("change", "change"), ("reason", "reason"),
                      ("seen_results", "results seen before the change"))
 
@@ -166,7 +269,7 @@ def bo_pool_lines(results: Results) -> list[str]:
 
 
 def rule_lines(record: Mapping) -> list[str]:
-    """The domain-rule strategies of the run (added after review, logged in change_log)."""
+    """The domain-rule strategies of the run (added after the first results, logged in change_log)."""
     rules = record.get("rules") or {}
     if not rules:
         return []
@@ -180,12 +283,12 @@ RULE_DATE = "2026-12-05"
 
 
 def et_lines(record: Mapping) -> list[str]:
-    """The Extra Trees strategy of the run (added after the second review, logged in change_log)."""
+    """The Extra Trees strategy of the run (added later the same day, logged in change_log)."""
     p = record.get("et_params")
     if not p:
         return []
-    return [(f"Extra Trees surrogate `{ET_STRATEGY}` (added on {RULE_DATE} after a second review, with every result "
-             f"above already seen; see change_log): the untuned Extra Trees of `modeling.et_params` ({p['n_estimators']} "
+    return [(f"Extra Trees surrogate `{ET_STRATEGY}` (added later on {RULE_DATE}, with every result above already "
+             f"seen; see change_log): the untuned Extra Trees of `modeling.et_params` ({p['n_estimators']} "
              "trees, scikit-learn defaults otherwise, random_state = the GP fit seed of each step), refitted at each "
              "step on the revealed candidates. Like `gp_mean`, it picks the highest prediction; ties go to the smaller "
              "`candidate_id`.")]
@@ -265,6 +368,7 @@ def conclusions_bo(results: Results) -> list[str]:
     out += rule_conclusions(results)
     out += surrogate_conclusion(results)
     out += publication_conclusion(results)
+    out += reach_conclusion(results)
     hits = init_hit_text(rec)
     if hits:
         out.append(hits)
@@ -369,13 +473,14 @@ def publication_conclusion(results: Results) -> list[str]:
 
 
 def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at: str, report_commit: str | None) -> str:
-    lines = header(results, "05 Retrospective Bayesian-optimization simulation",
+    lines = header(results, "05 Retrospective candidate-selection simulation",
                    "bo", created_at, report_commit)
     lines += [("> A simulation of choosing, one step at a time, which alloy to test next, with the alloys already in the "
                 "data as candidates. The \"experimental result\" of a chosen candidate is its measured value in the data: "
-                "no new experiment or new alloy. Random selection is the baseline. The two domain-rule strategies and the "
-                f"Extra Trees surrogate were added on {RULE_DATE}, after the results had been seen (post-hoc; see "
-                "change_log)."), ""]
+                "no new experiment or new alloy. Random selection is the baseline; the strategies rank the candidates by "
+                "a surrogate model (GP or Extra Trees), by Bayesian optimization (GP + qLogNEI) or by a domain rule. The "
+                f"two domain rules and the Extra Trees surrogate were added on {RULE_DATE}, after the first results had "
+                "been seen (post-hoc; see change_log)."), ""]
     reason = bo_unavailable(results)
     if reason:
         lines += section("Status", [reason])
@@ -402,13 +507,19 @@ def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at
         "",
         *([init_hit_text(rec), ""] if init_hit_text(rec) else []),
     ])
-    lines += section("Table 2 Target set", [
+    lines += section("Table 2 Hardest compositions reached", [
+        md_table(reach_rows(results), reach_columns(results)), "",
+        ("_Seeds reaching it: share of seeds whose best value reached the composition within the budget. Experiment "
+         "of the median best: the first experiment at which the median best value over the seeds (figure, panel b) "
+         "reached it; — if never. Added after the first results had been seen (descriptive only)._"),
+    ])
+    lines += section("Table 3 Target set", [
         md_table(bo_target_rows(results), BO_TARGET_COLUMNS), "",
         ("_Many top compositions rest on a single publication's value and may carry measurement or curation errors; "
-          "all are listed, none removed._"),
+          "all are listed, none removed. Notes on the sources were added after the results had been seen._"),
     ])
     lines += section("Main figures", figure_links(figures, (
-        ("readme_fig4", "Figure 4 Retrospective simulation: targets found and best value"),
+        ("readme_selection", "Retrospective candidate selection: targets found and best value so far"),
         ("bo_pool", "Distribution of the pool values and the threshold"),
         ("bo_paired", "Distribution of d paired with random selection"),
         ("bo_paired_reference", f"Distribution of d paired with {BO_NAMES_EN[BO_REFERENCE]}"),
@@ -430,7 +541,7 @@ def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at
           "luck of the start."),
         ("Literature data differ between laboratories, and values of one composition scatter; the ranking near the "
           "threshold is itself uncertain."),
-        "The target set includes extreme values from single records; they are kept in Table 2.",
+        "The target set includes extreme values from single records; they are kept in Table 3.",
     ]))
     lines += section("Next steps", bullets([
         (f"Overall summary: `reports/{report_file('summary')}`; display notebook: "
@@ -443,7 +554,7 @@ def bo_report(results: Results, figures: Mapping[str, Sequence[str]], created_at
 
 
 def bo_figure_inputs(results: Results) -> dict | None:
-    """Inputs of figure 4 and figures/05_bo/ from the recorded BO tables; None without a result."""
+    """Inputs of the selection-simulation figure and figures/05_bo/ from the recorded BO tables; None without a result."""
     bo = results.bo
     if bo is None or not bo.completed:
         return None
@@ -472,133 +583,121 @@ BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP 平均", "gp_qlogn
                "rule_low_vec": "低 VEC の規則（事後）", "et_mean": "Extra Trees 平均（事後）"}
 
 
-def readme_bo_line(results: Results) -> str:
-    """One line on the BO simulation for the README results block."""
-    head = L("**ベイズ最適化の回顧シミュレーション**",
-             "**Retrospective Bayesian optimization**")
+README_SELECTION_FIGURE = "figures/readme/fig3_selection_simulation.png"
+CLOSE_PUBLICATIONS = 1.5     # surrogates within this many target publications of the Al rule read as "close"
+
+
+def finding3_numbers(results: Results) -> dict | None:
+    """The values Finding 3 quotes, all from the recorded BO result; None without a completed run or
+    without the strategies it compares (random, the GP mean, GP + qLogNEI and the Al rule)."""
     bo = results.bo
     if bo is None or not bo.completed:
-        why = (L("未実行", "not run") if bo is None or bo.record is None else
-               L("古い結果。`python -m mpeaml.bo` を再実行する", "stale, re-run `python -m mpeaml.bo`") if bo.stale
-               else f"status {bo.status}")
-        return L(f"{head}：結果なし（{why}）。", f"{head}: no result ({why}).")
+        return None
     rec = bo.record
-    c, pool, a = rec["config"], rec["pool"], rec["analytic_random"]
-    names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
-    found = L("、", ", ").join(f"{names.get(s['strategy'], s['strategy'])} {s['n_top_found_mean']:.2f}"
-                               for s in rec["strategy_summary"])
-    fixed = bo_fixed_text(c["fixed"], english=True)
-    text = L(f"{head}：文献にある {pool['n_candidates']} 組成（`{bo.task_id}`、{fixed}）のうち、上位 {c['top_pct']:g}%"
-             f"（{pool['K_actual']} 個）を目標とする。{c['budget']} 回の実験までに見つけた数（{c['n_seeds']} 種の平均）："
-             f"{found}（ランダム選択の解析的な期待値 {a['target_n_top_found']:.2f}）。",
-             f"{head}: among {pool['n_candidates']} literature compositions (`{bo.task_id}`, "
-             f"{fixed}), the top {c['top_pct']:g}% ({pool['K_actual']}) are the targets. "
-             f"Found within {c['budget']} experiments, mean of {c['n_seeds']} seeds: {found} (analytic expectation for "
-             f"random {a['target_n_top_found']:.2f}).")
-    q = bo.strategy("gp_qlognei")
-    if q is not None:
-        if q["n_to_match_random"] is not None:
-            text += L(f"GP + qLogNEI は、ランダム選択が {c['budget']} 回で見つける数に {q['n_to_match_random']} 回で達した。",
-                      f" GP + qLogNEI matched random selection's {c['budget']}-experiment yield after "
-                      f"{q['n_to_match_random']}.")
-        else:
-            text += L(f"GP + qLogNEI は {c['budget']} 回以内にランダム選択に追いつかなかった。",
-                      f" GP + qLogNEI did not match random selection within {c['budget']} experiments.")
-    return text
-
-
-RULE_NAMES = {"rule_al": ("Al の多い順の規則", "the Al-first rule"), "rule_low_vec": ("VEC の低い順の規則", "the low-VEC rule")}
+    need = ("random", "gp_mean", BO_REFERENCE, "rule_al")
+    if any(bo.strategy(s) is None for s in need):
+        return None
+    found = {s["strategy"]: float(s["n_top_found_mean"]) for s in rec["strategy_summary"]}
+    best = {s["strategy"]: float(s["best_so_far_median"]) for s in rec["strategy_summary"]}
+    pubs = {p["strategy"]: float(p["publications_found_mean"])
+            for p in (rec.get("publications") or {}).get("strategies", [])}
+    table = reach(results) if bo.table("trajectories") is not None and bo.table("pool") is not None else None
+    top = None if table is None else table.loc[table["level"].eq("max")].set_index("strategy")
+    surrogates = [s for s in SURROGATES if s in found]
+    return {
+        "rec": rec, "found": found, "best": best, "pubs": pubs, "surrogates": surrogates,
+        "n_target_publications": (rec.get("publications") or {}).get("n_target_publications"),
+        "y_max": float(rec["pool"]["y_max"]),
+        "reach_n": {} if top is None else {s: (None if pd.isna(v) else int(v))
+                                           for s, v in top["n_median_reached"].items()},
+        "ee": rec.get("explore_vs_exploit") or {},
+        "unit": results.cfg["tasks"][bo.task_id]["unit"],
+    }
 
 
 def readme_bo_finding(results: Results) -> str:
-    """Finding 3 of the README summary from the recorded BO result: the GP against random selection and
-    the domain rules (post-hoc), picking by the GP mean against qLogNEI, and the two checks of the second
-    review (post-hoc): Extra Trees against the GP mean, and the target publications found. A rule that
-    found fewer targets than random selection is reported as no real comparison, not as a baseline the
-    GP beat; the headline names the GP only when the gain is specific to it. The strategies other than
-    random selection that reached more publications than GP + qLogNEI are listed after the publication
-    verdict (added after the results had been seen)."""
-    bo = results.bo
-    gp_specific = None if bo is None or not bo.completed else surrogate_verdict(bo.record)
-    head = (L("**発見 3：ここでは代理モデルが役に立つが、GP に限らない。探索の価値は示されない。**",
-              "**Finding 3: A surrogate model pays off here, not the GP in particular; exploration is not shown.**")
-            if gp_specific is False else
-            L("**発見 3：ここでは GP の代理モデルが役に立つ。探索の価値は示されない。**",
-              "**Finding 3: A GP surrogate pays off here; exploration is not shown.**"))
-    if bo is None or not bo.completed:
-        return L(f"- {head} BO の結果がない（`python -m mpeaml.bo`）。", f"- {head} No BO result (`python -m mpeaml.bo`).")
-    rec = bo.record
-    c, pool, ee = rec["config"], rec["pool"], rec["explore_vs_exploit"]
-    found = {s["strategy"]: dec(s["n_top_found_mean"]) for s in rec["strategy_summary"]}
-    vs_random = bo.strategy(BO_REFERENCE)["d_pos"]
-    n = c["n_seeds"]
-    rules = []
-    for name in RULE_STRATEGIES:
-        s, rule = bo.strategy(name), L(*RULE_NAMES[name])
-        if s["n_top_found_mean"] < bo.strategy("random")["n_top_found_mean"]:
-            rules.append(L(f"{rule}は {found[name]} 個でランダム選択より少なく、比較になっていない（[限界](#限界)）",
-                           f"{rule} found {found[name]}, fewer than random selection, so it is no real comparison "
-                           "([Limitations](#limitations))"))
+    """Finding 3 of the README summary: surrogate ranking against random selection and the Al rule, by
+    targets and by target publications, who reached the hardest composition first, and whether exploration
+    (qLogNEI) added anything. The wording follows the recorded comparisons; every number is recorded."""
+    v = finding3_numbers(results)
+    if v is None:
+        head = L("**発見 3：候補選択の回顧シミュレーション。**", "**Finding 3: retrospective candidate selection.**")
+        return L(f"- {head} 結果がない（`python -m mpeaml.bo`）。", f"- {head} No result (`python -m mpeaml.bo`).")
+    rec, found, pubs, best, unit = v["rec"], v["found"], v["pubs"], v["best"], v["unit"]
+    c, pool = rec["config"], rec["pool"]
+    names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
+    plain = {k: x.replace("（事後）", "").replace(" (post-hoc)", "") for k, x in names.items()}
+    surrogate_best = max(found[s] for s in v["surrogates"])
+    gain_over_rule = surrogate_best > found["rule_al"]
+    shown = [s for s in ("gp_mean", BO_REFERENCE, "rule_al") if s in pubs]
+    gap = max((pubs[s] for s in v["surrogates"] if s in pubs), default=None)
+    gap = None if gap is None or "rule_al" not in pubs else gap - pubs["rule_al"]
+    close = gap is not None and gap <= CLOSE_PUBLICATIONS
+    if gain_over_rule and close:
+        head = L("**発見 3：代理モデルで候補を順位づけるとランダムより大きく良いが、一行の冶金ルールに対する上積みは小さい。**",
+                 "**Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line "
+                 "metallurgical rule the gain is small.**")
+    elif gain_over_rule:
+        head = L("**発見 3：代理モデルで候補を順位づけると、ランダムにも一行の冶金ルールにも勝つ。**",
+                 "**Finding 3: Ranking candidates with a surrogate model beats both random picking and a one-line "
+                 "metallurgical rule.**")
+    else:
+        head = L("**発見 3：代理モデルで候補を順位づけるとランダムより良いが、一行の冶金ルールを超えない。**",
+                 "**Finding 3: Ranking candidates with a surrogate model beats random picking but not a one-line "
+                 "metallurgical rule.**")
+    first = L(
+        f"鋳造材の硬さの回顧シミュレーション（文献の {pool['n_candidates']} 組成、上位 {pool['K_actual']} 個が目標、"
+        f"{c['budget']} 回の実験、{c['n_seeds']} 種）で、GP の予測が最も高いものを常に選ぶと平均 {dec(found['gp_mean'])} 個、"
+        f"ランダム選択は {dec(found['random'])} 個、Al の多い順のルールは {dec(found['rule_al'])} 個の目標を見つけた。",
+        f"In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, the top "
+        f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds), always testing the GP's highest "
+        f"prediction found {dec(found['gp_mean'])} targets on average, random selection {dec(found['random'])} and the "
+        f"highest-Al-first rule {dec(found['rule_al'])}.")
+    parts = []
+    if gap is not None:
+        listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" for s in shown)
+        total = v["n_target_publications"]
+        if gap <= 0:
+            parts.append(L(f"目標の出典文献の数で数えると、Al ルールは代理モデルと同じかそれ以上に届いた（{listed}、全 {total} 文献）",
+                           f"Counted by distinct source publications, the Al rule reached as many as the surrogates "
+                           f"({listed}, of {total})"))
+        elif close:
+            parts.append(L(f"目標の出典文献の数で数えると Al ルールとの差は {dec(gap, 1)} 文献以下に縮み（{listed}、全 {total} 文献）",
+                           f"Counted by distinct source publications, the lead over the Al rule shrinks to "
+                           f"{dec(gap, 1)} publication{'s' if gap > 1.05 else ''} or less ({listed}, of {total})"))
         else:
-            more = s[f"vs_{BO_REFERENCE}"]["d_neg"]                                   # the rule found fewer
-            rules.append(L(f"{rule}は {found[name]} 個で、GP + qLogNEI の方が多く見つけたのは {more} 種",
-                           f"{rule} found {found[name]}, and GP + qLogNEI found more than it for {more} seeds"))
-    checks = []
-    if gp_specific is not None:
-        sc = rec["surrogate_comparison"]
-        checks.append(L(
-            f"同じく結果を見た後の確認として、調整しない Extra Trees を各ステップで学習し直し、予測が最も高いものを選ぶと "
-            f"{found[ET_STRATEGY]} 個（GP 平均は {found['gp_mean']} 個）で、GP 平均の方が多く見つけたのは {sc['gp_mean_more']} 種、"
-            f"少なかったのは {sc['et_more']} 種。"
-            + ("利得は GP に特有である。" if gp_specific else "利得は代理モデル一般について示されたもので、GP に特有とは言えない。"),
-            f" A check added after the results had been seen: an untuned Extra Trees, refitted at each step and picking "
-            f"its highest prediction, found {found[ET_STRATEGY]} against {found['gp_mean']} for the GP mean; the GP mean "
-            f"found more for {sc['gp_mean_more']} seeds and fewer for {sc['et_more']}, so "
-            + ("the gain is specific to the GP." if gp_specific else
-               "the gain is shown for a surrogate model, not for the GP in particular.")))
-    beyond = publication_verdict(rec)
-    if beyond is not None:
-        pub = rec["publications"]
-        by = {x["strategy"]: x for x in pub["strategies"]}
-        q, r = by[BO_REFERENCE], by[BASELINE]
-        checks.append(L(
-            ("もう一つの確認として、" if checks else "結果を見た後の確認として、") +
-            f"目標 {pub['n_targets']} 個は {pub['n_target_publications']} 文献に由来する。目標を見つけた文献の数は平均で "
-            f"GP + qLogNEI が {dec(q['publications_found_mean'])}、ランダム選択が {dec(r['publications_found_mean'])} で、"
-            f"GP + qLogNEI の方が多かったのは {q['vs_random']['d_pos']} 種。"
-            + ("優位は同じ文献の近傍を超えて及ぶ。" if beyond else "優位は同じ文献の近傍を超えては示されない。"),
-            (" A second check: the" if checks else " A check added after the results had been seen: the") +
-            f" {pub['n_targets']} targets come from {pub['n_target_publications']} publications: GP + qLogNEI found "
-            f"targets in {dec(q['publications_found_mean'])} of them on average, random selection in "
-            f"{dec(r['publications_found_mean'])}, and GP + qLogNEI reached more than random selection for "
-            f"{q['vs_random']['d_pos']} seeds, so "
-            + ("its advantage reaches beyond neighbours from the same publication." if beyond else
-               "its advantage is not shown beyond neighbours from the same publication.")))
-        above = sorted((x for x in pub["strategies"] if x["strategy"] not in (BO_REFERENCE, BASELINE)
-                        and x["publications_found_mean"] > q["publications_found_mean"]),
-                       key=lambda x: -x["publications_found_mean"])
-        if above:
-            names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
-            listed = L("、", ", ").join(f"{names[x['strategy']]} {dec(x['publications_found_mean'])}" for x in above)
-            checks.append(L(
-                f"結果を見た後に加えた注記：GP + qLogNEI が目標を見つけた文献の数（平均 {dec(q['publications_found_mean'])}）は、"
-                f"{listed} より少なく、この判定はランダム選択との比較にとどまる。",
-                f" Added after these results had been seen: GP + qLogNEI reached fewer target publications "
-                f"({dec(q['publications_found_mean'])} on average) than {listed}, so this verdict compares it with "
-                "random selection only."))
-    return L(
-        f"- {head} 鋳造材の硬さの回顧シミュレーション（文献にある {pool['n_candidates']} 組成、上位 {c['top_pct']:g}% が目標）"
-        f"で、GP の代理モデルは {c['budget']} 回の実験までに平均 {found['gp_qlognei']} 個の目標を qLogNEI で、"
-        f"{found['gp_mean']} 個を予測が最も高いものを常に選ぶことで見つけた。ランダム選択は {found['random']} 個で、"
-        f"種ごとに対にすると（{n} 種）、GP + qLogNEI の方が多く見つけたのは {vs_random} 種。結果を見た後に加えた"
-        f"領域規則のうち、{'；'.join(rules)}。"
-        f"探索は上乗せにならなかった：予測が最も高いものを選ぶ方が qLogNEI より多く見つけたのは {ee['gp_mean_more']} 種、"
-        f"少なかったのは {ee['qlognei_more']} 種（[図 4](#4-ベイズ最適化の回顧シミュレーション)）。{''.join(checks)}",
-        f"- {head} In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, "
-        f"the top {c['top_pct']:g}% as targets), a GP surrogate found on average {found['gp_qlognei']} targets within "
-        f"{c['budget']} experiments with qLogNEI and {found['gp_mean']} by always picking the highest prediction, against "
-        f"{found['random']} for random selection; paired by seed ({n} seeds), GP + qLogNEI found more than random "
-        f"selection for {vs_random}. Of the domain rules added after the results had been seen, "
-        f"{'; '.join(rules)}. Exploration added nothing on top: picking the highest prediction found more than qLogNEI "
-        f"for {ee['gp_mean_more']} seeds and fewer for {ee['qlognei_more']} "
-        f"([Figure 4](#4-retrospective-bayesian-optimization)).{''.join(checks)}")
+            parts.append(L(f"目標の出典文献の数で数えても代理モデルが上回る（{listed}、全 {total} 文献）",
+                           f"Counted by distinct source publications, the surrogates stay ahead ({listed}, of {total})"))
+    reach_n = v["reach_n"]
+    reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
+    if reached:
+        n_first, s_first = reached[0]
+        sur_best = sorted({best[s] for s in v["surrogates"]})
+        sur_text = num(sur_best[0]) if len(sur_best) == 1 else f"{num(sur_best[0])}–{num(sur_best[-1])}"
+        if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):
+            parts.append(L(f"プールで最も硬い合金には Al ルールが先に到達した（中央値の種で {n_first} 回目に "
+                           f"{num(v['y_max'])} {unit}。代理モデルの中央値は {sur_text} {unit} 止まり）",
+                           f"the Al rule reached the hardest alloy of the pool first ({num(v['y_max'])} {unit} by "
+                           f"experiment {n_first} in the median seed; the surrogates' median best stayed at "
+                           f"{sur_text} {unit})"))
+        else:
+            parts.append(L(f"プールで最も硬い合金（{num(v['y_max'])} {unit}）に最初に到達したのは {plain[s_first]}"
+                           f"（中央値の種で {n_first} 回目）",
+                           f"the hardest alloy of the pool ({num(v['y_max'])} {unit}) was reached first by "
+                           f"{plain[s_first]} (experiment {n_first} in the median seed)"))
+    second = (L("。", ", and ").join(parts) + L("。", ".")) if parts else ""
+    ee = v["ee"]
+    if ee.get("gp_mean_more", 0) > ee.get("qlognei_more", 0):
+        third = L(f"qLogNEI の探索は単純な順位づけに何も上乗せしなかった（平均 {dec(found[BO_REFERENCE])} 個）ので、この結果が"
+                  "支えるのは代理モデルの順位づけを小規模な閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない。",
+                  f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} targets), so "
+                  "this supports a small closed-loop test of surrogate ranking, not a claim that Bayesian optimization "
+                  "pays off.")
+    else:
+        third = L(f"qLogNEI の探索は単純な順位づけと同等以上だった（平均 {dec(found[BO_REFERENCE])} 個）。",
+                  f"qLogNEI's exploration did at least as well as the plain ranking ({dec(found[BO_REFERENCE])} "
+                  "targets).")
+    report = README_REPORT["05_bo"]
+    links = L(f"（[図]({README_SELECTION_FIGURE})、[詳細]({report})、英語）",
+              f" ([figure]({README_SELECTION_FIGURE}), [details]({report}))")
+    return f"- {head} {first}{L('', ' ')}{second}{L('', ' ')}{third}{links}"

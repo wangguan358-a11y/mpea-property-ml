@@ -478,20 +478,48 @@ def _task_notes(task_id: str, items: Sequence[Item], context: Mapping) -> tuple[
     return support, caveats
 
 
+# Why the column ranked first adopts no hypothesis, as a short note in the README table (`_top_label`).
+# The sentence templates of the reports for the same reasons are NOT_ADOPTED above.
+TOP_NOTE = {
+    "non_monotonic": {"en": "non-monotonic; library direction not adopted", "ja": "非単調。仮説の向きは採らない"},
+    "contrary": {"en": "opposite to the library; not adopted", "ja": "仮説と逆向き。採らない"},
+    "no_entry": {"en": "no library entry", "ja": "仮説なし"},
+    "flat": {"en": "flat", "ja": "平坦"},
+    "not_checkable": {"en": "levels not comparable", "ja": "水準を比べられない"},
+}
+
+
+def _top_label(item: Item, lang: str) -> str:
+    """'`d_vec` (peak near 6.26, non-monotonic; library direction not adopted)': the top column when its
+    direction is not one the library expects."""
+    if item.direction == "non-monotonic" and item.peak is not None:
+        word = f"peak near {_fmt(item.peak)}" if lang == "en" else f"{_fmt(item.peak)} 付近で最大"
+    elif item.direction == "categorical":
+        word = " > ".join(sorted(item.levels, key=lambda k: -item.levels[k]))
+    else:
+        word = DIRECTION_TEXT.get(item.direction or "", {}).get(lang, item.direction or "?")
+    note = TOP_NOTE.get(item.status, {}).get(lang, item.status)
+    return f"`{item.feature}` ({word}, {note})" if lang == "en" else f"`{item.feature}`（{word}、{note}）"
+
+
 def readme_cells(task_id: str, summary: Mapping, effects: pd.DataFrame | None, labels: Mapping,
                  max_matched: int = 3, lang: str = "en") -> tuple[str, str]:
-    """Two cells of the compact README table for one task: the column families
-    with mean - SD > 0, largest first, and the top columns whose direction agrees with the library,
-    each with its short reason and citation. Interpretation rules are those of `interpret`."""
+    """Two cells of the compact README table for one task: the column families with mean - SD > 0,
+    largest first, and the top columns with their effect: the column ranked first always (with why its
+    direction is not adopted when it does not match the library), then the top columns whose direction
+    agrees with the library, each with its short reason and citation. Interpretation rules are those of
+    `interpret`."""
     families = sorted((r for r in summary.get("families") or [] if r.get("positive")), key=lambda r: -r["mean"])
     family_text = " > ".join(labels[r["name"]][lang] for r in families) or (
         "mean − SD > 0 の族なし" if lang == "ja" else "none clears mean − SD > 0")
-    matched = [i for i in read_task(task_id, summary, effects) if i.positive and i.status == "matched"][:max_matched]
+    items = [i for i in read_task(task_id, summary, effects) if i.positive]
+    lead = items[0] if items and items[0].status != "matched" else None
+    matched = [i for i in items if i.status == "matched"][:max_matched]
     by_hypothesis: dict[str, list[Item]] = {}
     for i in matched:                                   # columns sharing one hypothesis share one reason
         by_hypothesis.setdefault(i.hypothesis.key, []).append(i)
     short, colon, sep = (SHORT_JA, "：", "；") if lang == "ja" else (SHORT, ": ", "; ")
-    parts = []
+    parts = [] if lead is None else [_top_label(lead, lang)]
     for members in by_hypothesis.values():
         h = members[0].hypothesis
         cites = _cites([h])
