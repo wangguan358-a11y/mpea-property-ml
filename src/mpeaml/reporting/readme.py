@@ -9,8 +9,8 @@ from pathlib import Path
 from .. import SPEC_VERSION
 from .. import hypotheses as hy
 from .text import (
-    BASE_REFERENCE_EN, BASE_REFERENCE_LONG_EN, current_language, dec, FAMILY_TEXT, integer, L, md_table, MISSING,
-    MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, r2_pm,
+    BASE_REFERENCE_EN, BASE_REFERENCE_LONG_EN, current_language, dec, FAMILY_TEXT, formula_text, integer, L, md_table,
+    MISSING, MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, r2_pm,
     README_REPORT, tx,
 )
 from .results import Results, TaskResult
@@ -23,11 +23,11 @@ from .posthoc import CV_ONLY_ABOVE, holdout_limitation, indicative_limitation, M
 
 PROPERTY_NAMES = {   # first column of the results table: (Japanese, English); other tasks show their id
     "hv": ("ビッカース硬さ", "Vickers hardness"),
-    "ys": ("降伏強さ", "Yield strength"),
+    "ys": ("耐力", "Yield strength"),
     "uts_t": ("引張強さ", "Tensile strength"),
     "elong_t": ("伸び", "Elongation"),
-    "ys_ht": ("高温降伏強さ", "High-temperature yield strength"),
-    "e_exp": ("ヤング率", "Young’s modulus"),
+    "ys_ht": ("高温耐力", "High-temperature yield strength"),
+    "e_exp": ("ヤング率", "Young's modulus"),
 }
 BASE_REFERENCE_JA = {"physics_rom_e": "物理基準", "reference_rt": "室温の値"}
 BASE_REFERENCE_LONG_JA = {"physics_rom_e": "混合則のヤング率", "reference_rt": "同じ合金状態の室温の耐力"}
@@ -110,10 +110,8 @@ def readme_rows(results: Results) -> list[dict]:
             "reading": MISSING if key is None else L(*README_READINGS.get(key, READINGS[key])),
         }
         if key == "cv_only" or (t.evaluated and not t.has_test):
-            row["control"] = L(f"{control_short(t, 'base' if t.floor_control == 'Base' else 'mean')} "
-                               f"{num(s['floor_mae'])}（CV）",
-                               f"{control_short(t, 'base' if t.floor_control == 'Base' else 'mean')} "
-                               f"{num(s['floor_mae'])} (CV)")
+            row["control"] = (f"{control_short(t, 'base' if t.floor_control == 'Base' else 'mean')} "
+                              f"{num(s['floor_mae'])} (CV)")
             row["gain"] = f"{pct(s['improvement_vs_floor_pct'])} (CV)"
         elif "strongest" in r:
             row["control"] = f"{control_short(t, r['strongest'])} {num(r['strongest_mae'])}"
@@ -306,10 +304,10 @@ def parity_notes(results: Results) -> list[str]:
             single = L("記録は 1 件", "a single record") if n_same == 1 else L(f"記録は {n_same} 件", f"{n_same} records")
             out.append(L(
                 f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
-                f"{top['formula']}（{top['processing']}、{single}"
-                + ("、候補選択の候補池で最も硬い組成" if pool_max else "") + "）。",
+                f"{formula_text(top['formula'])}（{top['processing']}、{single}"
+                + ("、候補選択の候補プールで最も硬い組成" if pool_max else "") + "）。",
                 f"`{t.task_id}`: the {num(top['actual'])} {t.unit} test point (predicted {num(top['predicted'])}) is "
-                f"{top['formula']} ({top['processing']}, {single}"
+                f"{formula_text(top['formula'])} ({top['processing']}, {single}"
                 + (", the hardest of the selection pool" if pool_max else "") + ")."))
         if r.get("key") == "cv_only":
             b = r["balance"]
@@ -355,8 +353,8 @@ def readme_figures_block(results: Results, figures: Mapping[str, Sequence[str]])
              image("readme_parity", L(f"{len(results.evaluated)} つの最終モデルの予測 vs 実測",
                                       f"Predicted vs measured for the {len(results.evaluated)} final models")), ""]
     exploratory = ", ".join(f"`{x}`" for x in (t.task_id for t in results.evaluated if not t.has_test))
-    caption = L("塗りつぶし：保留テストセット。中抜き：開発側の折外予測。破線：y = x。"
-                + (f"テストセットのないタスク（{exploratory}）は折外の点だけを示す。" if exploratory else ""),
+    caption = L("塗りつぶし：保留テストセット。中抜き：開発側のフォールド外予測。破線：y = x。"
+                + (f"テストセットのないタスク（{exploratory}）はフォールド外予測の点だけを示す。" if exploratory else ""),
                 "Filled: held-out test set; hollow: development out-of-fold; dashed: y = x."
                 + (f" Tasks without a test set ({exploratory}) show out-of-fold points only." if exploratory else ""))
     notes = parity_notes(results)
@@ -497,7 +495,7 @@ def readme_literature_block(results: Results) -> str:
             L(f"{fair} ではほぼ公平", f"close to fair for {fair}") if fair else ""]))
         lines.append(L(
             f"データ・範囲・分割が違うので順位づけではなく文脈である。ここではランダムな分割の誤差は組成グループ CV の "
-            f"{flatter} 倍（文献の値は{verdict}）、文献ごと保留すると {harder} 倍。",
+            f"{flatter}（文献の値は {verdict}）、文献ごと保留すると {harder}。",
             f"Data, scope and splits differ, so this is context, not a ranking. Here a random split gives {flatter} of the "
             f"grouped-CV error, so published random-split errors are {verdict}; holding out whole publications gives "
             f"{harder}."))

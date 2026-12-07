@@ -176,21 +176,29 @@ def indicative_limitation(results: Results) -> list[str]:
         r = reading(results, t)
         if r["key"] != "indicative":
             continue
-        en, ja = [], []
+        en = []
         if r["weak"]:
             en.append(f"only {pct(r['improvement'])} better than the strongest control ({control_name(t, r['strongest'])})")
-            ja.append(f"最も強い対照（{control_name(t, r['strongest'])}）より {pct(r['improvement'])} しか良くない")
         if r["low_r2"]:
             en.append(f"CV R² {dec(r['cv_r2'])}")
-            ja.append(f"CV の R² が {dec(r['cv_r2'])} と低い")
-        found.append((f"`{t.task_id}`", ", ".join(en), "、".join(ja)))
+        weak_ja = f"最も強い対照（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \
+            if r["weak"] else ""
+        if r["weak"] and r["low_r2"]:
+            ja = f"{weak_ja}り、CV の R² も {dec(r['cv_r2'])} と低い"
+        elif r["weak"]:
+            ja = f"{weak_ja}る"
+        else:
+            ja = f"CV の R² が {dec(r['cv_r2'])} と低い"
+        found.append((f"`{t.task_id}`", ", ".join(en), ja))
     if not found:
         return []
     if len(found) == 1:
         name, en, ja = found[0]
         return [L(f"- **{name} は参考扱い：** {ja}。", f"- **{name} is indicative only:** {en}.")]
     names_en = ", ".join(n for n, _, _ in found[:-1]) + " and " + found[-1][0]
-    return [L(f"- **{'、'.join(n for n, _, _ in found)} は参考扱い：** " + "。".join(f"{n} は{ja}" for n, _, ja in found) + "。",
+    space = lambda text: " " if text[:1].isascii() else ""   # noqa: E731 (a space before Latin text: 「は CV」)
+    return [L(f"- **{'、'.join(n for n, _, _ in found)} は参考扱い：** "
+              + "。".join(f"{n} は{space(ja)}{ja}" for n, _, ja in found) + "。",
               f"- **{names_en} are indicative only:** " + "; ".join(f"{n} {en}" for n, en, _ in found) + ".")]
 
 

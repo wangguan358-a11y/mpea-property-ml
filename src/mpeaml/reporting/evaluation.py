@@ -11,8 +11,8 @@ import pandas as pd
 from .. import hypotheses as hy
 from ..features import COVERAGE_STATES
 from .text import (
-    bullets, code, COVERAGE_ABBR, current_language, dec, FAMILY_TEXT, figure_links, integer, joined, md_table, MISSING,
-    num, pct, pm, r2_pm, report_file, scheme_text, share,
+    bullets, code, counted, COVERAGE_ABBR, current_language, dec, FAMILY_TEXT, figure_links, integer, joined, md_table,
+    MISSING, missing, num, pct, pm, r2_pm, report_file, scheme_text, share,
 )
 from .results import Results, TaskResult
 from .header import header, section
@@ -256,8 +256,8 @@ def conclusions_evaluation(results: Results) -> list[str]:
     parts = []
     for t in tested:
         table = {r["coverage_status"]: r for r in t.evaluation["coverage_errors"]}
-        cells = [f"{COVERAGE_ABBR[s]} {num(table[s]['mae'])} ({table[s]['n_records']} records)" for s in COVERAGE_STATES
-                 if s in table and table[s]["n_records"]]
+        cells = [f"{COVERAGE_ABBR[s]} {num(table[s]['mae'])} ({counted(table[s]['n_records'], 'record')})"
+                 for s in COVERAGE_STATES if s in table and table[s]["n_records"]]
         parts.append(f"`{t.task_id}` " + ", ".join(cells))
     if parts:
         out.append(("Test MAE by input-coverage status: " + "; ".join(parts) + ". The coverage flags are warnings "
@@ -287,6 +287,16 @@ IMPORTANCE_FEATURE_COLUMNS = (("rank", "rank"), ("feature", "column"),
                               ("status", "against the hypothesis library"))
 
 
+NUMERICAL_ZERO = 1e-9   # |MAE increase| below this is rounding noise (a column the model does not use): shown as 0
+
+
+def importance_value(mean, sd) -> str:
+    """'2.25 ± 1.73'; rounding noise such as -7.11e-16 shows as 0."""
+    def shown(v):
+        return num(0.0 if not missing(v) and abs(float(v)) < NUMERICAL_ZERO else v)
+    return f"{shown(mean)} ± {shown(sd)}"
+
+
 def importance_rows(t: TaskResult, n: int = 10) -> tuple[list[dict], list[dict]]:
     """Family rows and the top-n single-column rows of one task (perm_importance.csv)."""
     table = t.table("perm_importance")
@@ -297,7 +307,7 @@ def importance_rows(t: TaskResult, n: int = 10) -> tuple[list[dict], list[dict]]
     lang = current_language()
     yes, no = "yes", "no"
     fam_rows = [{"family": FAMILY_TEXT.get(r.name, {}).get(lang, r.name), "n_columns": integer(r.n_columns),
-                 "value": f"{num(r.mean)} ± {num(r.sd)}", "positive": yes if str(r.positive) == "True" else no}
+                 "value": importance_value(r.mean, r.sd), "positive": yes if str(r.positive) == "True" else no}
                 for r in families.itertuples()]
     features = table.loc[table["kind"].eq("feature")].sort_values("rank", kind="mergesort").head(n)
     feat_rows = []
@@ -310,7 +320,7 @@ def importance_rows(t: TaskResult, n: int = 10) -> tuple[list[dict], list[dict]]
             direction_text = hy.DIRECTION_TEXT.get(direction or "", {}).get(lang, MISSING)
         status = MISSING if item is None else hy.STATUS_TEXT[item.status] + (
             f" ({item.hypothesis.key})" if item.hypothesis is not None else "")
-        feat_rows.append({"rank": integer(r.rank), "feature": code(r.name), "value": f"{num(r.mean)} ± {num(r.sd)}",
+        feat_rows.append({"rank": integer(r.rank), "feature": code(r.name), "value": importance_value(r.mean, r.sd),
                           "positive": yes if str(r.positive) == "True" else no, "direction": direction_text,
                           "status": status})
     return fam_rows, feat_rows

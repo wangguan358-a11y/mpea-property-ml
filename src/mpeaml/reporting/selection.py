@@ -2,15 +2,38 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
+from ..selection import tuning_text
 from .text import (
     bullets, code, dec, figure_links, integer, joined, md_table, MISSING, num, pct, pm, report_file, scheme_text,
     STATUS_TEXT, tx,
 )
 from .results import Results, TaskResult
 from .header import header, section
+
+
+# The tuning clause as train wrote it up to the committed results (code `c5bdc1d`): the number is the improvement
+# of tuned on untuned, so "-3.207%" meant that tuning raised the MAE by 3.207%, while the words read as a fall.
+OLD_TUNING_CLAUSE = re.compile(
+    r"tuning LightGBM changed CV MAE by (\S+)% versus untuned \((?:more|not more) than (\S+)%\)")
+
+
+def selection_reason(selection: Mapping) -> str:
+    """The recorded reason of the selection (rule 7) for display. In reasons recorded with the old tuning
+    clause, that clause is rewritten from the recorded improvement to say whether tuning lowered or raised the
+    CV MAE; the rest of the reason and every number are unchanged."""
+    effect = (selection.get("diagnostics") or {}).get("tuning_effect") or {}
+
+    def rewrite(match: re.Match) -> str:
+        gain = effect.get("improvement_pct")
+        if gain is None and match.group(1) != "n/a":
+            gain = float(match.group(1))
+        return tuning_text(gain, float(match.group(2)))
+
+    return OLD_TUNING_CLAUSE.sub(rewrite, selection["reason"])
 
 
 def selection_rows(results: Results) -> list[dict]:

@@ -91,7 +91,20 @@ def test_indicative_limitation_names_both_reasons():
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
     assert en == "- **`both` is indicative only:** only +19.0% better than the strongest control (mean), CV R² 0.29."
-    assert ja == "- **`both` は参考扱い：** 最も強い対照（平均値）より +19.0% しか良くない、CV の R² が 0.29 と低い。"
+    assert ja == "- **`both` は参考扱い：** 最も強い対照（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
+
+
+def test_indicative_limitation_of_several_tasks_spaces_latin_text():
+    """Each task gets its own sentence; a sentence that starts with Latin text has a space after は."""
+    results = _results({"weak": _task("weak", test_mae=81.0), "low_r2": _task("low_r2", cv_r2=0.29)})
+    with readme_language("en"):
+        (en,) = indicative_limitation(results)
+    with readme_language("ja"):
+        (ja,) = indicative_limitation(results)
+    assert en == ("- **`weak` and `low_r2` are indicative only:** `weak` only +19.0% better than the strongest "
+                  "control (mean); `low_r2` CV R² 0.29.")
+    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最も強い対照（平均値）に対する改善が +19.0% にとどまる。"
+                  "`low_r2` は CV の R² が 0.29 と低い。")
 
 
 # ---------------------------------------------------------- scaled reference
