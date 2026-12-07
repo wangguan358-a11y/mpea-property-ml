@@ -302,3 +302,35 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert "did at least as well as the plain ranking" in readme_bo_finding(results)
     results.bo = None
     assert "No result" in readme_bo_finding(results)
+
+
+def test_tuning_clause_says_whether_tuning_lowered_or_raised_the_mae():
+    """The recorded improvement is 100 x (untuned - tuned) / untuned: negative means tuning raised the MAE.
+    Reasons recorded with the old clause ("changed CV MAE by -3.207%") are shown with the new one."""
+    from mpeaml.reporting import selection_reason
+    from mpeaml.selection import tuning_text
+
+    assert tuning_text(5.0, 2) == "tuning lowered the CV MAE of LightGBM by 5% versus untuned (more than 2%)"
+    assert tuning_text(0.4525, 2) == ("tuning lowered the CV MAE of LightGBM by 0.4525% versus untuned "
+                                      "(not more than 2%)")
+    assert tuning_text(-3.207, 2) == "tuning raised the CV MAE of LightGBM by 3.207% versus untuned (no improvement)"
+    assert "unchanged" in tuning_text(0.0, 2) and "not computed" in tuning_text(None, 2)
+    old = ("floor Mean|none|none CV MAE 161; tuning LightGBM changed CV MAE by -3.207% versus untuned "
+           "(not more than 2%); locked fold MAE SD 13.97.")
+    selection = {"reason": old, "diagnostics": {"tuning_effect": {"improvement_pct": -3.20712}}}
+    assert selection_reason(selection) == ("floor Mean|none|none CV MAE 161; tuning raised the CV MAE of LightGBM "
+                                           "by 3.207% versus untuned (no improvement); locked fold MAE SD 13.97.")
+    new = {"reason": f"best CV MAE 72.03; {tuning_text(-3.207, 2)}.", "diagnostics": {}}
+    assert selection_reason(new) == new["reason"]                              # current wording is shown as recorded
+
+
+def test_counts_importance_noise_and_formulas_are_written_for_reading():
+    from mpeaml.reporting import counted
+    from mpeaml.reporting.evaluation import importance_value
+    from mpeaml.reporting.text import formula_text
+
+    assert [counted(n, "record") for n in (0, 1, 2)] == ["0 records", "1 record", "2 records"]
+    assert counted(1, "seed") == "1 seed" and counted(28, "key") == "28 keys"
+    assert importance_value(-7.11e-16, 1.59e-15) == "0 ± 0"
+    assert importance_value(2.25, 1.73) == "2.25 ± 1.73"
+    assert formula_text("Al1 Co1 Cr1 Ni1") == "Al1Co1Cr1Ni1"

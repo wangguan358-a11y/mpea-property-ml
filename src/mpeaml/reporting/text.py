@@ -131,6 +131,18 @@ def code(value) -> str:
     return MISSING if missing(value) else f"`{value}`"
 
 
+def formula_text(formula) -> str:
+    """A dataset formula as prose writes it: 'Al1 Co1 Cr1 Ni1' -> 'Al1Co1Cr1Ni1'."""
+    return MISSING if missing(formula) else "".join(str(formula).split())
+
+
+def counted(n, noun: str, plural: str | None = None) -> str:
+    """'1 record', '3 records'; `plural` for an irregular noun. A missing count shows as MISSING."""
+    if missing(n):
+        return f"{MISSING} {plural or noun + 's'}"
+    return f"{int(n)} {noun if int(n) == 1 else (plural or noun + 's')}"
+
+
 def joined(values: Iterable, empty: str | None = None) -> str:
     """Values joined with the list separator of the report language; `empty` (default 'none'
     in that language) when there are none."""

@@ -6,14 +6,14 @@ My background is in polymer formulation development, where data sets are small, 
 
 The thing I most want to show is that the way you split the data for evaluation changes how good a model looks. A random split puts the same composition on both the training and the evaluation side, so the error tends to look small and understates the error you will get when predicting a new alloy. That is why everything here is scored on compositions the model has not seen.
 
-As a result, hardness and yield strength are accurate enough to screen candidates. Tensile strength and elongation, on the other hand, are hard to predict without grain size and heat-treatment information. That is my honest conclusion.
+Scored this way, hardness and yield strength are accurate enough to screen candidates, while tensile strength and elongation remain hard to predict without grain size and heat-treatment information.
 
 The models predict six mechanical properties of multi-principal element alloys from composition, processing route and test conditions (about 1,500 public literature records) and are compared against the best trivial prediction. A personal project on public data, not affiliated with any employer.
 
 ## Findings
 
-- **Finding 1: the split decides what you believe.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
-- **Finding 2: hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions and keep the ranking (test Spearman ρ 0.88 and 0.87); high-temperature yield strength does too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
+- **Finding 1: The split decides what you believe.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
+- **Finding 2: Hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions and keep the ranking (test Spearman ρ 0.88 and 0.87); high-temperature yield strength does too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
 <!-- bo_finding:start -->
 - **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small.** In a retrospective simulation on cast-alloy hardness (226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds), always testing the GP's highest prediction found 9.37 targets on average, random selection 2.80 and the highest-Al-first rule 6.40. By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8), in the median seed only the Al rule reached the hardest alloy (1183 HV, by experiment 19), and qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
@@ -28,7 +28,7 @@ The models predict six mechanical properties of multi-principal element alloys f
 | Tensile strength | `uts_t` (MPa) | GP | 223 ± 27.2 | 0.18 | 218 | mean 252 | +13.4% | indicative |
 | Elongation | `elong_t` (%) | LightGBM untuned | 16.8 ± 3.11 | 0.16 | 12.5 | mean 18.7 | +33.1% | indicative |
 | High-temperature yield strength | `ys_ht` (MPa) | Extra Trees (ratio) | 109 ± 19.4 | 0.78 | 136 | scaled room-temperature value 281 | +51.5% | usable* |
-| Young’s modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
+| Young's modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
 
 **Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Strongest control**: the best trivial prediction (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`).
 
@@ -52,7 +52,7 @@ CV MAE of each split divided by that of the composition-grouped CV used for sele
 
 ![Predicted vs measured for the 6 final models](figures/readme/fig2_parity.png)
 
-Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1 Co1 Cr1 Ni1 (CAST, a single record, the hardest of the selection pool). `uts_t`: predictions span 527–1121 MPa, measurements 400–1400 (5th–95th percentiles). `e_exp`: the band near 81.7 GPa is Hf-Nb-Ta-Ti-Zr (52 of 64 test records), read from CV only. `e_exp`: 6 points (16.6–55.0 GPa) are recorded below half the rule-of-mixtures modulus.
+Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1Co1Cr1Ni1 (CAST, a single record, the hardest of the selection pool). `uts_t`: predictions span 527–1121 MPa, measurements 400–1400 (5th–95th percentiles). `e_exp`: the band near 81.7 GPa is Hf-Nb-Ta-Ti-Zr (52 of 64 test records), read from CV only. `e_exp`: 6 points (16.6–55.0 GPa) are recorded below half the rule-of-mixtures modulus.
 <!-- figures:end -->
 
 ## What the models learned
@@ -74,7 +74,7 @@ Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-c
 
 **Author's reading:**
 
-- **Act on first: a small closed loop on cast hardness, GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and an arc-melted button can be Vickers-tested within a day. The simulation does not show that the GP beats a metallurgist's rule: it found more targets, mostly neighbours from the same papers, while the Al rule reached the hardest alloy first. About ten alloys, half picked by the GP and half by the Al rule, would settle that in a week of melting and indentation.
+- **Act on first: a small closed loop on cast hardness, GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and an arc-melted button can be Vickers-tested within a day. The simulation does not show that the GP beats a metallurgist's rule: it found more targets, mostly neighbours from the same papers, while the Al rule reached the hardest alloy first. About ten alloys, half picked by the GP and half by the Al rule, can be melted and indented in about a week; that gives a first answer, not a settled one.
 - **Test next: what VEC and Δχ stand for in hardness.** VEC ranks first but acts non-monotonically: median cast hardness peaks at VEC 6–7 (655 HV, 3d-transition-metal alloys recorded mostly as BCC/B2, some with Laves or other secondary phases), against 396 HV at VEC ≤ 5 (mainly BCC refractory alloys) and 231 HV above 8 (FCC where a single phase is recorded), an observation from the recorded phases made after the results, not in the hypothesis library. Δχ, VEC and δ move together across these alloys, so pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would tell whether hardness tracks ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
 - **The largest errors point at the data.** Al0.3CoCrFeNi appears cast, annealed and cold-rolled-and-annealed under one processing label, so grain size and ageing are the first inputs to add for tensile strength. A Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope without an extensometer), and the hardest record, Al1Co1Cr1Ni1 at 1183 HV labelled as cast, is to be checked against its paper. These records stay as published because the test set was fixed before any result was read ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
 

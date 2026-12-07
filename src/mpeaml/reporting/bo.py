@@ -12,7 +12,7 @@ from ..bo_sim import (
 )
 from ..export import DATA_CITATION
 from .text import (
-    bullets, code, current_language, dec, figure_links, integer, joined, L, md_table, MISSING, num,
+    bullets, code, counted, current_language, dec, figure_links, integer, joined, L, md_table, MISSING, num,
     README_REPORT, report_file, share, tx,
 )
 from .results import Results
@@ -241,7 +241,7 @@ def bo_pool_lines(results: Results) -> list[str]:
     roles = pool.get("records_by_role", {})
     excluded = bo.table("excluded")
     cols = sorted({c for v in (excluded["missing_columns"] if excluded is not None else []) for c in str(v).split(";") if c})
-    by_records = ", ".join(f"{v} with {k} records" for k, v in pool["candidates_by_records"].items())
+    by_records = ", ".join(f"{v} with {counted(k, 'record')}" for k, v in pool["candidates_by_records"].items())
     missing_cols = joined(f"`{x}`" for x in cols)
     features, dropped = joined(f"`{x}`" for x in rec["features"]), joined(f"`{x}`" for x in rec["dropped_constant"])
     version = rec["config"]["feature_version"]
@@ -343,7 +343,7 @@ def conclusions_bo(results: Results) -> list[str]:
         if best["d_pos"] is not None:
             total = best["d_pos"] + best["d_zero"] + best["d_neg"]
             text = (f"Paired by seed (same initial designs), the difference d in targets found, {name} minus random "
-                     f"selection: d > 0 for {best['d_pos']} seeds, d = 0 for {best['d_zero']}, d < 0 for "
+                     f"selection: d > 0 for {counted(best['d_pos'], 'seed')}, d = 0 for {best['d_zero']}, d < 0 for "
                      f"{best['d_neg']} (mean {dec(best['d_mean'])}, median {num(best['d_median'])}).")
             text += (" d > 0 for a majority of seeds, so the advantage does not rest on a few lucky starts."
                      if best["d_pos"] > total / 2 else
@@ -402,8 +402,9 @@ def rule_conclusions(results: Results) -> list[str]:
         out.append((f"{bo_name(name)}: {dec(s['n_top_found_mean'])} targets found on average in "
                     f"{results.bo.record['config']['budget']} experiments, against {dec(q['n_top_found_mean'])} for "
                     f"{bo_name(BO_REFERENCE)} and {dec(results.bo.strategy('random')['n_top_found_mean'])} for random "
-                    f"selection. Paired by seed, the rule minus {BO_NAMES_EN[BO_REFERENCE]}: d > 0 for {d['d_pos']} "
-                    f"seeds, d = 0 for {d['d_zero']}, d < 0 for {d['d_neg']} (mean {dec(d['d_mean'])})."))
+                    f"selection. Paired by seed, the rule minus {BO_NAMES_EN[BO_REFERENCE]}: d > 0 for "
+                    f"{counted(d['d_pos'], 'seed')}, d = 0 for {d['d_zero']}, d < 0 for {d['d_neg']} "
+                    f"(mean {dec(d['d_mean'])})."))
     return out
 
 
@@ -463,7 +464,7 @@ def publication_conclusion(results: Results) -> list[str]:
     return [(f"Publications (post-hoc): the {pub['n_targets']} targets come from {pub['n_target_publications']} "
              f"publications. Within {rec['config']['budget']} experiments, {bo_name(BO_REFERENCE)} found targets in "
              f"{dec(q['publications_found_mean'])} of them on average, random selection in "
-             f"{dec(r['publications_found_mean'])}; paired by seed, d > 0 for {d['d_pos']} seeds, d = 0 for "
+             f"{dec(r['publications_found_mean'])}; paired by seed, d > 0 for {counted(d['d_pos'], 'seed')}, d = 0 for "
              f"{d['d_zero']}, d < 0 for {d['d_neg']}. Follow-ups (targets found from a publication in which a target "
              f"had already been found): {dec(q['followups_mean'])} against {dec(r['followups_mean'])}. "
              + ("GP + qLogNEI reached more publications for a majority of seeds, so its advantage reaches beyond "
@@ -646,8 +647,8 @@ def readme_bo_finding(results: Results) -> str:
                  "metallurgical rule.**")
     first = L(
         f"鋳造材の硬さの回顧シミュレーション（文献の {pool['n_candidates']} 組成、上位 {pool['K_actual']} 個が目標、"
-        f"{c['budget']} 回の実験、{c['n_seeds']} 種）で、GP の予測が最も高いものを常に選ぶと平均 {dec(found['gp_mean'])} 個、"
-        f"ランダム選択は {dec(found['random'])} 個、Al の多い順のルールは {dec(found['rule_al'])} 個の目標を見つけた。",
+        f"{c['budget']} 回の実験、{c['n_seeds']} シード）で、GP の予測が最も高いものを常に選ぶと平均 {dec(found['gp_mean'])} 個、"
+        f"ランダム選択は {dec(found['random'])} 個、Al 優先の規則は {dec(found['rule_al'])} 個の目標を見つけた。",
         f"In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, the top "
         f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds), always testing the GP's highest "
         f"prediction found {dec(found['gp_mean'])} targets on average, random selection {dec(found['random'])} and the "
@@ -657,10 +658,10 @@ def readme_bo_finding(results: Results) -> str:
         listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" for s in shown)
         total = v["n_target_publications"]
         if gap <= 0:
-            parts.append(L(f"出典文献の数では Al ルールが代理モデルと同じかそれ以上に届き（{listed}、全 {total} 文献）",
+            parts.append(L(f"出典文献の数では Al 優先の規則が代理モデルと同じかそれ以上に届き（{listed}、全 {total} 文献）",
                            f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})"))
         elif close:
-            parts.append(L(f"出典文献の数では Al ルールとの差が {dec(gap, 1)} 文献以下に縮み（{listed}、全 {total} 文献）",
+            parts.append(L(f"出典文献の数では Al 優先の規則との差が {dec(gap, 1)} 文献以下に縮み（{listed}、全 {total} 文献）",
                            f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
                            f"of {total})"))
         else:
@@ -671,11 +672,11 @@ def readme_bo_finding(results: Results) -> str:
     if reached:
         n_first, s_first = reached[0]
         if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):
-            parts.append(L(f"中央値の種で最も硬い合金（{num(v['y_max'])} {unit}）に届いたのは Al ルールだけで（{n_first} 回目）",
+            parts.append(L(f"中央値のシードで最も硬い合金（{num(v['y_max'])} {unit}）に届いたのは Al 優先の規則だけで（{n_first} 回目）",
                            f"in the median seed only the Al rule reached the hardest alloy ({num(v['y_max'])} {unit}, by "
                            f"experiment {n_first})"))
         else:
-            parts.append(L(f"最も硬い合金（{num(v['y_max'])} {unit}）に最初に届いたのは {plain[s_first]}（中央値の種で "
+            parts.append(L(f"最も硬い合金（{num(v['y_max'])} {unit}）に最初に届いたのは {plain[s_first]}（中央値のシードで "
                            f"{n_first} 回目）で",
                            f"the hardest alloy ({num(v['y_max'])} {unit}) was reached first by {plain[s_first]} "
                            f"(experiment {n_first} in the median seed)"))

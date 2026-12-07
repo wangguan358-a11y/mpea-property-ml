@@ -442,6 +442,19 @@ def select_scheme(data: TaskData, results: Mapping[str, SchemeResult], cfg: Mapp
     }
 
 
+def tuning_text(gain: float | None, tie: float) -> str:
+    """How nested tuning changed the CV MAE of LightGBM, in words. `gain` is the improvement of tuned on
+    untuned, 100 x (untuned - tuned) / untuned: positive when tuning lowered the MAE, negative when it raised it."""
+    if gain is None:
+        return "the effect of tuning LightGBM on its CV MAE was not computed"
+    if gain > 0:
+        verdict = "more" if gain > tie else "not more"
+        return f"tuning lowered the CV MAE of LightGBM by {_fmt(gain)}% versus untuned ({verdict} than {tie:g}%)"
+    if gain < 0:
+        return f"tuning raised the CV MAE of LightGBM by {_fmt(-gain)}% versus untuned (no improvement)"
+    return "tuning left the CV MAE of LightGBM unchanged (no improvement)"
+
+
 def selection_reason(selection: Mapping, results: Mapping[str, SchemeResult], data: TaskData, cfg: Mapping,
                      tuning_effect: Mapping | None, top_share: Mapping) -> str:
     """Rule 7: which rule decided, the floor gap, the tuning gain, stability and agreement."""
@@ -475,9 +488,7 @@ def selection_reason(selection: Mapping, results: Mapping[str, SchemeResult], da
         if locked.is_control:
             parts.append("a control lies within the tie range of the best model, so the control is locked")
     if tuning_effect is not None:
-        gain = tuning_effect.get("improvement_pct")
-        verdict = "more" if gain is not None and gain > tie else "not more"
-        parts.append(f"tuning LightGBM changed CV MAE by {_fmt(gain)}% versus untuned ({verdict} than {tie:g}%)")
+        parts.append(tuning_text(tuning_effect.get("improvement_pct"), tie))
     parts.append(f"locked fold MAE SD {_fmt(locked.metrics['mae_std'])}")
     agree = selection["selection_agreement"]
     parts.append(f"per-partition agreement {round(agree * data.n_reps)}/{data.n_reps}; the locked scheme beats the floor "

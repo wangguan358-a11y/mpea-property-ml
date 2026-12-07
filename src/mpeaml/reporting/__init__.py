@@ -20,8 +20,8 @@ The names below are the ones used by `mpeaml.report`, `mpeaml.run_all`, the note
 from __future__ import annotations
 
 from .text import (
-    bullets, code, current_language, dec, EXAMPLE_PREDICTIONS, integer, joined, L, md_table, MISSING, missing, num, pct,
-    pm, PRODUCTION_CONFIG, README_BLOCKS, README_END, README_FILES, readme_language, README_START, report_file,
+    bullets, code, counted, current_language, dec, EXAMPLE_PREDICTIONS, integer, joined, L, md_table, MISSING, missing,
+    num, pct, pm, PRODUCTION_CONFIG, README_BLOCKS, README_END, README_FILES, readme_language, README_START, report_file,
     REPORT_FILES, REPORT_STEMS, scheme_text, share,
 )
 from .results import load_results, Results, TaskResult
@@ -30,8 +30,8 @@ from .data import (
     conclusions_data, data_report, LEAKAGE_COLUMNS, leakage_rows, TASK_STATUS_COLUMNS, task_status_rows, top_systems,
 )
 from .selection import (
-    conclusions_leakage, conclusions_model_selection, model_selection_report, SELECTION_COLUMNS, selection_rows,
-    split_ratios,
+    conclusions_leakage, conclusions_model_selection, model_selection_report, SELECTION_COLUMNS, selection_reason,
+    selection_rows, split_ratios,
 )
 from .evaluation import (
     conclusions_evaluation, EVALUATION_COLUMNS, evaluation_report, evaluation_rows, IMPORTANCE_FAMILY_COLUMNS,
@@ -68,7 +68,7 @@ __all__ = [
     "bo_lengthscale_rows", "bo_pool_lines", "bo_report", "bo_setting_lines", "bo_strategy_rows", "BO_TARGET_COLUMNS",
     "bo_target_rows", "bo_unavailable", "bullets", "code", "COMPOSITION_SIZE_COLUMNS", "composition_size_rows",
     "conclusions_bo", "conclusions_data", "conclusions_evaluation", "conclusions_leakage",
-    "conclusions_model_selection", "conclusions_prediction", "COVERAGE_STATES", "current_language", "DATA_CITATION",
+    "conclusions_model_selection", "conclusions_prediction", "counted", "COVERAGE_STATES", "current_language", "DATA_CITATION",
     "data_report", "dec", "EVALUATION_COLUMNS", "evaluation_report", "evaluation_rows", "EXAMPLE_PREDICTIONS",
     "final_oof_panels", "group_mae_panels", "IMPORTANCE_FAMILY_COLUMNS", "IMPORTANCE_FEATURE_COLUMNS",
     "importance_panels", "importance_ready", "importance_rows", "init_hit_text", "integer", "joined", "L", "LEAKAGE_COLUMNS",
@@ -79,7 +79,7 @@ __all__ = [
     "reading", "READING_COLUMNS", "reading_rows", "README_BLOCKS", "readme_blocks", "readme_commit", "README_END", "README_FILES", "readme_language",
     "readme_literature_block", "readme_physics_inputs", "readme_split_tables", "README_START", "ReadmeBlockError",
     "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scaled_reference", "scheme_text",
-    "SELECTION_COLUMNS",
+    "SELECTION_COLUMNS", "selection_reason",
     "selection_rows", "selection_stability_panels", "SHAP_COLUMNS", "shap_panels", "shap_rows", "share",
     "SPLIT_METHOD_COLUMNS", "split_method_rows", "split_panels", "split_ratios", "summary_report", "task_frames",
     "task_interpretation", "TASK_STATUS_COLUMNS", "task_status_rows", "TaskResult", "tensile_records", "test_balance",

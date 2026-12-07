@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (posthoc): `20261207T120842Z`
 - Results created (UTC): 2026-12-07T12:08:42+00:00
-- Report created (UTC): 2026-12-07T12:09:46+00:00 (code_commit `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`)
+- Report created (UTC): 2026-12-07T22:59:40+00:00 (code_commit `da23c211d1b761598e6f89732415dea309a051b2`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 > Added on 2026-12-05, with every result of reports 01–05 already seen. The rules were written into the code and `docs/design_decisions.md` (Post-hoc additions) before these results were produced. Nothing here changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library, and the test set is not used to choose anything. Every addition, with the commit that fixed its rule and the commit of its results, is listed in [docs/audit.md](../docs/audit.md).
@@ -50,7 +50,7 @@ Prediction = the room-temperature yield strength of the same alloy state × the 
 
 Two strategies added to the retrospective simulation (logged in `bo.change_log`): `rule_al` picks the remaining candidate with the highest Al atomic fraction (Kao et al. 2009), `rule_low_vec` the one with the lowest VEC (Guo et al. 2011: low VEC favours BCC). Both share the random initial designs of each seed; ties go to the smaller `candidate_id`. Full tables: `reports/05_bo.md`.
 
-- rule: highest Al first (post-hoc): 6.40 targets found on average in 50 experiments, against 8.43 for GP + qLogNEI (Bayesian optimization) and 2.80 for random selection. Paired by seed, the rule minus GP + qLogNEI: d > 0 for 1 seeds, d = 0 for 2, d < 0 for 27 (mean -2.03).
+- rule: highest Al first (post-hoc): 6.40 targets found on average in 50 experiments, against 8.43 for GP + qLogNEI (Bayesian optimization) and 2.80 for random selection. Paired by seed, the rule minus GP + qLogNEI: d > 0 for 1 seed, d = 0 for 2, d < 0 for 27 (mean -2.03).
 - rule: lowest VEC first (post-hoc): 0.73 targets found on average in 50 experiments, against 8.43 for GP + qLogNEI (Bayesian optimization) and 2.80 for random selection. Paired by seed, the rule minus GP + qLogNEI: d > 0 for 0 seeds, d = 0 for 0, d < 0 for 30 (mean -7.70).
 - Seeds whose shared initial design (10 random candidates) already contains a target: 16/30. On those seeds every strategy has found a target before choosing anything, so the experiment of the first target found cannot separate the strategies and is not reported.
 
