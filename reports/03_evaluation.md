@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (evaluate): `20261207T114830Z`
 - Results created (UTC): 2026-12-07T11:48:30+00:00
-- Report created (UTC): 2026-12-07T12:09:46+00:00 (code_commit `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`)
+- Report created (UTC): 2026-12-07T22:59:40+00:00 (code_commit `da23c211d1b761598e6f89732415dea309a051b2`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Test scores and usability
@@ -239,7 +239,7 @@ Cross-check: the main method is permutation importance with ALE for the directio
 | element fractions | 18 | 11.2 ± 5.99 | yes |
 | processing | 1 | 2.74 ± 1.97 | yes |
 | the reference value base_y | 1 | 0.924 ± 0.428 | yes |
-| test conditions | 1 | -7.11e-16 ± 1.59e-15 | no |
+| test conditions | 1 | 0 ± 0 | no |
 
 | rank | column | MAE increase mean ± SD | mean − SD > 0 | effect direction (ALE) | against the hypothesis library |
 |---|---|---|---|---|---|
@@ -278,7 +278,7 @@ Cross-check: the main method is permutation importance with ALE for the directio
 - Beat the baseline (check fixed before testing): 6/6: `hv` Extra Trees (direct, engineered), `ys` Extra Trees (direct, original), `uts_t` GP (direct, original), `elong_t` LightGBM untuned (direct, engineered), `ys_ht` Extra Trees (ratio, grouped), `e_exp` Extra Trees (delta, original).
 - Of the 6 tasks with a test set, the test MAE did not fall below the floor for 0. Even above the floor, whether a model can screen alloys depends on the error each property can tolerate.
 - Placed in the distribution of the selected scheme's outer-fold MAE, the test MAE is within range for 6 tasks, above the largest for 0 and below the smallest for 0. Read this comparison with care for tasks whose number of test groups lies outside the range of the validation folds (`hv`, `ys`, `e_exp`).
-- Test MAE by input-coverage status: `hv` In 67.9 (52 records), Partial 64.7 (22 records), Strong 146 (2 records); `ys` In 167 (170 records), Partial 301 (22 records), Strong 141 (1 records); `uts_t` In 237 (33 records), Partial 118 (5 records), Strong 102 (1 records); `elong_t` In 12.9 (27 records), Partial 11.4 (7 records), Strong 11.7 (5 records); `ys_ht` In 139 (43 records), Partial 127 (13 records); `e_exp` In 95.5 (7 records), Partial 10.8 (8 records), Strong 5.80 (49 records). The coverage flags are warnings only; no record was removed because of them.
+- Test MAE by input-coverage status: `hv` In 67.9 (52 records), Partial 64.7 (22 records), Strong 146 (2 records); `ys` In 167 (170 records), Partial 301 (22 records), Strong 141 (1 record); `uts_t` In 237 (33 records), Partial 118 (5 records), Strong 102 (1 record); `elong_t` In 12.9 (27 records), Partial 11.4 (7 records), Strong 11.7 (5 records); `ys_ht` In 139 (43 records), Partial 127 (13 records); `e_exp` In 95.5 (7 records), Partial 10.8 (8 records), Strong 5.80 (49 records). The coverage flags are warnings only; no record was removed because of them.
 - Top SHAP inputs (out of fold, development only): `hv` `d_vec`, `d_dchi`; `ys` `test_temperature`, `test_type`; `uts_t` `processing`, `test_temperature`; `elong_t` `d_e_rom`, `d_smix`; `ys_ht` `d_homologous_t`, `test_temperature`; `e_exp` `x_Cr`, `x_Fe`. SHAP describes associations in the model's predictions, not causal effects. Composition is closed data (fractions sum to 1), so the SHAP of one element is not the effect of adding that element alone.
 - Every evaluated task has a test set. The test set is an internal hold-out from the same data, not prospective external validation.
 

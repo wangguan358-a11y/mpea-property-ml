@@ -28,7 +28,7 @@ The models predict six mechanical properties of multi-principal element alloys f
 | Tensile strength | `uts_t` (MPa) | GP | 223 ± 27.2 | 0.18 | 218 | mean 252 | +13.4% | indicative |
 | Elongation | `elong_t` (%) | LightGBM untuned | 16.8 ± 3.11 | 0.16 | 12.5 | mean 18.7 | +33.1% | indicative |
 | High-temperature yield strength | `ys_ht` (MPa) | Extra Trees (ratio) | 109 ± 19.4 | 0.78 | 136 | scaled room-temperature value 281 | +51.5% | usable* |
-| Young’s modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
+| Young's modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
 
 **Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Strongest control**: the best trivial prediction (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`).
 
@@ -52,7 +52,7 @@ CV MAE of each split divided by that of the composition-grouped CV used for sele
 
 ![Predicted vs measured for the 6 final models](figures/readme/fig2_parity.png)
 
-Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1 Co1 Cr1 Ni1 (CAST, a single record, the hardest of the selection pool). `uts_t`: predictions span 527–1121 MPa, measurements 400–1400 (5th–95th percentiles). `e_exp`: the band near 81.7 GPa is Hf-Nb-Ta-Ti-Zr (52 of 64 test records), read from CV only. `e_exp`: 6 points (16.6–55.0 GPa) are recorded below half the rule-of-mixtures modulus.
+Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1Co1Cr1Ni1 (CAST, a single record, the hardest of the selection pool). `uts_t`: predictions span 527–1121 MPa, measurements 400–1400 (5th–95th percentiles). `e_exp`: the band near 81.7 GPa is Hf-Nb-Ta-Ti-Zr (52 of 64 test records), read from CV only. `e_exp`: 6 points (16.6–55.0 GPa) are recorded below half the rule-of-mixtures modulus.
 <!-- figures:end -->
 
 ## What the models learned
