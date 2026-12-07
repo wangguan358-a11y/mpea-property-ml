@@ -121,7 +121,7 @@ Docker, the environment of the committed results: `docker compose build && docke
 
 ## How this was built
 
-I set the problem, the validation method and the hypothesis library myself, and wrote the code together with Claude Code. I checked every output myself, and I also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results only for what I added after that.
+I set the problem, the validation method and the hypothesis library myself, and wrote the code and the text of this repository together with Claude Code. I checked every output myself and also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results only for what I added after that.
 
 ## Data, license and citation
 
