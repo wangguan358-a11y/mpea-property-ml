@@ -36,7 +36,7 @@ The models predict six mechanical properties of multi-principal element alloys f
 
 \* `ys_ht` needs a measured room-temperature value of the same alloy state. Test MAE below CV MAE (`hv`, `ys`, `uts_t`, `elong_t`): the final model is trained on all development records, and for `ys`, `uts_t`, `elong_t` the test set is easier for the mean too.
 
-_Generated from run `20261206T134624Z` (code `74f5bb4`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-06; identifiers in [reports/summary.md](reports/summary.md)._
+_Generated from run `20261207T114830Z` (code `c5bdc1d`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-07; identifiers in [reports/summary.md](reports/summary.md)._
 <!-- results:end -->
 
 ## Figures
@@ -121,7 +121,7 @@ Docker, the environment of the committed results: `docker compose build && docke
 
 ## How this was built
 
-I set the problem, the validation method and the hypothesis library myself, and wrote the code together with Claude Code. I checked every output myself, and I also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results only for what I added after that.
+I set the problem, the validation method and the hypothesis library myself, and wrote the code and the text of this repository together with Claude Code. I checked every output myself and also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The public history starts with a staged import on 2026-12-02, so the commits show the order of rules and results only for what I added after that.
 
 ## Data, license and citation
 

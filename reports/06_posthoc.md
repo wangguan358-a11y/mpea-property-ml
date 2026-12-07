@@ -2,11 +2,11 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `74f5bb4aec9b5540741be4bc224c841bfd695b49`
+- code_commit (code that made the results): `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (posthoc): `20261206T140627Z`
-- Results created (UTC): 2026-12-06T14:06:27+00:00
-- Report created (UTC): 2026-12-06T14:08:11+00:00 (code_commit `74f5bb4aec9b5540741be4bc224c841bfd695b49`)
+- run_id (posthoc): `20261207T120842Z`
+- Results created (UTC): 2026-12-07T12:08:42+00:00
+- Report created (UTC): 2026-12-07T12:09:46+00:00 (code_commit `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 > Added on 2026-12-05, with every result of reports 01–05 already seen. The rules were written into the code and `docs/design_decisions.md` (Post-hoc additions) before these results were produced. Nothing here changes the test split, the folds, the selection rules, the hyperparameters, the baseline check or the hypothesis library, and the test set is not used to choose anything. Every addition, with the commit that fixed its rule and the commit of its results, is listed in [docs/audit.md](../docs/audit.md).

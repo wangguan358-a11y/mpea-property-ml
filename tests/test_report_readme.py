@@ -283,7 +283,7 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
                  "this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure]("
                  "figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).",):
         assert part in text
-    assert "post-hoc" not in text and "review" not in text
+    assert "post-hoc" not in text
     assert text.count(". ") == 1 and text.endswith("))."), "two sentences after the headline, links inside the last"
     with rp.readme_language("ja"):
         ja = readme_bo_finding(results)

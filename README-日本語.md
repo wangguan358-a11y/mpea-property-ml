@@ -36,7 +36,7 @@
 
 \* `ys_ht` は同じ合金状態の室温の実測値を入力に使う。テストの MAE が CV より小さい（`hv`、`ys`、`uts_t`、`elong_t`）のは、最終モデルが開発データ全体で学習するためで、`ys`、`uts_t`、`elong_t` ではテストセットが平均値にとっても易しい。
 
-_run `20261206T134624Z`（コード `74f5bb4`、設定 `default`、[spec_version](docs/development.md#spec_version) `2.2`、2026-12-06）から生成。識別子：[reports/summary.md](reports/summary.md)（英語）。_
+_run `20261207T114830Z`（コード `c5bdc1d`、設定 `default`、[spec_version](docs/development.md#spec_version) `2.2`、2026-12-07）から生成。識別子：[reports/summary.md](reports/summary.md)（英語）。_
 <!-- results:end -->
 
 ## 図
@@ -121,7 +121,7 @@ Docker（コミットした結果と同じ環境）：`docker compose build && d
 
 ## 作り方
 
-課題設定、検証方法、仮説の一覧は自分で決め、コードは Claude Code と一緒に書きました。出力はすべて自分で確認し、Claude には結果と README への批判も頼みました。どの指摘を採用するかは自分で判断し、結果を見た後に変えた点はすべて [docs/audit.md](docs/audit.md)（英語）に記録しています。公開している履歴は 2026-12-02 にまとめて取り込んだところから始まるので、ルールと結果の順番をコミットで確認できるのは、それ以降に追加した分だけです。
+課題設定、検証方法、仮説の一覧は自分で決め、コードとこのリポジトリの文章は Claude Code と一緒に書きました。出力はすべて自分で確認し、Claude には結果と README を批判するようにも頼みました。どの指摘を採用するかは自分で判断し、結果を見た後に変えた点はすべて [docs/audit.md](docs/audit.md)（英語）に記録しています。公開している履歴は 2026-12-02 にまとめて取り込んだところから始まるので、ルールと結果の順番をコミットで確認できるのは、それ以降に追加した分だけです。
 
 ## データ、ライセンス、引用
 
