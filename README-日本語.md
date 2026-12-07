@@ -36,7 +36,7 @@
 
 \* `ys_ht` は同じ合金状態の室温の実測値を入力に使う。テストの MAE が CV より小さい（`hv`、`ys`、`uts_t`、`elong_t`）のは、最終モデルが開発データ全体で学習するためで、`ys`、`uts_t`、`elong_t` ではテストセットが平均値にとっても易しい。
 
-_run `20261206T134624Z`（コード `74f5bb4`、設定 `default`、[spec_version](docs/development.md#spec_version) `2.2`、2026-12-06）から生成。識別子：[reports/summary.md](reports/summary.md)（英語）。_
+_run `20261207T114830Z`（コード `c5bdc1d`、設定 `default`、[spec_version](docs/development.md#spec_version) `2.2`、2026-12-07）から生成。識別子：[reports/summary.md](reports/summary.md)（英語）。_
 <!-- results:end -->
 
 ## 図

@@ -1,8 +1,8 @@
 # Model card: `ys` (0.2% yield strength (compression or tension))
 
-- spec_version: `2.2` / config: `default` / run_id: `20261206T134624Z`
-- code_commit: `74f5bb4aec9b5540741be4bc224c841bfd695b49` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-06T13:46:24+00:00
+- spec_version: `2.2` / config: `default` / run_id: `20261207T114830Z`
+- code_commit: `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-07T11:48:30+00:00
 
 ## 1. Target property and unit
 

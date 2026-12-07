@@ -18,6 +18,6 @@
     "botorch": "0.18.1",
     "gpytorch": "1.15.2"
   },
-  "docker_image_id": "sha256:6c7982397d2ca3f6fb36f376120dc4fcffcc761e487f90d2fc4c99828f3dc035",
-  "code_commit": "74f5bb4aec9b5540741be4bc224c841bfd695b49"
+  "docker_image_id": "sha256:5e6e6bf0b9f15412595f141189edf4ea570921fb46219f4369547db5a32285bf",
+  "code_commit": "c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0"
 }

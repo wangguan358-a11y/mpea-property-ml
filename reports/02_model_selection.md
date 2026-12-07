@@ -2,10 +2,10 @@
 
 - [spec_version](../docs/development.md#spec_version): `2.2`
 - Config: `default`
-- code_commit (code that made the results): `74f5bb4aec9b5540741be4bc224c841bfd695b49`
+- code_commit (code that made the results): `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Results created (UTC): 2026-12-06T12:43:44+00:00 to 2026-12-06T13:46:18+00:00
-- Report created (UTC): 2026-12-06T14:08:11+00:00 (code_commit `74f5bb4aec9b5540741be4bc224c841bfd695b49`)
+- Results created (UTC): 2026-12-07T10:48:07+00:00 to 2026-12-07T11:48:24+00:00
+- Report created (UTC): 2026-12-07T12:09:46+00:00 (code_commit `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## Unified metrics and selection

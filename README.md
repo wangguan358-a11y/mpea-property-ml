@@ -36,7 +36,7 @@ The models predict six mechanical properties of multi-principal element alloys f
 
 \* `ys_ht` needs a measured room-temperature value of the same alloy state. Test MAE below CV MAE (`hv`, `ys`, `uts_t`, `elong_t`): the final model is trained on all development records, and for `ys`, `uts_t`, `elong_t` the test set is easier for the mean too.
 
-_Generated from run `20261206T134624Z` (code `74f5bb4`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-06; identifiers in [reports/summary.md](reports/summary.md)._
+_Generated from run `20261207T114830Z` (code `c5bdc1d`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-07; identifiers in [reports/summary.md](reports/summary.md)._
 <!-- results:end -->
 
 ## Figures
