@@ -2,7 +2,7 @@
 
 **English** · [日本語](README-日本語.md) · [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-At work I build models that predict the properties of recycled-plastic formulations. That data can't be made public, so this repository reproduces the same approach on public data.
+My background is in polymer formulation development, where data sets are small, measurements are noisy and every trial batch takes time. This project works through the same questions on public data for alloys.
 
 The thing I most want to show is that the way you split the data for evaluation changes how good a model looks. A random split puts the same composition on both the training and the evaluation side, so the error tends to look small and understates the error you will get when predicting a new alloy. That is why everything here is scored on compositions the model has not seen.
 
@@ -78,11 +78,11 @@ Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-c
 - **Test next: what VEC and Δχ stand for in hardness.** VEC ranks first but acts non-monotonically: median cast hardness peaks at VEC 6–7 (655 HV, 3d-transition-metal alloys recorded mostly as BCC/B2, some with Laves or other secondary phases), against 396 HV at VEC ≤ 5 (mainly BCC refractory alloys) and 231 HV above 8 (FCC where a single phase is recorded), an observation from the recorded phases made after the results, not in the hypothesis library. Δχ, VEC and δ move together across these alloys, so pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would tell whether hardness tracks ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
 - **The largest errors point at the data.** Al0.3CoCrFeNi appears cast, annealed and cold-rolled-and-annealed under one processing label, so grain size and ageing are the first inputs to add for tensile strength. A Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope without an extensometer), and the hardest record, Al1Co1Cr1Ni1 at 1183 HV labelled as cast, is to be checked against its paper. These records stay as published because the test set was fixed before any result was read ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
 
-## How this maps to formulation work
+## How this carries over to polymer formulation
 
 - An alloy's **composition group** → a formulation's **raw-material lot**: if the same lot is in both training and evaluation, accuracy is overestimated, just as here.
-- **Processing route** (CAST / WROUGHT, …) → **extrusion and molding conditions**.
-- **Residual and ratio models** against the rule of mixtures or the room-temperature value → models that predict the **change from a reference sample** (e.g. antioxidant only).
+- **Processing route** (CAST / WROUGHT, …) → **processing conditions** such as extrusion and molding.
+- **Residual and ratio models** against the rule of mixtures or the room-temperature value → models that predict the **change from a reference formulation**.
 - The **candidate-selection simulation** → deciding **which formulation to try next** with a limited number of trial batches.
 
 ## Compared with published work
@@ -108,7 +108,7 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 
 ## Quick start
 
-Python 3.11 or newer, from the repository root (CSV mode, no database needed):
+Python 3.11 or newer, from the repository root (CSV mode, no database needed). The first line installs the exact versions pinned for Python 3.14, the environment of the committed results; on another Python version, install from the version ranges instead: `pip install -e ".[bo]" -r requirements-dev.txt`.
 
 ```bash
 pip install -r requirements-bo.txt -r requirements-dev.txt && pip install -e ".[bo]"
