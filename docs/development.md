@@ -110,6 +110,8 @@ Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 
 
 The committed results (`5e08999`) were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`), run under Docker Desktop on Windows 11 (WSL2) with 16 CPUs; [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit.
 
+The notebooks of `5e08999` were later stored again with LF line endings instead of the CRLF of their execution on Windows (`7cb50ae`, `.gitattributes`), so a byte-for-byte comparison with `5e08999` shows every line changed. That commit changed nothing else in them, outputs included: `git diff --ignore-cr-at-eol 5e08999 7cb50ae -- notebooks/` is empty.
+
 The same image does not give bit-identical numbers on every machine. The production config was run in images with the same pins on a 4-core Linux machine (`bd6a500`) and on the 16-CPU machine above (`e672d6c`, and again from `c5bdc1d` for `5e08999`, which reproduced every number of `e672d6c` at full precision); the CPU counts are recorded in the messages of these commits, not in environment.json. The selected models, their CV and test metrics, the task fingerprints and the README results table were identical. These differed:
 
 - **GP strategies of the candidate-selection simulation**, in intermediate values: for example the GP mean reached 6.13 and 6.17 target publications on average. The numbers of targets found were the same (GP mean 9.37, GP + qLogNEI 8.43).
@@ -199,7 +201,7 @@ db/             docker-compose.yml (db and the optional app service), schema.sql
 src/mpeaml/     package; each pipeline step is `python -m mpeaml.<step>`
 src/mpeaml/reporting/  report and README texts: loading, one module per report, README blocks, figure inputs
 tests/          pytest
-notebooks/      executed display notebooks (Japanese)
+notebooks/      executed display notebooks (English)
 examples/       new_alloys.csv, example input for prediction
 docs/           design_decisions.md, development.md, audit.md (what was added after results were seen)
 reports/        generated step reports and model cards; environment.json (platform of the committed results)
