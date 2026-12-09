@@ -91,7 +91,7 @@ def test_indicative_limitation_names_both_reasons():
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
     assert en == "- **`both` is indicative only:** only +19.0% better than the strongest control (mean), CV R² 0.29."
-    assert ja == "- **`both` は参考扱い：** 最も強い対照（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
+    assert ja == "- **`both` は参考扱い：** 最良の単純予測（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
 
 
 def test_indicative_limitation_of_several_tasks_spaces_latin_text():
@@ -103,7 +103,7 @@ def test_indicative_limitation_of_several_tasks_spaces_latin_text():
         (ja,) = indicative_limitation(results)
     assert en == ("- **`weak` and `low_r2` are indicative only:** `weak` only +19.0% better than the strongest "
                   "control (mean); `low_r2` CV R² 0.29.")
-    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最も強い対照（平均値）に対する改善が +19.0% にとどまる。"
+    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最良の単純予測（平均値）に対する改善が +19.0% にとどまる。"
                   "`low_r2` は CV の R² が 0.29 と低い。")
 
 

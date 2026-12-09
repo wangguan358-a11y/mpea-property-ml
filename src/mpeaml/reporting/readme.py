@@ -125,9 +125,9 @@ def readme_rows(results: Results) -> list[dict]:
 README_COLUMNS = (
     ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
-    ("test", ("テスト MAE", "Test MAE")), ("control", ("最も強い対照（MAE）", "Strongest control (MAE)")),
-    ("gain", ("最も強い対照に対する改善（テスト）", "Gain over strongest control (test)")),
-    ("reading", ("読み方", "Reading")),
+    ("test", ("テスト MAE", "Test MAE")), ("control", ("最良の単純予測（MAE）", "Strongest control (MAE)")),
+    ("gain", ("最良の単純予測に対する改善（テスト）", "Gain over strongest control (test)")),
+    ("reading", ("判定", "Reading")),
 )
 
 
@@ -176,10 +176,10 @@ def readme_table_notes(results: Results) -> list[str]:
     below, r2 = cfg_report["reference_only_below_pct"], MIN_CV_R2
     lines = [
         L(f"**最終モデル**：テストセットを開く前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部の保留評価）は"
-          f"一度だけ使った。**最も強い対照**：最良の自明な予測（{_controls_text(results)}）。",
+          f"一度だけ使った。**最良の単純予測**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。",
           f"**Final model**: chosen by composition-grouped CV ({_fold_counts(results)}); the test set, an internal "
           f"hold-out, was used once. **Strongest control**: the best trivial prediction ({_controls_text(results)})."),
-        L(f"**読み方**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
+        L(f"**判定**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
           f"{r2:g} 未満なら参考。最初の結果の後に追加した（[docs/audit.md](docs/audit.md) に記録、英語）。テスト前に固定した判定は "
           f"{len(passed)}/{len(results.evaluated)} タスクが通り、区別に使えなかった。",
           f"**Reading**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
@@ -370,7 +370,7 @@ def split_caption(results: Results) -> str:
         return L("分割方式の感度は計算していない（`split_sensitivity: false`）。",
                  "Split sensitivity was not computed (`split_sensitivity: false`).")
     return L("選定に使った組成グループ CV に対する各分割方式の CV MAE の比（縦線が 1.0）。同じ組成のレコードを両側に置く"
-             "ランダム KFold は反例で、選定には使わない。",
+             "ランダム KFold はリークを含む参考値で、選定には使わない。",
              "CV MAE of each split divided by that of the composition-grouped CV used for selection (line at 1.0); "
              "random KFold, which puts records of one composition on both sides, is a counterexample, never used for "
              "selection.")

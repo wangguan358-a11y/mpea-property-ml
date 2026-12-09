@@ -30,6 +30,8 @@ python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp   # smoke test
 
 `run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → posthoc → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`.
 
+Every `run_all` writes into the checkout: the git-ignored `data/`, `runs/`, `models/` and `predictions/`, and the committed `reports/` and `figures/` (and `notebooks/` with `--notebooks`). A run with `configs/fast.yaml` therefore replaces the committed reports and figures with its own, and the runs of a production run that the README may later be regenerated from. For a trial run use `pytest -m slow`, which runs the same steps in a temporary folder, or Docker (`docker-out/`). `git checkout -- . && git clean -fd reports figures` restores the committed files; the git-ignored folders are not restored.
+
 ### PostgreSQL mode (optional)
 
 PostgreSQL mode is an optional data layer: constraints and quality-check views reject bad records at load time, and both modes give byte-identical inputs. It consists of the normalized schema with constraints (`db/schema.sql`), the quality-check views (`db/views.sql`) and the queries `prepare` reads through (`db/queries/`). It adds nothing to the analysis itself; it is the layer a team that keeps loading new measurements (as in a LIMS) would need. `prepare --source postgres` also compares every view with the same aggregation in pandas and writes `data/processed/sql_checks.json`. The `db` test `test_prepare_gives_identical_files_for_both_sources` proves that both modes write byte-identical prepared files (records, task datasets, folds and groups), so the results do not depend on the mode.
@@ -113,6 +115,8 @@ The committed results (`5e08999`) were made in the Docker image of this reposito
 The notebooks of `5e08999` were later stored again with LF line endings instead of the CRLF of their execution on Windows (`7cb50ae`, `.gitattributes`), so a byte-for-byte comparison with `5e08999` shows every line changed. That commit changed nothing else in them, outputs included: `git diff --ignore-cr-at-eol 5e08999 7cb50ae -- notebooks/` is empty.
 
 `README.md`, `README-日本語.md`, `reports/`, `figures/` and `notebooks/` were then regenerated from the same run (`20261207T114830Z`) in `4384fbb`, with the reworded generated text of `fd41d71`: only the wording changed, every number is the same as in `5e08999`, and no figure changed.
+
+On 2026-12-09 the wording of Finding 3, of the candidate-selection section of `reports/summary.md` and of some Japanese README terms changed (`981cb55`; [audit.md](audit.md#2026-12-09-presentation-only)). Those README blocks and that section were rendered by the changed functions from the values recorded in the same runs; no other report, figure or notebook changed, and every number is the same as in `5e08999`.
 
 The same image does not give bit-identical numbers on every machine. The production config was run in images with the same pins on a 4-core Linux machine (`bd6a500`) and on the 16-CPU machine above (`e672d6c`, and again from `c5bdc1d` for `5e08999`, which reproduced every number of `e672d6c` at full precision); the CPU counts are recorded in the messages of these commits, not in environment.json. The selected models, their CV and test metrics, the task fingerprints and the README results table were identical. These differed:
 
