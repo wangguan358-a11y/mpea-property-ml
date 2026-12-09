@@ -203,7 +203,7 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert (paths.figures_dir() / "03_evaluation" / "physics_baseline.png").is_file()
     readme_ja = (root / README_FILES["ja"]).read_text(encoding="utf-8")        # the Japanese README
     assert block_pattern.sub("", readme_ja) == block_pattern.sub("", README)
-    assert "old block" not in readme_ja and "最終モデル" in readme_ja and "最も強い対照（MAE）" in readme_ja
+    assert "old block" not in readme_ja and "最終モデル" in readme_ja and "最良の単純予測（MAE）" in readme_ja and "| 判定 |" in readme_ja
     assert "| 特性 | タスク（単位） |" in readme_ja and "| ヤング率 | `e_exp`（GPa） |" in readme_ja
     assert "old literature" not in readme_ja and "old learned" not in readme_ja and "発見 3" in readme_ja
     if pipeline["deliverables"]["tasks"][TASK]["status"] == "evaluated":

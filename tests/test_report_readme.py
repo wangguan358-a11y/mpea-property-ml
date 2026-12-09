@@ -238,7 +238,7 @@ def test_readme_language_switches_texts_and_headers():
 
 def test_bo_finding_is_written_from_the_recorded_bo_result():
     from mpeaml import reporting as rp
-    from mpeaml.reporting.bo import readme_bo_finding
+    from mpeaml.reporting.bo import readme_bo_finding, summary_bo_lines
     from mpeaml.reporting.results import BoResult
 
     def strategy(name, found, best):
@@ -272,22 +272,41 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
                       deliverables=None, predictions=None, predictions_file=None,
                       bo=BoResult("hv", record, [], tables))
     text = readme_bo_finding(results)
-    assert text.startswith("- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a "
-                           "one-line metallurgical rule the gain is small.**")
-    for part in ("(226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds)",
-                 "always testing the GP's highest prediction found 9.33 targets on average, random selection 2.80 "
-                 "and the highest-Al-first rule 6.40.",
-                 "By source publication the lead over the Al rule shrinks to 1.0 or less (GP mean 6.13, Al-first "
-                 "rule 5.10, of 8), in the median seed only the Al rule reached the hardest alloy (1183 HV, by "
-                 "experiment 19), and qLogNEI's exploration added nothing over the plain ranking (8.50 targets), so "
-                 "this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure]("
-                 "figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).",):
-        assert part in text
-    assert "post-hoc" not in text
-    assert text.count(". ") == 1 and text.endswith("))."), "two sentences after the headline, links inside the last"
+    head, *points = text.split("\n")
+    assert head == ("- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line "
+                    "metallurgical rule the gain is small.** Retrospective simulation on cast-alloy hardness: 226 "
+                    "literature compositions, the top 12 as targets, 50 experiments, 30 seeds.")
+    assert points == [
+        "  - Targets found on average: always testing the GP's highest prediction 9.33, the highest-Al-first rule "
+        "6.40, random selection 2.80.",
+        "  - By source publication the lead over the Al rule shrinks to 1.0 or less (GP mean 6.13, Al-first rule "
+        "5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy "
+        "(1183 HV), by experiment 19.",
+        "  - qLogNEI's exploration added nothing over the plain ranking (8.50 targets), so this supports a small "
+        "closed-loop test, not a claim that Bayesian optimization pays off ([figure]("
+        "figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).",
+    ]
+    assert "post-hoc" not in text and "median seed" not in text
+    # reports/summary.md carries the same headline and points, without the README links
+    lines = summary_bo_lines(results)
+    assert lines[0].startswith("Ranking candidates with a surrogate model beats random picking;")
+    assert lines[1:3] == [p[len("  - "):] for p in points[:2]]
+    assert lines[3].endswith("not a claim that Bayesian optimization pays off.") and "[figure]" not in lines[3]
     with rp.readme_language("ja"):
         ja = readme_bo_finding(results)
-        assert ja.startswith("- **発見 3：") and "9.33 個" in ja and "事後" not in ja
+        assert ja.startswith("- **発見 3：") and "9.33 個" in ja and "事後" not in ja and len(ja.split("\n")) == 4
+        assert "30 シードの最良値の中央値で見ると、最も硬い合金（1183 HV）に届いたのは Al 優先の規則だけだった（19 回目）。" in ja
+    # the hardest composition rests on a single record whose source is to be checked: the README says so
+    tables["pool"] = pd.DataFrame({"y_oracle": [1183.0, 1084.0, 900.0, 500.0], "n_records": [1, 1, 2, 1],
+                                   "dois": ["10.1016/j.jallcom.2018.11.057", "10.x/b", "10.x/c", "10.x/d"]})
+    assert "the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19." \
+        in readme_bo_finding(results)
+    with rp.readme_language("ja"):
+        assert "最も硬い合金（1183 HV、記録 1 件で原文の確認待ち）" in readme_bo_finding(results)
+    tables["pool"]["dois"] = ["10.x/a", "10.x/b", "10.x/c", "10.x/d"]
+    assert "the hardest alloy (1183 HV, a single record), by experiment 19." in readme_bo_finding(results)
+    tables["pool"]["n_records"] = [2, 1, 2, 1]
+    assert "the hardest alloy (1183 HV), by experiment 19." in readme_bo_finding(results)
     # the surrogates far ahead of the rule in publications: no "small gain" headline
     record["publications"]["strategies"][3]["publications_found_mean"] = 3.0
     text = readme_bo_finding(results)
@@ -302,6 +321,7 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert "did at least as well as the plain ranking" in readme_bo_finding(results)
     results.bo = None
     assert "No result" in readme_bo_finding(results)
+    assert summary_bo_lines(results)[0].startswith("No BO result")
 
 
 def test_tuning_clause_says_whether_tuning_lowered_or_raised_the_mae():

@@ -108,6 +108,7 @@ TARGET_SOURCE_NOTES = {
                                       "processing label (CAST) is to be checked against the paper"),
     "10.1038/s41467-019-10533-1": "source: an informatics-guided alloy-screening study (Nat. Commun. 2019)",
 }
+CHECK_SOURCES = frozenset(d for d, note in TARGET_SOURCE_NOTES.items() if "to be checked" in note)
 
 
 def _target_roles(results: Results, record_ids: str) -> set[str]:
@@ -615,14 +616,26 @@ def finding3_numbers(results: Results) -> dict | None:
     }
 
 
-def readme_bo_finding(results: Results) -> str:
-    """Finding 3 of the README summary: surrogate ranking against random selection and the Al rule, by
-    targets and by target publications, who reached the hardest composition first, and whether exploration
-    (qLogNEI) added anything. The wording follows the recorded comparisons; every number is recorded."""
+def _pool_max_note(results: Results) -> tuple[bool, bool]:
+    """(single record, source to be checked) for the hardest composition of the pool, from the n_records and
+    dois columns of the pool table; (False, False) when the table lacks them."""
+    pool = results.bo.table("pool")
+    if pool is None or not {"y_oracle", "n_records", "dois"} <= set(pool.columns):
+        return False, False
+    y = pool["y_oracle"].to_numpy(dtype=float)
+    top = pool.loc[y >= y.max() - 1e-9]
+    single = len(top) == 1 and int(top["n_records"].iloc[0]) == 1
+    dois = {d for value in top["dois"] for d in str(value).split(";") if d}
+    return single, bool(dois & CHECK_SOURCES)
+
+
+def finding3_parts(results: Results) -> dict | None:
+    """Finding 3 in the current README language: the headline (without "Finding 3:"), the setting and the
+    points (targets found; publications and the hardest composition; the value of exploration, without a final
+    period). Every number is recorded; None without a completed run. Used by the README and reports/summary.md."""
     v = finding3_numbers(results)
     if v is None:
-        head = L("**発見 3：候補選択の回顧シミュレーション。**", "**Finding 3: retrospective candidate selection.**")
-        return L(f"- {head} 結果がない（`python -m mpeaml.bo`）。", f"- {head} No result (`python -m mpeaml.bo`).")
+        return None
     rec, found, pubs, unit = v["rec"], v["found"], v["pubs"], v["unit"]
     c, pool = rec["config"], rec["pool"]
     names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
@@ -634,68 +647,101 @@ def readme_bo_finding(results: Results) -> str:
     shown = ranked[:1] + ["rule_al"]
     close = gap is not None and gap <= CLOSE_PUBLICATIONS
     if gain_over_rule and close:
-        head = L("**発見 3：代理モデルで候補を順位づけるとランダムより大きく良いが、一行の冶金ルールに対する上積みは小さい。**",
-                 "**Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line "
-                 "metallurgical rule the gain is small.**")
+        title = L("代理モデルで候補を順位づけるとランダムより大きく良いが、一行の冶金ルールに対する上積みは小さい。",
+                  "Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical "
+                  "rule the gain is small.")
     elif gain_over_rule:
-        head = L("**発見 3：代理モデルで候補を順位づけると、ランダムにも一行の冶金ルールにも勝つ。**",
-                 "**Finding 3: Ranking candidates with a surrogate model beats both random picking and a one-line "
-                 "metallurgical rule.**")
+        title = L("代理モデルで候補を順位づけると、ランダムにも一行の冶金ルールにも勝つ。",
+                  "Ranking candidates with a surrogate model beats both random picking and a one-line metallurgical "
+                  "rule.")
     else:
-        head = L("**発見 3：代理モデルで候補を順位づけるとランダムより良いが、一行の冶金ルールを超えない。**",
-                 "**Finding 3: Ranking candidates with a surrogate model beats random picking but not a one-line "
-                 "metallurgical rule.**")
-    first = L(
+        title = L("代理モデルで候補を順位づけるとランダムより良いが、一行の冶金ルールを超えない。",
+                  "Ranking candidates with a surrogate model beats random picking but not a one-line metallurgical "
+                  "rule.")
+    setting = L(
         f"鋳造材の硬さの回顧シミュレーション（文献の {pool['n_candidates']} 組成、上位 {pool['K_actual']} 個が目標、"
-        f"{c['budget']} 回の実験、{c['n_seeds']} シード）で、GP の予測が最も高いものを常に選ぶと平均 {dec(found['gp_mean'])} 個、"
-        f"ランダム選択は {dec(found['random'])} 個、Al 優先の規則は {dec(found['rule_al'])} 個の目標を見つけた。",
-        f"In a retrospective simulation on cast-alloy hardness ({pool['n_candidates']} literature compositions, the top "
-        f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds), always testing the GP's highest "
-        f"prediction found {dec(found['gp_mean'])} targets on average, random selection {dec(found['random'])} and the "
-        f"highest-Al-first rule {dec(found['rule_al'])}.")
-    parts = []
+        f"{c['budget']} 回の実験、{c['n_seeds']} シード）。",
+        f"Retrospective simulation on cast-alloy hardness: {pool['n_candidates']} literature compositions, the top "
+        f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds.")
+    points = [L(
+        f"見つけた目標の平均：GP の予測が最も高いものを常に選ぶと {dec(found['gp_mean'])} 個、Al 優先の規則は "
+        f"{dec(found['rule_al'])} 個、ランダム選択は {dec(found['random'])} 個。",
+        f"Targets found on average: always testing the GP's highest prediction {dec(found['gp_mean'])}, the "
+        f"highest-Al-first rule {dec(found['rule_al'])}, random selection {dec(found['random'])}.")]
+    second = []
     if gap is not None:
         listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" for s in shown)
         total = v["n_target_publications"]
         if gap <= 0:
-            parts.append(L(f"出典文献の数では Al 優先の規則が代理モデルと同じかそれ以上に届き（{listed}、全 {total} 文献）",
-                           f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})"))
+            second.append(L(f"出典文献の数では Al 優先の規則が代理モデルと同じかそれ以上に届いた（{listed}、全 {total} 文献）。",
+                            f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})."))
         elif close:
-            parts.append(L(f"出典文献の数では Al 優先の規則との差が {dec(gap, 1)} 文献以下に縮み（{listed}、全 {total} 文献）",
-                           f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
-                           f"of {total})"))
+            second.append(L(f"出典文献の数では Al 優先の規則との差が {dec(gap, 1)} 文献以下に縮む（{listed}、全 {total} 文献）。",
+                            f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
+                            f"of {total})."))
         else:
-            parts.append(L(f"出典文献の数でも代理モデルが上回り（{listed}、全 {total} 文献）",
-                           f"By source publication the surrogates stay ahead ({listed}, of {total})"))
+            second.append(L(f"出典文献の数でも代理モデルが上回る（{listed}、全 {total} 文献）。",
+                            f"By source publication the surrogates stay ahead ({listed}, of {total})."))
     reach_n = v["reach_n"]
     reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
     if reached:
         n_first, s_first = reached[0]
+        single, check = _pool_max_note(results)
+        note = ""
+        if single:
+            note = L("、記録 1 件で原文の確認待ち" if check else "、記録 1 件",
+                     ", a single record still to be checked against its paper" if check else ", a single record")
+        alloy = L(f"最も硬い合金（{num(v['y_max'])} {unit}{note}）", f"the hardest alloy ({num(v['y_max'])} {unit}{note})")
+        seeds = c["n_seeds"]
         if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):
-            parts.append(L(f"中央値のシードで最も硬い合金（{num(v['y_max'])} {unit}）に届いたのは Al 優先の規則だけで（{n_first} 回目）",
-                           f"in the median seed only the Al rule reached the hardest alloy ({num(v['y_max'])} {unit}, by "
-                           f"experiment {n_first})"))
+            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に届いたのは Al 優先の規則だけだった（{n_first} 回目）。",
+                            f"Judged by the median of the {seeds} seeds' best values, only the Al rule reached {alloy}, "
+                            f"by experiment {n_first}."))
         else:
-            parts.append(L(f"最も硬い合金（{num(v['y_max'])} {unit}）に最初に届いたのは {plain[s_first]}（中央値のシードで "
-                           f"{n_first} 回目）で",
-                           f"the hardest alloy ({num(v['y_max'])} {unit}) was reached first by {plain[s_first]} "
-                           f"(experiment {n_first} in the median seed)"))
+            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最初に届いたのは {plain[s_first]} だった"
+                            f"（{n_first} 回目）。",
+                            f"Judged by the median of the {seeds} seeds' best values, {plain[s_first]} reached {alloy} "
+                            f"first, by experiment {n_first}."))
+    if second:
+        points.append(L("", " ").join(second))
     ee = v["ee"]
     if ee.get("gp_mean_more", 0) > ee.get("qlognei_more", 0):
-        parts.append(L(f"qLogNEI の探索は単純な順位づけに何も上乗せしなかった（{dec(found[BO_REFERENCE])} 個）。支えられるのは"
-                       "代理モデルの順位づけを小さな閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない",
-                       f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} "
-                       "targets), so this supports a small closed-loop test, not a claim that Bayesian optimization "
-                       "pays off"))
+        points.append(L(f"qLogNEI の探索は単純な順位づけに何も上乗せしなかった（{dec(found[BO_REFERENCE])} 個）。支えられるのは"
+                        "代理モデルの順位づけを小さな閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない",
+                        f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} "
+                        "targets), so this supports a small closed-loop test, not a claim that Bayesian optimization "
+                        "pays off"))
     else:
-        parts.append(L(f"qLogNEI の探索は単純な順位づけと同等以上だった（{dec(found[BO_REFERENCE])} 個）",
-                       f"qLogNEI's exploration did at least as well as the plain ranking ({dec(found[BO_REFERENCE])} "
-                       "targets)"))
-    if current_language() == "ja":
-        second = "、".join(parts)
-    else:
-        second = ", ".join(parts[:-1]) + ", and " + parts[-1] if len(parts) > 1 else parts[0]
+        points.append(L(f"qLogNEI の探索は単純な順位づけと同等以上だった（{dec(found[BO_REFERENCE])} 個）",
+                        f"qLogNEI's exploration did at least as well as the plain ranking ({dec(found[BO_REFERENCE])} "
+                        "targets)"))
+    return {"title": title, "setting": setting, "points": points}
+
+
+def readme_bo_finding(results: Results) -> str:
+    """Finding 3 of the README summary: a headline with the setting, then three points: the targets found by
+    the surrogate ranking, the Al rule and random selection; the target publications and who reached the hardest
+    composition (by the median of the seeds' best values, with a note when it rests on a single record); and
+    whether exploration (qLogNEI) added anything. The wording follows the recorded comparisons; every number
+    is recorded."""
+    parts = finding3_parts(results)
+    if parts is None:
+        head = L("**発見 3：候補選択の回顧シミュレーション。**", "**Finding 3: retrospective candidate selection.**")
+        return L(f"- {head} 結果がない（`python -m mpeaml.bo`）。", f"- {head} No result (`python -m mpeaml.bo`).")
     report = README_REPORT["05_bo"]
     links = L(f"（[図]({README_SELECTION_FIGURE})、[詳細]({report})、英語）",
               f" ([figure]({README_SELECTION_FIGURE}), [details]({report}))")
-    return f"- {head} {first}{L('', ' ')}{second}{links}{L('。', '.')}"
+    head = L(f"**発見 3：{parts['title']}**", f"**Finding 3: {parts['title']}**")
+    *points, last = parts["points"]
+    lines = [f"- {head} {parts['setting']}", *(f"  - {p}" for p in points), f"  - {last}{links}{L('。', '.')}"]
+    return "\n".join(lines)
+
+
+def summary_bo_lines(results: Results) -> list[str]:
+    """The candidate-selection bullets of reports/summary.md: the same headline and points as Finding 3 of
+    the README, so the two cannot differ; without a completed run, the reason."""
+    parts = finding3_parts(results)
+    if parts is None:
+        return conclusions_bo(results)[:1]
+    *points, last = parts["points"]
+    return [f"{parts['title']} {parts['setting']}", *points, f"{last}."]

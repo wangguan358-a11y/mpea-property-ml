@@ -15,7 +15,7 @@ from .header import header, section
 from .data import conclusions_data
 from .selection import conclusions_leakage, conclusions_model_selection
 from .evaluation import conclusions_evaluation, cv_rho_text, rank_stats, rho_text
-from .bo import conclusions_bo
+from .bo import summary_bo_lines
 from .posthoc import holdout_limitation, indicative_limitation, reading, reading_text
 
 
@@ -138,8 +138,7 @@ def summary_report(results: Results, figures: Mapping[str, Sequence[str]], creat
         ("readme_selection", "Linked from Finding 3: retrospective candidate-selection simulation"),
     )) + [f"Box plots of the outer-fold MAE (models vs the floor) are in `{selection_report}`.", ""])
     lines += section("Conclusions and limitations", bullets(conclusions_summary(results)))
-    lines += section("Candidate-selection simulation (retrospective)",
-                     bullets(conclusions_bo(results)[:2]))
+    lines += section("Candidate-selection simulation (retrospective)", bullets(summary_bo_lines(results)))
     step_reports = ", ".join(f"`reports/{report_file(stem)}`" for stem in REPORT_STEMS if stem != "summary")
     lines += section("Next steps", bullets([
         f"Details of each step: {step_reports}.",

@@ -181,7 +181,7 @@ def indicative_limitation(results: Results) -> list[str]:
             en.append(f"only {pct(r['improvement'])} better than the strongest control ({control_name(t, r['strongest'])})")
         if r["low_r2"]:
             en.append(f"CV R² {dec(r['cv_r2'])}")
-        weak_ja = f"最も強い対照（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \
+        weak_ja = f"最良の単純予測（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \
             if r["weak"] else ""
         if r["weak"] and r["low_r2"]:
             ja = f"{weak_ja}り、CV の R² も {dec(r['cv_r2'])} と低い"
