@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (evaluate): `20261207T114830Z`
 - Results created (UTC): 2026-12-07T11:48:30+00:00
-- Report created (UTC): 2026-12-07T22:59:40+00:00 (code_commit `da23c211d1b761598e6f89732415dea309a051b2`)
+- Report created (UTC): 2026-12-09T13:18:32+00:00 (code_commit `981cb55b1fa2a7e46d9a568b38d119161c7f963a`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## All steps at a glance
@@ -48,8 +48,10 @@ Box plots of the outer-fold MAE (models vs the floor) are in `02_model_selection
 
 ## Candidate-selection simulation (retrospective)
 
-- In 50 experiments, GP + qLogNEI (Bayesian optimization) found on average 8.43 of the target compositions (top 5%, 12); random selection found 2.80 in simulation, 2.65 expected analytically. It reached random selection's expected yield of 50 experiments after 19 (62% fewer experiments). In this pool, the descriptors and the GP focused the experiments on the target compositions.
-- Paired by seed (same initial designs), the difference d in targets found, GP + qLogNEI (Bayesian optimization) minus random selection: d > 0 for 30 seeds, d = 0 for 0, d < 0 for 0 (mean 5.63, median 6.00). d > 0 for a majority of seeds, so the advantage does not rest on a few lucky starts. Seeds differ only in the initial designs; no significance test is made.
+- Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small. Retrospective simulation on cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.
+- Targets found on average: always testing the GP's highest prediction 9.37, the highest-Al-first rule 6.40, random selection 2.80.
+- By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19.
+- qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off.
 
 ## Next steps
 

@@ -2,20 +2,27 @@
 
 **English** · [日本語](README-日本語.md) · [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
+**In short**
+
+- Models are scored on compositions they have not seen; alloys from unseen publications are 1.03–1.60× harder still, so random-split scores in the literature can be optimistic.
+- Hardness and yield strength cut the error of the best trivial prediction by more than half; tensile strength and elongation stay indicative.
+- Candidate selection: a GP ranking found over three times as many top alloys as random picking; against a one-line metallurgical rule the gain is small.
+
 My background is in polymer formulation development, where data sets are small, measurements are noisy and every trial batch takes time. This project works through the same questions on public data for alloys.
 
 The thing I most want to show is that the way you split the data for evaluation changes how good a model looks. A random split puts the same composition on both the training and the evaluation side, so the error tends to look small and understates the error you will get when predicting a new alloy. That is why everything here is scored on compositions the model has not seen.
-
-Scored this way, hardness and yield strength are accurate enough to screen candidates, while tensile strength and elongation remain hard to predict without grain size and heat-treatment information.
 
 The models predict six mechanical properties of multi-principal element alloys from composition, processing route and test conditions (about 1,500 public literature records) and are compared against the best trivial prediction. A personal project on public data, not affiliated with any employer.
 
 ## Findings
 
 - **Finding 1: The split decides what you believe.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
-- **Finding 2: Hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions and keep the ranking (test Spearman ρ 0.88 and 0.87); high-temperature yield strength does too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
+- **Finding 2: Hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions, and hardness keeps the ranking (test Spearman ρ 0.88); high-temperature yield strength cuts it by more than half too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only, because one alloy fills 81% of its test set.
 <!-- bo_finding:start -->
-- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small.** In a retrospective simulation on cast-alloy hardness (226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds), always testing the GP's highest prediction found 9.37 targets on average, random selection 2.80 and the highest-Al-first rule 6.40. By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8), in the median seed only the Al rule reached the hardest alloy (1183 HV, by experiment 19), and qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
+- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small.** Retrospective simulation on cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.
+  - Targets found on average: always testing the GP's highest prediction 9.37, the highest-Al-first rule 6.40, random selection 2.80.
+  - By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19.
+  - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
 
 ## Results
@@ -74,13 +81,14 @@ Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-c
 
 **Author's reading:**
 
-- **Act on first: a small closed loop on cast hardness, GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and an arc-melted button can be Vickers-tested within a day. The simulation does not show that the GP beats a metallurgist's rule: it found more targets, mostly neighbours from the same papers, while the Al rule reached the hardest alloy first. About ten alloys, half picked by the GP and half by the Al rule, can be melted and indented in about a week; that gives a first answer, not a settled one.
+- **Act on first: a small closed loop on cast hardness, GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and an arc-melted button can be Vickers-tested within a day. The simulation does not show that the GP beats a metallurgist's rule: it found more targets, mostly neighbours from the same papers, while the Al rule reached the hardest alloy first (a single 1183 HV record, still to be checked against its paper). About ten alloys, half picked by the GP and half by the Al rule, can be melted and indented in about a week; that gives a first answer, not a settled one.
 - **Test next: what VEC and Δχ stand for in hardness.** VEC ranks first but acts non-monotonically: median cast hardness peaks at VEC 6–7 (655 HV, 3d-transition-metal alloys recorded mostly as BCC/B2, some with Laves or other secondary phases), against 396 HV at VEC ≤ 5 (mainly BCC refractory alloys) and 231 HV above 8 (FCC where a single phase is recorded), an observation from the recorded phases made after the results, not in the hypothesis library. Δχ, VEC and δ move together across these alloys, so pairs at near-constant VEC and δ but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would tell whether hardness tracks ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
 - **The largest errors point at the data.** Al0.3CoCrFeNi appears cast, annealed and cold-rolled-and-annealed under one processing label, so grain size and ageing are the first inputs to add for tensile strength. A Ni-rich FCC group is recorded below the modulus of every constituent element (likely a tensile-curve slope without an extensometer), and the hardest record, Al1Co1Cr1Ni1 at 1183 HV labelled as cast, is to be checked against its paper. These records stay as published because the test set was fixed before any result was read ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
 
 ## How this carries over to polymer formulation
 
-- An alloy's **composition group** → a formulation's **raw-material lot**: if the same lot is in both training and evaluation, accuracy is overestimated, just as here.
+- An alloy's **composition group** → repeated batches of **the same formulation**: if repeats of one recipe sit on both sides of the split, accuracy is overestimated, just as here.
+- A **source publication** (one laboratory's materials and methods) → a **raw-material lot, production line or test laboratory**: a deployed model meets new lots, and Finding 1 shows how much harder that is.
 - **Processing route** (CAST / WROUGHT, …) → **processing conditions** such as extrusion and molding.
 - **Residual and ratio models** against the rule of mixtures or the room-temperature value → models that predict the **change from a reference formulation**.
 - The **candidate-selection simulation** → deciding **which formulation to try next** with a limited number of trial batches.
@@ -99,8 +107,9 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 ## Limitations
 
 - **Literature data:** lab-to-lab differences; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate.
-- **Internal hold-out only:** the test set comes from the same dataset; a prediction's input-coverage status is a risk flag, not a confidence level.
+- **Internal hold-out only:** the test set comes from the same dataset, and many test records come from publications that also supply development records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)), so by Finding 1 alloys from a new laboratory will likely show larger errors. A prediction's input-coverage status is a risk flag, not a confidence level.
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
+- **One model per property:** the predictions for one alloy are not checked against each other. For as-cast Al0.3CoCrFeNi the example gives a yield strength of 184 MPa but a tensile strength of 842 MPa, close to the mean of the development records ([reports/04_prediction.md](reports/04_prediction.md)).
 <!-- limitations:start -->
 - **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` one Hf-Nb-Ta-Ti-Zr group fills 81.2% of its 64 test records, so `e_exp` is read from CV only (protocol 2.3 turns such splits into exploratory CV).
 - **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the strongest control (mean), CV R² 0.18; `elong_t` CV R² 0.16.
@@ -112,16 +121,18 @@ Python 3.11 or newer, from the repository root (CSV mode, no database needed). T
 
 ```bash
 pip install -r requirements-bo.txt -r requirements-dev.txt && pip install -e ".[bo]"
-python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp     # smoke test, a few minutes
-python -m mpeaml.run_all --notebooks                                  # full pipeline, about 2 hours
-python -m mpeaml.predict --input examples/new_alloys.csv              # predictions with input-coverage status
+python -m mpeaml.fetch && pytest -m slow                    # smoke test: the main steps end to end in a temporary folder, a few minutes
+python -m mpeaml.run_all --notebooks                        # full pipeline, about 2 hours
+python -m mpeaml.predict --input examples/new_alloys.csv    # after the full pipeline: predictions with input-coverage status
 ```
+
+`run_all` writes into this checkout and replaces the committed `reports/` and `figures/` (with another config, such as `configs/fast.yaml`, by that config's results); `git checkout -- . && git clean -fd reports figures` restores them. The smoke test leaves the checkout unchanged.
 
 Docker, the environment of the committed results: `docker compose build && docker compose run --rm app`. Some BO and diagnostic values can differ between machines, even in this image; so far, the selected models and their metrics have not ([details](docs/development.md#environment-of-the-committed-results)). Tests, PostgreSQL mode and how results are produced: [docs/development.md](docs/development.md); why each rule exists: [docs/design_decisions.md](docs/design_decisions.md).
 
 ## How this was built
 
-I set the problem, the validation method and the hypothesis library myself, and wrote the code and the text of this repository together with Claude Code. I checked every output myself and also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The history starts with a staged import on 2026-12-02, and the repository was re-created on 2026-12-07, so the commits show the order in which I recorded rules and results after the import, not independent proof of when each was written ([details](docs/audit.md#fixed-before-testing)).
+I set the problem, the validation method and the hypothesis library myself, and wrote the code and the text of this repository together with Claude Code. I checked every output myself and also asked Claude to criticize the results and this README. Which criticism to act on was my call, and every change I made after seeing results is logged in [docs/audit.md](docs/audit.md). The public history starts with a staged import on 2026-12-02 and was re-created once, on 2026-12-07 ([details](docs/audit.md#fixed-before-testing)).
 
 ## Data, license and citation
 
