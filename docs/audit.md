@@ -56,8 +56,10 @@ The locked `hv` model is tested once, without retraining, on the hardness data o
 | Not seen before the registration | any value of the external file; the results, figures and tables of the data paper |
 | Registration commit | `bce2ade` (pull request #7 was opened with this commit alone, before the evaluation ran) |
 | Results commit | `9270987` (code `bce2ade`): `reports/07_external.md`, the summary section, the figures and the two generated README blocks; `git merge-base --is-ancestor bce2ade 9270987` succeeds |
+| After the results: presentation | `8f533c6`, outputs regenerated from the same result in `bcc4d37`: the legend of README figure 4 (b) moved below the axes, where it had covered the right end of the locked model's interval; compositions in Table 5 of [07_external.md](../reports/07_external.md) shown with at most two decimals; "1 K composition" in the singular. No number changed |
+| After the results: README text | `513b33d`: the hand-written text (In short, the opening paragraph, Finding 2, and the limitation "Internal hold-out only", now "Mostly internal hold-out"), worded after the results were seen and confirmed by the author before the commit |
 
-`git merge-base --is-ancestor <registration commit> <results commit>` confirms the order, and `python -m mpeaml.report --update-readme` refuses an external result that was not made from a descendant of the registration commit. Every change of the `external` block after the registration goes into `external.change_log`, which [07_external.md](../reports/07_external.md) lists.
+`git merge-base --is-ancestor <registration commit> <results commit>` confirms the order, and `python -m mpeaml.report --update-readme` refuses an external result that was not made from a descendant of the registration commit. Every change of the `external` block after the registration goes into `external.change_log`, which [07_external.md](../reports/07_external.md) lists; none was made, and no setting, set rule or verdict wording changed after the results were seen.
 
 ## Next protocol version (2.3), not applied to these results
 
