@@ -9,13 +9,14 @@ docs/design_decisions.md (External validation (EV1)).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 
 from ..external import (
     ALLOYS_FILE, CONTROLS, NOT_EVALUABLE, REGISTRATION_FILE, folder as external_folder, registration_commit,
 )
 from ..fileio import read_csv
-from .text import bullets, code, dec, figure_links, L, md_table, MISSING, missing, num, pct, README_REPORT, tx
+from .text import bullets, code, counted, dec, figure_links, L, md_table, MISSING, missing, num, pct, README_REPORT, tx
 from .results import Results
 from .header import header, section
 
@@ -455,7 +456,7 @@ def descriptive_rows(record: Mapping, unit: str) -> list[dict]:
     d = record["descriptive"]
     return [
         {"item": "D1 same composition, two laboratories: MAE of the external value against the literature median of "
-                 f"the cast records ({d['D1']['n_matched']} K compositions); model MAE on K ({d['D1']['n_k']})",
+                 f"the cast records ({counted(d['D1']['n_matched'], 'K composition')}); model MAE on K ({d['D1']['n_k']})",
          "value": f"{num(d['D1']['lab_vs_literature_mae'])}; {num(d['D1']['model_mae_k'])} {unit}"},
         {"item": f"D2 repeats within the laboratory: median SD of the {d['D2']['n_replicated']} compositions with two "
                  "rows or more", "value": f"{num(d['D2']['median_sd'])} {unit}"},
@@ -466,11 +467,22 @@ def descriptive_rows(record: Mapping, unit: str) -> list[dict]:
     ]
 
 
+def short_formula(formula) -> str:
+    """The formula without spaces and with each amount rounded to two decimals, for display only
+    (Mo33.33333333Ru33.33333333 -> Mo33.33Ru33.33); the analysis uses the exact amounts."""
+    def short(match: re.Match) -> str:
+        value = float(match.group())
+        text = f"{value:.2f}".rstrip("0").rstrip(".")
+        return text if float(text) != 0 or value == 0 else f"{value:.2g}"   # a trace stays visible
+
+    return re.sub(r"\d+\.\d+", short, "".join(str(formula).split()))
+
+
 def large_error_rows(alloys) -> list[dict]:
     if alloys is None or alloys.empty:
         return []
     top = alloys.loc[alloys["abs_error"].notna()].sort_values("abs_error", ascending=False, kind="mergesort").head(5)
-    return [{"formula": "".join(str(r["formula"]).split()), "set": r["set"], "coverage": r["coverage_status"],
+    return [{"formula": short_formula(r["formula"]), "set": r["set"], "coverage": r["coverage_status"],
              "y_ext": num(r["y_ext"]), "predicted": num(r["predicted"]), "abs_error": num(r["abs_error"]),
              "nearest": dec(r["nearest_distance"], 3)} for r in top.to_dict("records")]
 
