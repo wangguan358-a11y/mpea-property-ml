@@ -164,11 +164,12 @@ external:                                   # external validation EV1 (docs/desi
     url: https://ndownloader.figshare.com/files/31504751
     file_name: GE_RefractoryAlloyScreeningDataset_FINAL.csv
     md5: 2a829ae75f620735b874b73fe69bf4d5   # computed_md5 of the Figshare file
-    sha256: null                            # pinned after --inspect, before --register
+    sha256: a9f2b7aaf4b7305535c321bf1354115ac0c157ef1159b23829dff850212ceacd   # pinned from --inspect, before --register
     raw_file: data/external/GE_RefractoryAlloyScreeningDataset_FINAL.csv
   columns:                                  # names only, copied from the header that --inspect prints
-    elements: {}                            # element symbol -> column name (at.%), e.g. {Hf: "Hf"}
-    hardness: null                          # column name of the hardness
+    elements: {Hf: "Hf(at%)", Mo: "Mo(at%)", Nb: "Nb(at%)", Re: "Re(at%)", Ru: "Ru(at%)", Ta: "Ta(at%)",
+               Ti: "Ti(at%)", W: "W(at%)", Zr: "Zr(at%)"}   # element symbol -> column name (at.%)
+    hardness: "Hardness (GPa)"              # column name of the hardness
   hardness_unit: GPa                        # HV = GPa x 1000 / 9.80665
   assume: {processing: CAST, test_temperature: 25.0}   # as-arc-melted, no heat treatment; room-temperature indents
   family_elements: [Hf, Mo, Nb, Re, Ru, Ta, Ti, W, Zr] # element set of the external data (family control, E.6)

@@ -46,6 +46,19 @@ Wording changes to make the README quicker to read, after a review of how it rea
 - **How the generated text was updated:** the runs are not in the repository, so `report` was not rerun. The Finding 3 values were taken from the reports of run `20261207T115336Z`; the previous functions (code `da23c21`) reproduce the committed Finding 3 from them exactly, in English and Japanese, and the functions of `981cb55` rendered the new block and the summary section from the same values. The Japanese terms were replaced in the README at the places where the generator writes them. `reports/summary.md` names `981cb55` in its header; no other report, figure or notebook changed. Rerunning `python -m mpeaml.report --update-readme` on these runs is expected to leave the README unchanged.
 - **README, by hand:** a three-line summary at the top (the third opening paragraph, which said the same, removed); Finding 2 quotes the test Spearman ρ of `hv` only, because that of `ys` also ranks records across test temperatures ([03_evaluation.md](../reports/03_evaluation.md)); the author's reading marks the hardest alloy as a single record; the formulation mapping separates the composition group (repeats of one recipe) from the source publication (a raw-material lot or production line); two limitations: test records from publications also in development ([01_data.md](../reports/01_data.md)), and one model per property, with the example prediction of Al0.3CoCrFeNi ([04_prediction.md](../reports/04_prediction.md); that its tensile strength is close to the mean of the development records was checked in the prepared data, mean 860 MPa, and is not stated as a number); a shorter history note; the quick start uses `pytest -m slow` as the smoke test and says that `run_all` replaces the committed reports and figures; the hand-written Japanese text reads as Japanese rather than as a translation.
 
+## External validation (registered before any value was read)
+
+The locked `hv` model is tested once, without retraining, on the hardness data of one independent laboratory (Detor et al. 2022; protocol `ev1`, rules in [design_decisions.md](design_decisions.md#external-validation-ev1)). The settings (the `external` block of `configs/default.yaml`), the expected values, the controls and the verdict wording were committed before any value of the external file was read; `docs/external_registration.json` records them and is written once.
+
+| | |
+|---|---|
+| Seen before the registration | the methods section of the data paper; the Figshare metadata (file id, size, md5, date, the empty license field); from `python -m mpeaml.external --inspect`: the column names, the number of data lines and the hashes; every internal result of this repository (spec 2.2) |
+| Not seen before the registration | any value of the external file; the results, figures and tables of the data paper |
+| Registration commit | |
+| Results commit | |
+
+`git merge-base --is-ancestor <registration commit> <results commit>` confirms the order, and `python -m mpeaml.report --update-readme` refuses an external result that was not made from a descendant of the registration commit. Every change of the `external` block after the registration goes into `external.change_log`, which [07_external.md](../reports/07_external.md) lists.
+
 ## Next protocol version (2.3), not applied to these results
 
 Changing the split of `e_exp` now would be choosing a split after seeing its results, so the split stays as drawn. Version 2.3 will:
