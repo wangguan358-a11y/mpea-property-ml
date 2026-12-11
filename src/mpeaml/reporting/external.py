@@ -69,6 +69,8 @@ CONTROL_NAMES = {
     "family_mean": ("同じ元素の範囲の鋳造材の平均値", "the mean of the cast development alloys made of the same elements"),
     "nearest_alloy": ("組成が最も近い既知の鋳造合金の値", "the value of the nearest known cast alloy"),
 }
+H5_DIFFERENCE = {"in_domain_vs_flagged": "MAE flagged − In-domain",   # the H5 statistic: high-risk minus low-risk
+                 "partial_vs_strong": "MAE Strong − Partial"}
 CONTROL_LABELS = {"model": "locked model", "mean": "mean", "family_mean": "family mean", "nearest_alloy": "nearest alloy"}
 SET_NAMES = {"P": "P (new compositions)", "S": "S (need the dictionary extension)", "K": "K (known compositions)"}
 DATA_SOURCE = ("Detor, A., Oppenheimer, S., Casey, R., Crawford, C. Refractory high entropy alloy dataset with room "
@@ -444,7 +446,7 @@ def hypothesis_rows(record: Mapping, unit: str) -> list[dict]:
          + ("; below the internal test (`below_internal`)" if h4.get("below_internal") else "")},
         {"h": "H5", "question": QUESTIONS["H5"],
          "statistic": (MISSING if h5["verdict"] == NOT_EVALUABLE else
-                       f"{h5['comparison']}: difference {num(h5['difference'])} ({interval_text(h5['interval'])})"),
+                       f"{H5_DIFFERENCE[h5['comparison']]} {num(h5['difference'])} ({interval_text(h5['interval'])})"),
          "reference": f"each group ≥ `min_group`", "verdict": f"`{h5['verdict']}`: " + verdict_text("H5", h5["verdict"])},
     ]
 

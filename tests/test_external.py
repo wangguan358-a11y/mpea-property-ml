@@ -834,6 +834,8 @@ def test_external_report_figures_summary_section_and_readme_blocks(locked):
     assert "# External validation (EV1)" in text and "## Table 2 Main result" in text and "## Limitations" in text
     assert ENGLISH[("H1", hyp["H1"]["verdict"])] in text and "None." in text            # no change logged
     assert "ge0" not in text.split("## Table 5")[0]                                     # no per-alloy listing
+    if hyp["H5"]["comparison"] == "in_domain_vs_flagged":                               # readable, not the key
+        assert "MAE flagged − In-domain" in text and "in_domain_vs_flagged" not in text
     summary = (locked.root / "reports" / "summary.md").read_text(encoding="utf-8")
     assert summary.index("## External validation (EV1)") < summary.index("## Next steps")
     assert summary.index("## Candidate-selection simulation") < summary.index("## External validation (EV1)")
