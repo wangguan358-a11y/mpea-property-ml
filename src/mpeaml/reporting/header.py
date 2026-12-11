@@ -18,7 +18,7 @@ def unique(values: Iterable) -> list:
 
 def provenance(results: Results, step: str) -> dict:
     """Provenance of the results a report summarizes: prepare (task.json), train
-    (selection.json) or evaluate (deliverables.json)."""
+    (selection.json), evaluate (deliverables.json), bo, posthoc or external (their records)."""
     tasks = results.selected()
     if step == "data":
         sources = [t.info for t in tasks if t.info]
@@ -34,6 +34,12 @@ def provenance(results: Results, step: str) -> dict:
         run_id = None
     elif step == "posthoc":
         record = results.posthoc or {}
+        config = unique([record.get("config_name") if record else results.cfg["config_name"]])
+        commits = unique([record.get("code_commit")])
+        created = unique([record.get("created_at")])
+        run_id = record.get("run_id")
+    elif step == "external":
+        record = (results.external.record if results.external else None) or {}
         config = unique([record.get("config_name") if record else results.cfg["config_name"]])
         commits = unique([record.get("code_commit")])
         created = unique([record.get("created_at")])
@@ -74,7 +80,7 @@ def header(results: Results, title: str, step: str, created_at: str, report_comm
         f"- data_commit: `{p['data_commit']}`",
     ]
     if step not in ("data", "selection"):
-        which = step if step in ("bo", "posthoc") else "evaluate"
+        which = step if step in ("bo", "posthoc", "external") else "evaluate"
         lines.append(f"- run_id ({which}): {code(p['run_id'])}")
     created = ", ".join(p["created"]) or unrecorded
     report_code = code(report_commit) if report_commit else unrecorded
@@ -94,6 +100,8 @@ def header(results: Results, title: str, step: str, created_at: str, report_comm
         stale += [f"BO: {s}" for s in results.bo.stale]
     if step == "posthoc":
         stale += [f"post-hoc: {s}" for s in results.posthoc_stale]
+    if step == "external" and results.external is not None:
+        stale += [f"external: {s}" for s in results.external.stale]
     if stale:
         lines += ["> Files from older runs were not read: " + "; ".join(stale), ""]
     return lines

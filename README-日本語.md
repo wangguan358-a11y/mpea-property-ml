@@ -24,6 +24,8 @@
   - 出典文献の数では Al 優先の規則との差が 1.1 文献以下に縮む（GP 平均 6.17、Al 優先の規則 5.10、全 8 文献）。30 シードの最良値の中央値で見ると、最も硬い合金（1183 HV、記録 1 件で原文の確認待ち）に届いたのは Al 優先の規則だけだった（19 回目）。
   - qLogNEI の探索は単純な順位づけに何も上乗せしなかった（8.43 個）。支えられるのは代理モデルの順位づけを小さな閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない（[図](figures/readme/fig3_selection_simulation.png)、[詳細](reports/05_bo.md)、英語）。
 <!-- bo_finding:end -->
+<!-- external_finding:start -->
+<!-- external_finding:end -->
 
 ## 結果
 
@@ -114,6 +116,8 @@ _run `20261207T114830Z`（コード `c5bdc1d`、設定 `default`、[spec_version
 - **グループ単位の保留：** 組成グループの 5 分の 1 をランダムにテストセットにした。`e_exp` では 52 件の記録を持つ Hf-Nb-Ta-Ti-Zr の 1 グループがテストセットに入り、109 件中 64 件（58.7%）がテスト（うち 81.2% がこのグループ）、開発には 45 件しか残らなかったので、`e_exp` は CV だけで読む（版 2.3 ではこうした分割を探索的な CV にする）。
 - **`uts_t`、`elong_t` は参考扱い：** `uts_t` は最良の単純予測（平均値）に対する改善が +13.4% にとどまり、CV の R² も 0.18 と低い。`elong_t` は CV の R² が 0.16 と低い。
 <!-- limitations:end -->
+<!-- external_limitation:start -->
+<!-- external_limitation:end -->
 
 ## クイックスタート
 
@@ -137,3 +141,5 @@ Docker（コミットした結果と同じ環境）：`docker compose build && d
 ## データ、ライセンス、引用
 
 データ：Borg, C. K. H. et al. *Expanded dataset of mechanical properties and observed phases of multi-principal element alloys.* Scientific Data 7, 430 (2020), https://doi.org/10.1038/s41597-020-00768-9。`python -m mpeaml.fetch` が [CitrineInformatics/MPEA_dataset](https://github.com/CitrineInformatics/MPEA_dataset) の `MPEA_dataset.csv`（Apache-2.0）を固定したコミットから取得し、sha256 で確かめる。データはここで再配布しない。コード：MIT（[LICENSE](LICENSE)）。レポート・図・モデルカードはデータの派生物で、出典を記す。データを使うときはデータの論文を、このリポジトリは [CITATION.cff](CITATION.cff) のとおり引用してください。
+
+外部検証のデータ（固定した硬さのモデルを試すためだけに使い、学習・選択・調整には使わない）：Detor, A., Oppenheimer, S., Casey, R., Crawford, C. *Refractory high entropy alloy dataset with room temperature ductility screening.* Data in Brief (2022), https://doi.org/10.1016/j.dib.2022.108582（論文は CC BY 4.0）。データファイル https://doi.org/10.6084/m9.figshare.17032760.v1。`python -m mpeaml.external` が Figshare から取得し、md5 と sha256 で確かめる。Figshare ではライセンスが示されていない（license not stated on Figshare）ため再配布しない。コミットするのは要約の指標、図、大きな誤差の上位 5 件まで（出典付き）の表だけで、合金ごとの表は `runs/` に残す。

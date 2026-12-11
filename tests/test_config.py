@@ -100,6 +100,7 @@ def test_fast_overrides_only_its_own_leaves(default_cfg):
         "modeling.et_params.n_estimators",
         "bo.n_seeds",
         "bo.budget",
+        "external.enabled",
     }
 
 
@@ -274,6 +275,30 @@ def test_every_problem_is_reported_at_once(default_cfg):
     ({"bo.change_log": [{"date": "2026-13-01", "change": "x", "reason": "y", "seen_results": False}]},
      "bo.change_log[0].date"),
     ({"bo.change_log": [{"date": "2026-12-05", "change": "x", "reason": "y"}]}, "bo.change_log[0].seen_results"),
+    # external block
+    ({"external.protocol": "ev2"}, "external.protocol"),
+    ({"external.task": "hardness"}, "external.task"),
+    ({"external.task": "ys"}, "external.task"),                # condition inputs, no room-temperature selection
+    ({"external.task": "e_exp"}, "external.task"),             # base rule
+    ({"external.source.md5": "2A829AE7"}, "external.source.md5"),
+    ({"external.source.sha256": "abc"}, "external.source.sha256"),
+    ({"external.source.url": "http://ndownloader.figshare.com/files/31504751"}, "external.source.url"),
+    ({"external.source.raw_file": "/data/external/x.csv"}, "external.source.raw_file"),
+    ({"external.hardness_unit": "MPa"}, "external.hardness_unit"),
+    ({"external.assume.processing": "MELT"}, "external.assume.processing"),
+    ({"external.assume.test_temperature": 400.0}, "external.assume.test_temperature"),
+    ({"external.family_elements": ["Hf", "Xx"]}, "external.family_elements[1]"),
+    ({"external.family_elements": []}, "external.family_elements"),
+    ({"external.columns.elements": {"Hf": "Hf"}}, "external.columns.elements"),   # not the family_elements
+    ({"external.columns.hardness": "Hf", "external.columns.elements": {
+        el: el for el in ("Hf", "Mo", "Nb", "Re", "Ru", "Ta", "Ti", "W", "Zr")}}, "external.columns"),
+    ({"external.match_tol": 1.5}, "external.match_tol"),
+    ({"external.min_group": 1}, "external.min_group"),
+    ({"external.min_effect_pct": 120.0}, "external.min_effect_pct"),
+    ({"external.bootstrap": {"n": 10, "seed": 42, "level": 0.95}}, "external.bootstrap.n"),
+    ({"external.bootstrap": {"n": 2000, "seed": 42, "level": 1.0}}, "external.bootstrap.level"),
+    ({"external.change_log": [{"date": "2026-12-32", "change": "x", "reason": "y", "seen_results": False}]},
+     "external.change_log[0].date"),
 ])
 def test_invalid_values_are_reported(default_cfg, changes, where):
     errors = problems(edited(default_cfg, changes))
@@ -318,6 +343,18 @@ def test_bo_block_of_the_shipped_configs(default_cfg):
     assert "et_mean" in bo["change_log"][1]["change"]
     fast = resolve_config(FAST)["bo"]
     assert (fast["n_seeds"], fast["budget"]) == (3, 20) and fast["report_at"] == bo["report_at"]
+
+
+def test_external_block_of_the_shipped_configs(default_cfg):
+    ext = default_cfg["external"]
+    assert ext["enabled"] and ext["protocol"] == "ev1" and ext["task"] == "hv"
+    assert ext["source"]["md5"] == "2a829ae75f620735b874b73fe69bf4d5" and ext["source"]["raw_file"].startswith("data/")
+    assert ext["assume"] == {"processing": "CAST", "test_temperature": 25.0} and ext["hardness_unit"] == "GPa"
+    assert ext["family_elements"] == ["Hf", "Mo", "Nb", "Re", "Ru", "Ta", "Ti", "W", "Zr"]
+    assert (ext["match_tol"], ext["min_primary"], ext["min_group"], ext["min_effect_pct"]) == (0.005, 20, 10, 20.0)
+    assert ext["min_effect_pct"] == default_cfg["report"]["reference_only_below_pct"]
+    assert ext["bootstrap"] == {"n": 2000, "seed": 42, "level": 0.95}
+    assert not resolve_config(FAST)["external"]["enabled"]
 
 
 def test_bo_change_log_dates_are_normalized(tmp_path, default_cfg):

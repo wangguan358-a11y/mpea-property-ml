@@ -11,6 +11,11 @@ import pandas as pd
 from .. import SPEC_VERSION, paths
 from ..bo_sim import OUTPUT_FILES as BO_FILES, RESULT_FILE as BO_RESULT_FILE, config_sha256
 from ..export import DELIVERABLES_FILE
+from ..external import (
+    ALLOYS_FILE as EXTERNAL_ALLOYS_FILE, block_sha256, BOOTSTRAP_FILE as EXTERNAL_BOOTSTRAP_FILE,
+    folder as external_folder, REGISTRATION_FILE, registration_path, RESULT_FILE as EXTERNAL_RESULT_FILE,
+    ROWS_FILE as EXTERNAL_ROWS_FILE,
+)
 from ..posthoc import folder as posthoc_folder, RESULT_FILE as POSTHOC_FILE
 from ..fileio import read_csv, read_json, sha256_file
 from .text import EXAMPLE_PREDICTIONS
@@ -162,6 +167,82 @@ def load_bo(cfg: Mapping) -> BoResult:
     return result
 
 
+EXTERNAL_TABLES = {"alloys": EXTERNAL_ALLOYS_FILE, "rows": EXTERNAL_ROWS_FILE, "bootstrap": EXTERNAL_BOOTSTRAP_FILE}
+
+
+@dataclass
+class ExternalResult:
+    """docs/external_registration.json and runs/external/external.json (external validation EV1). The
+    record is shown only when it was made under the current registration, external block (change_log
+    included), task data and locked model, and its tables are unchanged; otherwise the reasons are in
+    `stale`."""
+
+    enabled: bool
+    task_id: str
+    registration: dict | None = None
+    registration_sha256: str | None = None
+    record: dict | None = None
+    stale: list[str] = field(default_factory=list)
+    _tables: dict = field(default_factory=dict, repr=False)
+
+    @property
+    def registered(self) -> bool:
+        return self.registration is not None
+
+    @property
+    def current(self) -> bool:
+        return self.enabled and self.registered and self.record is not None and not self.stale
+
+    def table(self, key: str) -> pd.DataFrame | None:
+        """external_alloys.csv ("alloys"), external_rows.csv ("rows") or bootstrap.csv ("bootstrap") of
+        the current record; None otherwise."""
+        if not self.current:
+            return None
+        if key not in self._tables:
+            self._tables[key] = _read_table(external_folder() / EXTERNAL_TABLES[key])
+        return self._tables[key]
+
+
+def load_external(cfg: Mapping, deliverables: Mapping | None) -> ExternalResult:
+    """The registration and the external result of the config's external block. The result is stale
+    when it was made under another spec_version, protocol, registration or external block, from other
+    task data or another locked model than deliverables.json names, or when its tables changed."""
+    ext = cfg["external"]
+    result = ExternalResult(enabled=bool(ext["enabled"]), task_id=ext["task"])
+    path = registration_path()
+    if path.is_file():
+        result.registration = read_json(path)
+        result.registration_sha256 = sha256_file(path)
+    record = _read_json(external_folder() / EXTERNAL_RESULT_FILE)
+    if record is None:
+        return result
+    result.record = record
+    stale = result.stale
+    if record.get("spec_version") != SPEC_VERSION:
+        stale.append(f"external.json spec_version {record.get('spec_version')} is not {SPEC_VERSION}")
+    if record.get("protocol") != ext["protocol"]:
+        stale.append(f"external.json protocol {record.get('protocol')} is not {ext['protocol']}")
+    if result.registration is None:
+        stale.append(f"external.json exists but {REGISTRATION_FILE} is missing")
+    elif record.get("registration_sha256") != result.registration_sha256:
+        stale.append(f"external.json was made under another {REGISTRATION_FILE}")
+    if record.get("config_sha256") != block_sha256(ext, with_change_log=True):
+        stale.append("external.json was made with another external block (or change_log); re-run "
+                     "`python -m mpeaml.external`")
+    model = record.get("locked_model") or {}
+    info = _read_json(paths.run_dir(result.task_id) / "task.json")
+    if model.get("task_fingerprint") != (info or {}).get("task_fingerprint"):
+        stale.append(f"external.json task_fingerprint differs from runs/{result.task_id}/task.json")
+    entry = ((deliverables or {}).get("tasks") or {}).get(result.task_id) or {}
+    if model.get("bundle_sha256") != ((entry.get("files") or {}).get("bundle") or {}).get("sha256"):
+        stale.append(f"external.json was made with another {result.task_id} model than deliverables.json names")
+    for name, item in (record.get("files") or {}).items():
+        table = external_folder() / name
+        if not table.is_file() or sha256_file(table) != item.get("sha256"):
+            stale.append(f"{name} differs from the sha256 in external.json")
+    return result
+
+
 @dataclass
 class Results:
     """Everything the reports and notebooks read, for the selected tasks."""
@@ -178,6 +259,7 @@ class Results:
     bo: BoResult | None = None
     posthoc: dict | None = None                           # runs/posthoc/posthoc.json when it matches the tasks
     posthoc_stale: list[str] = field(default_factory=list)
+    external: ExternalResult | None = None                # registration and runs/external/external.json
     _cache: dict = field(default_factory=dict, repr=False)
 
     def selected(self, predicate=None) -> list[TaskResult]:
@@ -293,6 +375,7 @@ def load_results(cfg: Mapping, task_ids: Iterable[str] | None = None, prediction
         predictions_file=(paths.rel_to_root(path) if path.is_file() and _inside_root(path) else
                           (str(path) if path.is_file() else None)),
         bo=load_bo(cfg), posthoc=posthoc, posthoc_stale=posthoc_stale,
+        external=load_external(cfg, deliverables),
     )
 
 

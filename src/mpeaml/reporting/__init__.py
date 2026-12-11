@@ -12,7 +12,7 @@ builders wrap their texts in `L(ja, en)`, which returns the language set by `rea
 (English by default). Constants may hold a (ja, en) pair, resolved by `tx`.
 
 Modules: `text` (language switch and formatting), `results` (loading), `header`, one module per
-report (`data`, `selection`, `evaluation`, `prediction`, `bo`, `posthoc`, `summary`), `readme` (the README
+report (`data`, `selection`, `evaluation`, `prediction`, `bo`, `posthoc`, `external`, `summary`), `readme` (the README
 blocks and writing the reports), `figures` (figure inputs) and `notebooks` (notebook input checks).
 The names below are the ones used by `mpeaml.report`, `mpeaml.run_all`, the notebooks and the tests.
 """
@@ -24,7 +24,7 @@ from .text import (
     num, pct, pm, PRODUCTION_CONFIG, README_BLOCKS, README_END, README_FILES, readme_language, README_START, report_file,
     REPORT_FILES, REPORT_STEMS, scheme_text, share,
 )
-from .results import load_results, Results, TaskResult
+from .results import ExternalResult, load_external, load_results, Results, TaskResult
 from .header import provenance
 from .data import (
     conclusions_data, data_report, LEAKAGE_COLUMNS, leakage_rows, TASK_STATUS_COLUMNS, task_status_rows, top_systems,
@@ -48,6 +48,10 @@ from .bo import (
 from .posthoc import (
     BALANCE_COLUMNS, balance_rows, posthoc_report, READING_COLUMNS, reading, reading_rows, scaled_reference, test_balance,
 )
+from .external import (
+    EXTERNAL_SECTION, external_figure_inputs, external_report, external_state, README_EXTERNAL_FIGURE,
+    readme_external_finding, readme_external_limitation, replace_section, summary_external_section, VERDICT_TEXTS,
+)
 from .summary import read_bo_identity, summary_report
 from .readme import (
     LITERATURE, readme_blocks, readme_commit, readme_literature_block, ReadmeBlockError,
@@ -70,19 +74,23 @@ __all__ = [
     "conclusions_bo", "conclusions_data", "conclusions_evaluation", "conclusions_leakage",
     "conclusions_model_selection", "conclusions_prediction", "counted", "COVERAGE_STATES", "current_language", "DATA_CITATION",
     "data_report", "dec", "EVALUATION_COLUMNS", "evaluation_report", "evaluation_rows", "EXAMPLE_PREDICTIONS",
+    "EXTERNAL_SECTION", "external_figure_inputs", "external_report", "external_state", "ExternalResult",
     "final_oof_panels", "group_mae_panels", "IMPORTANCE_FAMILY_COLUMNS", "IMPORTANCE_FEATURE_COLUMNS",
     "importance_panels", "importance_ready", "importance_rows", "init_hit_text", "integer", "joined", "L", "LEAKAGE_COLUMNS",
-    "leakage_rows", "learning_curve_panels", "LITERATURE", "load_results", "locked_floor_panels", "md_table", "MISSING",
+    "leakage_rows", "learning_curve_panels", "LITERATURE", "load_external", "load_results", "locked_floor_panels",
+    "md_table", "MISSING",
     "missing", "model_selection_report", "notebook_results", "NotebookInputsError", "num", "outer_fold_panels",
     "parity_panels", "pct", "phase_map", "pm", "posthoc_report", "prediction_panels", "prediction_report", "prediction_rows",
     "PREDICTION_TASK_COLUMNS", "prediction_task_rows", "PRODUCTION_CONFIG", "provenance", "read_bo_identity",
     "reading", "READING_COLUMNS", "reading_rows", "README_BLOCKS", "readme_blocks", "readme_commit", "README_END", "README_FILES", "readme_language",
+    "README_EXTERNAL_FIGURE", "readme_external_finding", "readme_external_limitation",
     "readme_literature_block", "readme_physics_inputs", "readme_split_tables", "README_START", "ReadmeBlockError",
-    "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scaled_reference", "scheme_text",
+    "replace_section", "report_file", "REPORT_FILES", "REPORT_STEMS", "Results", "scaled_reference", "scheme_text",
     "SELECTION_COLUMNS", "selection_reason",
     "selection_rows", "selection_stability_panels", "SHAP_COLUMNS", "shap_panels", "shap_rows", "share",
-    "SPLIT_METHOD_COLUMNS", "split_method_rows", "split_panels", "split_ratios", "summary_report", "task_frames",
+    "SPLIT_METHOD_COLUMNS", "split_method_rows", "split_panels", "split_ratios", "summary_external_section",
+    "summary_report", "task_frames",
     "task_interpretation", "TASK_STATUS_COLUMNS", "task_status_rows", "TaskResult", "tensile_records", "test_balance",
     "top_systems",
-    "tree_panels", "update_readme_blocks", "write_report",
+    "tree_panels", "update_readme_blocks", "VERDICT_TEXTS", "write_report",
 ]
