@@ -25,6 +25,9 @@ The models predict six mechanical properties of multi-principal element alloys f
   - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
 <!-- external_finding:start -->
+- **Finding 4: An independent laboratory, registered before the data were read.** 39 as-cast refractory alloys from one laboratory (Detor et al. 2022), predicted by the locked hardness model without retraining: MAE 204 HV (95% interval 152–258; composition-grouped CV 72.0 HV). The error is larger than the composition-grouped CV error, as Finding 1 predicts; it is above the error registered in advance from composition-and-publication grouping (107 HV).
+  - The strongest trivial prediction was the value of the nearest known cast alloy (MAE 230 HV; model gain +11.3%, 95% interval +3.8% to +19.7%); the model improves on the strongest trivial prediction by less than 20%: indicative only.
+  - The model ranks alloys within this one family (Spearman ρ 0.50, 95% interval 0.16–0.76; below the internal test's 0.88). Coverage flags marked the larger errors (Partial 249 HV, n=48; Strong 431 HV, n=26). [Figure](figures/readme/fig4_external_validation.png), [details](reports/07_external.md).
 <!-- external_finding:end -->
 
 ## Results
@@ -117,6 +120,7 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the strongest control (mean), CV R² 0.18; `elong_t` CV R² 0.16.
 <!-- limitations:end -->
 <!-- external_limitation:start -->
+- **External validation, one laboratory:** 82 as-cast refractory alloys and their hardness only, from one laboratory (Detor et al. 2022), so the intervals reflect the sampling of alloys, not the spread between laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not redistributed.
 <!-- external_limitation:end -->
 
 ## Quick start
