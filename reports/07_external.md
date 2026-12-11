@@ -6,7 +6,7 @@
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
 - run_id (external): `20261211T010214Z`
 - Results created (UTC): 2026-12-11T01:02:14+00:00
-- Report created (UTC): 2026-12-11T01:02:25+00:00 (code_commit `bce2adeda83474bdf05c5596b6bd28ef12c2bcaf`)
+- Report created (UTC): 2026-12-11T01:10:49+00:00 (code_commit `8f533c6d734ab1a4894d6cf3102687f2dd9862ac`)
 - Tasks: `hv`
 
 - Protocol: `ev1` (rules: [design_decisions.md](../docs/design_decisions.md#external-validation-ev1))
@@ -90,7 +90,7 @@ H5 `tracks_error`: coverage flags marked the larger errors (Partial 249 HV, n=48
 
 | item | value |
 |---|---|
-| D1 same composition, two laboratories: MAE of the external value against the literature median of the cast records (1 K compositions); model MAE on K (1) | 3.71; 9.05 HV |
+| D1 same composition, two laboratories: MAE of the external value against the literature median of the cast records (1 K composition); model MAE on K (1) | 3.71; 9.05 HV |
 | D2 repeats within the laboratory: median SD of the 2 compositions with two rows or more | 24.8 HV |
 | D3 family reference: OOF MAE of the 22 cast family development records | 50.7 HV |
 | D4 Spearman ρ of the distance to the nearest known cast alloy and the model's absolute error (81 new compositions) | 0.44 |
@@ -104,7 +104,7 @@ MAE by set: P 204 (152–258, n=39); S 370 (319–424, n=42); K 9.05 (9.05–9.0
 | Re25Ru25Ta25W25 | S | Strong extrapolation | 1311 | 588 | 723 | 1.059 |
 | Nb25Re25Ru25W25 | S | Strong extrapolation | 1255 | 577 | 678 | 0.744 |
 | Mo25Re25Ru25W25 | S | Strong extrapolation | 1220 | 553 | 667 | 0.744 |
-| Mo33.33333333Ru33.33333333W33.33333333 | S | Strong extrapolation | 1099 | 483 | 616 | 0.974 |
+| Mo33.33Ru33.33W33.33 | S | Strong extrapolation | 1099 | 483 | 616 | 0.974 |
 | Mo20Re20Ru20Ta20W20 | S | Strong extrapolation | 1164 | 571 | 593 | 0.756 |
 
 _Measured values: Detor, A., Oppenheimer, S., Casey, R., Crawford, C. Refractory high entropy alloy dataset with room temperature ductility screening. Data in Brief (2022), https://doi.org/10.1016/j.dib.2022.108582; data file https://doi.org/10.6084/m9.figshare.17032760.v1 (no license stated on Figshare; not redistributed). The per-alloy table stays in `runs/external/external_alloys.csv` (not committed)._
