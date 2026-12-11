@@ -7,17 +7,18 @@
 - Models are scored on compositions they have not seen; alloys from unseen publications are 1.03–1.60× harder still, so random-split scores in the literature can be optimistic.
 - Hardness and yield strength cut the error of the best trivial prediction by more than half; tensile strength and elongation stay indicative.
 - Candidate selection: a GP ranking found over three times as many top alloys as random picking; against a one-line metallurgical rule the gain is small.
+- An independent laboratory, registered before its data were read: on 39 new refractory alloys the hardness error was 204 HV, 2.8× the grouped CV error and above the expected 107 HV, and only 11% better than taking the value of the nearest known alloy.
 
 My background is in polymer formulation development, where data sets are small, measurements are noisy and every trial batch takes time. This project works through the same questions on public data for alloys.
 
-The thing I most want to show is that the evaluation split changes how good a model looks, and which split matters most. Keeping each composition on one side is the minimum: for yield strength, where one alloy is often measured at several temperatures, a random split makes the error look about a fifth smaller. The larger effect is the source: for alloys whose composition and publication are both new to the model, the error is 1.5× (hardness) and 1.4× (yield strength) the composition-grouped CV error. A model that meets a new laboratory, or in formulation work a new raw-material lot or production line, should be expected to do worse than its grouped CV score.
+The thing I most want to show is that the evaluation split changes how good a model looks, and which split matters most. Keeping each composition on one side is the minimum: for yield strength, where one alloy is often measured at several temperatures, a random split makes the error look about a fifth smaller. The larger effect is the source: for alloys whose composition and publication are both new to the model, the error is 1.5× (hardness) and 1.4× (yield strength) the composition-grouped CV error. A model that meets a new laboratory, or in formulation work a new raw-material lot or production line, should be expected to do worse than its grouped CV score. For hardness, one independent laboratory's refractory alloys gave 2.8× (Finding 4).
 
 The models predict six mechanical properties of multi-principal element alloys from composition, processing route and test conditions (about 1,500 public literature records) and are compared against the best trivial prediction. A personal project on public data, not affiliated with any employer.
 
 ## Findings
 
 - **Finding 1: A new source costs more than composition leakage.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
-- **Finding 2: Hardness and yield strength are usable, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions, and hardness keeps the ranking (test Spearman ρ 0.88); high-temperature yield strength cuts it by more than half too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only: the random group hold-out drew one alloy with 52 records into the test set, which then held 64 of the 109 records and left 45 for development.
+- **Finding 2: Hardness and yield strength are usable on the internal test, tensile properties not yet.** Hardness and yield strength cut the error of the best trivial prediction by more than half on unseen compositions, and hardness keeps the ranking (test Spearman ρ 0.88), though on one independent laboratory's refractory alloys it was only indicative (Finding 4); high-temperature yield strength cuts it by more than half too, but only extrapolated from a measured room-temperature value. Tensile strength and elongation stay indicative (the inputs lack grain size and heat treatment), and Young's modulus is read from CV only: the random group hold-out drew one alloy with 52 records into the test set, which then held 64 of the 109 records and left 45 for development.
 <!-- bo_finding:start -->
 - **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small.** Retrospective simulation on cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.
   - Targets found on average: always testing the GP's highest prediction 9.37, the highest-Al-first rule 6.40, random selection 2.80.
@@ -25,6 +26,9 @@ The models predict six mechanical properties of multi-principal element alloys f
   - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
 <!-- external_finding:start -->
+- **Finding 4: An independent laboratory, registered before the data were read.** 39 as-cast refractory alloys from one laboratory (Detor et al. 2022), predicted by the locked hardness model without retraining: MAE 204 HV (95% interval 152–258; composition-grouped CV 72.0 HV). The error is larger than the composition-grouped CV error, as Finding 1 predicts; it is above the error registered in advance from composition-and-publication grouping (107 HV).
+  - The strongest trivial prediction was the value of the nearest known cast alloy (MAE 230 HV; model gain +11.3%, 95% interval +3.8% to +19.7%); the model improves on the strongest trivial prediction by less than 20%: indicative only.
+  - The model ranks alloys within this one family (Spearman ρ 0.50, 95% interval 0.16–0.76; below the internal test's 0.88). Coverage flags marked the larger errors (Partial 249 HV, n=48; Strong 431 HV, n=26). [Figure](figures/readme/fig4_external_validation.png), [details](reports/07_external.md).
 <!-- external_finding:end -->
 
 ## Results
@@ -109,7 +113,7 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 ## Limitations
 
 - **Literature data:** lab-to-lab differences; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate.
-- **Internal hold-out only:** the test set comes from the same dataset, and many test records come from publications that also supply development records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)), so by Finding 1 alloys from a new laboratory will likely show larger errors. A prediction's input-coverage status is a risk flag, not a confidence level.
+- **Mostly internal hold-out:** the test set comes from the same dataset, and many test records come from publications that also supply development records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)). The one external test, hardness on one laboratory's refractory alloys (Finding 4), gave larger errors than Finding 1 predicts; the other properties have no external test. A prediction's input-coverage status is a risk flag, not a confidence level.
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
 - **One model per property:** the predictions for one alloy are not checked against each other. For as-cast Al0.3CoCrFeNi the example gives a yield strength of 184 MPa but a tensile strength of 842 MPa, close to the mean of the development records ([reports/04_prediction.md](reports/04_prediction.md)).
 <!-- limitations:start -->
@@ -117,6 +121,7 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the strongest control (mean), CV R² 0.18; `elong_t` CV R² 0.16.
 <!-- limitations:end -->
 <!-- external_limitation:start -->
+- **External validation, one laboratory:** 82 as-cast refractory alloys and their hardness only, from one laboratory (Detor et al. 2022), so the intervals reflect the sampling of alloys, not the spread between laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not redistributed.
 <!-- external_limitation:end -->
 
 ## Quick start

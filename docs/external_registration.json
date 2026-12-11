@@ -1,0 +1,243 @@
+{
+  "protocol": "ev1",
+  "spec_version": "2.2",
+  "registered_at": "2026-12-11T01:01:19+00:00",
+  "code_commit": "f55ba56f5c98bb06904f6de5353c14d959551567-dirty",
+  "config_name": "default",
+  "external_config": {
+    "enabled": true,
+    "protocol": "ev1",
+    "task": "hv",
+    "source": {
+      "doi": "10.6084/m9.figshare.17032760.v1",
+      "url": "https://ndownloader.figshare.com/files/31504751",
+      "file_name": "GE_RefractoryAlloyScreeningDataset_FINAL.csv",
+      "md5": "2a829ae75f620735b874b73fe69bf4d5",
+      "sha256": "a9f2b7aaf4b7305535c321bf1354115ac0c157ef1159b23829dff850212ceacd",
+      "raw_file": "data/external/GE_RefractoryAlloyScreeningDataset_FINAL.csv"
+    },
+    "columns": {
+      "elements": {
+        "Hf": "Hf(at%)",
+        "Mo": "Mo(at%)",
+        "Nb": "Nb(at%)",
+        "Re": "Re(at%)",
+        "Ru": "Ru(at%)",
+        "Ta": "Ta(at%)",
+        "Ti": "Ti(at%)",
+        "W": "W(at%)",
+        "Zr": "Zr(at%)"
+      },
+      "hardness": "Hardness (GPa)"
+    },
+    "hardness_unit": "GPa",
+    "assume": {
+      "processing": "CAST",
+      "test_temperature": 25.0
+    },
+    "family_elements": [
+      "Hf",
+      "Mo",
+      "Nb",
+      "Re",
+      "Ru",
+      "Ta",
+      "Ti",
+      "W",
+      "Zr"
+    ],
+    "match_tol": 0.005,
+    "min_primary": 20,
+    "min_group": 10,
+    "min_effect_pct": 20.0,
+    "bootstrap": {
+      "n": 2000,
+      "seed": 42,
+      "level": 0.95
+    }
+  },
+  "external_config_sha256": "5f394dbffc265c3e0ade39e1202c1615c2301780bb6261eb8f29e71b2f4e2996",
+  "source_file": {
+    "path": "data/external/GE_RefractoryAlloyScreeningDataset_FINAL.csv",
+    "doi": "10.6084/m9.figshare.17032760.v1",
+    "bytes": 4706,
+    "sha256": "a9f2b7aaf4b7305535c321bf1354115ac0c157ef1159b23829dff850212ceacd",
+    "md5": "2a829ae75f620735b874b73fe69bf4d5",
+    "header": [
+      "Hf(at%)",
+      "Mo(at%)",
+      "Nb(at%)",
+      "Re(at%)",
+      "Ru(at%)",
+      "Ta(at%)",
+      "Ti(at%)",
+      "W(at%)",
+      "Zr(at%)",
+      "Ductility Ranking (0-5)",
+      "Predicted Solidus (°C)",
+      "Hardness (GPa)"
+    ]
+  },
+  "not_read_before_registration": [
+    "any value of the external file (only its header, size, line count and hashes)",
+    "the result tables and figures of the data paper (only its methods)"
+  ],
+  "locked_model": {
+    "task_id": "hv",
+    "bundle_run_id": "20261211T002805Z",
+    "bundle_sha256": "a602b1c1cc34fa0e55bd3b31b37e6f21bf2ebbff48b8125207ed66f266156b00",
+    "scheme_id": "ExtraTrees|direct|engineered",
+    "kept_columns": [
+      "x_Al",
+      "x_B",
+      "x_C",
+      "x_Co",
+      "x_Cr",
+      "x_Cu",
+      "x_Fe",
+      "x_Hf",
+      "x_Mn",
+      "x_Mo",
+      "x_Nb",
+      "x_Ni",
+      "x_Pd",
+      "x_Re",
+      "x_Si",
+      "x_Sn",
+      "x_Ta",
+      "x_Ti",
+      "x_V",
+      "x_W",
+      "x_Zr",
+      "xcat_tm_3d",
+      "xcat_tm_4d5d",
+      "xcat_sp_metal",
+      "xcat_metalloid_nonmetal",
+      "d_smix",
+      "d_delta",
+      "d_vec",
+      "d_dchi",
+      "d_tm",
+      "d_e_rom",
+      "processing"
+    ],
+    "task_fingerprint": "6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99",
+    "data_commit": "d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e",
+    "cv_mae": 72.02684606492566,
+    "test_mae": 69.06217675438593
+  },
+  "references": {
+    "cv_mae": 72.02684606492566,
+    "cv_mae_sd": 13.9719537037168,
+    "strict_mae": 106.508805879652,
+    "test_rho": 0.8769486617005723,
+    "n_test": 76,
+    "family_oof_mae": 50.68107878787885,
+    "family_oof_n_records": 22
+  },
+  "controls": {
+    "mean": {
+      "value": 467.26055363321797,
+      "n_records": 289
+    },
+    "family_mean": {
+      "value": 395.6363636363636,
+      "n_records": 22,
+      "n_compositions": 18,
+      "processing": "CAST",
+      "elements": [
+        "Hf",
+        "Mo",
+        "Nb",
+        "Re",
+        "Ru",
+        "Ta",
+        "Ti",
+        "W",
+        "Zr"
+      ]
+    },
+    "nearest_alloy": {
+      "n_candidates": 187,
+      "n_records": 202,
+      "processing": "CAST",
+      "aggregate": "median of the records of a composition",
+      "distance": "L1 of atomic fractions; ties averaged",
+      "table_sha256": "797c8344acea98044e479fe8195bbaf6a15f6f96b1c2747aa7b961a225983aff"
+    }
+  },
+  "dictionary": {
+    "model_elements": [
+      "Ag",
+      "Al",
+      "B",
+      "C",
+      "Ca",
+      "Co",
+      "Cr",
+      "Cu",
+      "Fe",
+      "Ga",
+      "Hf",
+      "Li",
+      "Mg",
+      "Mn",
+      "Mo",
+      "Nb",
+      "Nd",
+      "Ni",
+      "Pd",
+      "Re",
+      "Sc",
+      "Si",
+      "Sn",
+      "Ta",
+      "Ti",
+      "V",
+      "W",
+      "Y",
+      "Zn",
+      "Zr"
+    ],
+    "extension_elements": [
+      "Ru"
+    ],
+    "extension_rows": [
+      {
+        "element": "Ru",
+        "Z": 44,
+        "group": 8,
+        "row": 5,
+        "category": "tm_4d5d",
+        "atomic_radius": 1.3,
+        "electronegativity": 2.2,
+        "melting_point": 2607.0,
+        "youngs_modulus": 447.0,
+        "vec": 8,
+        "source": "pymatgen 2026.10.24"
+      }
+    ]
+  },
+  "statistics": {
+    "unit": "composition",
+    "interval": "bootstrap percentile",
+    "n": 2000,
+    "seed": 42,
+    "level": 0.95,
+    "rng": "numpy.random.default_rng(seed)",
+    "min_judged": 10,
+    "top_share": 0.1
+  },
+  "verdict_texts_sha256": "170008b8a228e411f271e24e353580f9bc92629517540b67513a426cf432e46e",
+  "software": {
+    "python": "3.14.6",
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "optuna": "4.9.0",
+    "lightgbm": "4.7.0",
+    "shap": "0.54.1",
+    "joblib": "1.6.0",
+    "pymatgen": "2026.10.24"
+  }
+}

@@ -792,6 +792,21 @@ def test_an_interval_with_a_negative_bound_is_not_written_with_a_dash():
         assert interval_text([0.90, 0.98], fmt=lambda x: f"{x:.2f}") == "0.90–0.98"
 
 
+def test_compositions_are_shown_with_two_decimals_and_counts_agree_in_number():
+    from mpeaml.reporting.external import descriptive_rows, short_formula
+
+    assert short_formula("Mo33.33333333Ru33.33333333W33.33333333") == "Mo33.33Ru33.33W33.33"
+    assert short_formula("Hf20.3 Ta24.87 Ti54.83") == "Hf20.3Ta24.87Ti54.83"
+    assert short_formula("Re25Ru25Ta25W25") == "Re25Ru25Ta25W25"
+    assert short_formula("Zr0.004Ti99.996") == "Zr0.004Ti100"                # a trace stays visible
+    d1 = {"n_matched": 1, "n_k": 1, "lab_vs_literature_mae": 3.7, "model_mae_k": 9.1}
+    d = {"D1": d1, "D2": {"n_replicated": 2, "median_sd": 24.8}, "D3": {"n_records": 22, "family_oof_mae": 50.7},
+         "D4": {"n": 81, "rho": 0.44}}
+    assert "(1 K composition)" in descriptive_rows({"descriptive": d}, "HV")[0]["item"]
+    d["D1"] = {**d1, "n_matched": 4}
+    assert "(4 K compositions)" in descriptive_rows({"descriptive": d}, "HV")[0]["item"]
+
+
 def _write_readmes(root) -> None:
     for name in ("README.md", "README-日本語.md"):
         (root / name).write_text(README, encoding="utf-8", newline="\n")

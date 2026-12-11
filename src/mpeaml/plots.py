@@ -1460,7 +1460,8 @@ def fig_external_validation(alloys: pd.DataFrame | None, main: Sequence[str], ma
         ax.set_yticks(y, [m["label"] for m in rows], fontsize=8)
         ax.invert_yaxis()
         ax.set_xlabel(f"MAE on the main set ({unit}); bars: 95% bootstrap interval", fontsize=8)
-        ax.legend(fontsize=6, loc="upper right")
+        ax.legend(fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2,
+                  frameon=False)                       # below the axes: never over an interval
     ax.set_title("(b) Model vs trivial predictions", fontsize=9)
     fig.suptitle(f"External validation (EV1): one independent laboratory, main set {' + '.join(main)}", fontsize=10)
     return fig

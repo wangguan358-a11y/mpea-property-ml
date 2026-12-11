@@ -53,6 +53,18 @@ Box plots of the outer-fold MAE (models vs the floor) are in `02_model_selection
 - By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19.
 - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off.
 
+## External validation (EV1)
+
+- Locked `hv` model on 39 compositions of one laboratory (main set P): MAE 204 HV (95% interval 152–258) against composition-grouped CV 72.0 HV (H1 `larger`) and the registered expectation 107 HV (H2 `above`).
+- Strongest trivial prediction: nearest alloy (gain +11.3%, 95% interval +3.8% to +19.7%), H3 `indicative`; H4 `ranks` (ρ 0.50); H5 `tracks_error`.
+- One laboratory, one alloy family, one property; 0 change(s) logged after registration. Details: `reports/07_external.md`.
+
+_This section: external run `20261211T010214Z` (code `bce2adeda834`), created 2026-12-11T01:02:14+00:00._
+
+| protocol | registration (sha256) | run_id (external) | locked model run_id | external file (sha256) |
+|---|---|---|---|---|
+| `ev1` | `52dc212525606f5b` | `20261211T010214Z` | `20261211T002805Z` | `a9f2b7aaf4b73055` |
+
 ## Next steps
 
 - Details of each step: `reports/01_data.md`, `reports/02_model_selection.md`, `reports/03_evaluation.md`, `reports/04_prediction.md`, `reports/05_bo.md`, `reports/06_posthoc.md`.
