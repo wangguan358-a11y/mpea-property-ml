@@ -101,14 +101,17 @@ def _targets(results: Results) -> pd.DataFrame:
 
 
 # Notes on the sources of target compositions, written by the author after the results had been seen,
-# from the publications' titles; keyed by DOI. They describe the record, they remove nothing.
+# from the publications' titles (the AlCoCrNi paper also from its full text, read on 2026-12-11); keyed by DOI.
+# They describe the record, they remove nothing.
 TARGET_SOURCE_NOTES = {
     "10.1016/j.jallcom.2018.11.057": ("source: 'Chemical evolution-induced strengthening on AlCoCrNi dual-phase "
-                                      "high-entropy alloy with high specific strength' (J. Alloys Compd. 2019); the "
-                                      "processing label (CAST) is to be checked against the paper"),
+                                      "high-entropy alloy with high specific strength' (J. Alloys Compd. 2019); "
+                                      "checked against the paper: as-cast, as labelled, but measured by "
+                                      "nanoindentation (11.6 GPa), not Vickers"),
     "10.1038/s41467-019-10533-1": "source: an informatics-guided alloy-screening study (Nat. Commun. 2019)",
 }
-CHECK_SOURCES = frozenset(d for d, note in TARGET_SOURCE_NOTES.items() if "to be checked" in note)
+# Sources whose value is not a Vickers hardness; the README says so where it names the hardest composition.
+CHECK_SOURCES = frozenset(d for d, note in TARGET_SOURCE_NOTES.items() if "not Vickers" in note)
 
 
 def _target_roles(results: Results, record_ids: str) -> set[str]:
@@ -617,7 +620,7 @@ def finding3_numbers(results: Results) -> dict | None:
 
 
 def _pool_max_note(results: Results) -> tuple[bool, bool]:
-    """(single record, source to be checked) for the hardest composition of the pool, from the n_records and
+    """(single record, not a Vickers value) for the hardest composition of the pool, from the n_records and
     dois columns of the pool table; (False, False) when the table lacks them."""
     pool = results.bo.table("pool")
     if pool is None or not {"y_oracle", "n_records", "dois"} <= set(pool.columns):
@@ -689,8 +692,8 @@ def finding3_parts(results: Results) -> dict | None:
         single, check = _pool_max_note(results)
         note = ""
         if single:
-            note = L("、記録 1 件で原文の確認待ち" if check else "、記録 1 件",
-                     ", a single record still to be checked against its paper" if check else ", a single record")
+            note = L("、記録 1 件で、ビッカースではなくナノインデンテーションで測った値" if check else "、記録 1 件",
+                     ", a single record, measured by nanoindentation, not Vickers" if check else ", a single record")
         alloy = L(f"最も硬い合金（{num(v['y_max'])} {unit}{note}）", f"the hardest alloy ({num(v['y_max'])} {unit}{note})")
         seeds = c["n_seeds"]
         if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):

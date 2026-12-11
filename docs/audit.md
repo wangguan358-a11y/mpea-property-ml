@@ -57,7 +57,8 @@ The locked `hv` model is tested once, without retraining, on the hardness data o
 | Registration commit | `bce2ade` (pull request #7 was opened with this commit alone, before the evaluation ran) |
 | Results commit | `9270987` (code `bce2ade`): `reports/07_external.md`, the summary section, the figures and the two generated README blocks; `git merge-base --is-ancestor bce2ade 9270987` succeeds |
 | After the results: presentation | `8f533c6`, outputs regenerated from the same result in `bcc4d37`: the legend of README figure 4 (b) moved below the axes, where it had covered the right end of the locked model's interval; compositions in Table 5 of [07_external.md](../reports/07_external.md) shown with at most two decimals; "1 K composition" in the singular. No number changed |
-| After the results: README text | `513b33d`:the text outside the generated blocks (In short, the opening paragraph, Finding 2, and the limitation "Internal hold-out only", now "Mostly internal hold-out"), worded after the results were seen and confirmed by the author before the commit |
+| After the results: README text | `513b33d`: the text outside the generated blocks (In short, the opening paragraph, Finding 2, and the limitation "Internal hold-out only", now "Mostly internal hold-out"), worded after the results were seen and confirmed by the author before the commit |
+| After the results: README text, by the author (2026-12-11) | `819d9e9`, `ce2c160`: Finding 2 gives the test R² of `uts_t` (−0.29) and `e_exp` (−1.28); a paragraph after Finding 4 on how its counts fit together; a note after the learned table that the hypothesis library lacks the `ys` temperature entry; one sentence on Finding 4 in the author's reading. Later the same day: those two paragraphs moved out of the generated blocks, and the 1183 HV record checked against its paper ([data-quality list](#data-quality-questions-raised-by-the-results)); the generated wording about it changed in `src/mpeaml/reporting/bo.py`, and the README, `reports/summary.md`, `reports/05_bo.md` and the output of `notebooks/05_bo_retrospective.ipynb` edited by hand to match. No number changed; `report` was not rerun |
 
 `git merge-base --is-ancestor <registration commit> <results commit>` confirms the order, and `python -m mpeaml.report --update-readme` refuses an external result that was not made from a descendant of the registration commit. Every change of the `external` block after the registration goes into `external.change_log`, which [07_external.md](../reports/07_external.md) lists; none was made, and no setting, set rule or verdict wording changed after the results were seen.
 
@@ -66,18 +67,16 @@ The locked `hv` model is tested once, without retraining, on the hardness data o
 Changing the split of `e_exp` now would be choosing a split after seeing its results, so the split stays as drawn. Version 2.3 will:
 
 - turn a hold-out into exploratory CV when the test records outnumber the development records or one composition group holds more than 40% of the test records (`holdout_split` in `src/mpeaml/splits.py`; `group_summary` already computes the share);
-
-- add to the hypothesis library that the yield strength of `ys` falls with test temperature (the library has this entry for `ys_ht` only; an omission noticed after the results; the reading of these results does not change).
-
+- add to the hypothesis library that the yield strength of `ys` falls with test temperature (the library has this entry for `ys_ht` only; an omission noticed after the results; the reading of these results does not change);
 - check every task against its strongest trivial prediction during development, with a minimum effect size, instead of the check above.
 
-The second item is already used, before 2.3, as the verdict H3 of the external validation, whose rules were fixed before any external value was read: the locked `hv` model against the strongest of three trivial predictions on the external data, with the same 20% minimum effect (`external.min_effect_pct`; [design_decisions.md](design_decisions.md#external-validation-ev1)). The internal rules and results are unchanged.
+The third item is already used, before 2.3, as the verdict H3 of the external validation, whose rules were fixed before any external value was read: the locked `hv` model against the strongest of three trivial predictions on the external data, with the same 20% minimum effect (`external.min_effect_pct`; [design_decisions.md](design_decisions.md#external-validation-ev1)). The internal rules and results are unchanged.
 
 ## Data-quality questions raised by the results
 
 Kept as published, because the test set was fixed before any result was read; they are the first records to check against the sources.
 
-- `hv`: Al1Co1Cr1Ni1 at 1183 HV, a single record labelled as cast, is both the largest test error and the maximum of the selection pool; the processing label is to be checked against the paper.
+- `hv`: Al1Co1Cr1Ni1 at 1183 HV, a single record, is both the largest test error and the maximum of the selection pool. Checked against its paper on 2026-12-11 (Jumaev et al., J. Alloys Compd. 777 (2019) 828–834): the as-cast label, the yield strength (1750 MPa) and the plastic strain (16.7%) match, but the paper reports no Vickers hardness, only a nanoindentation hardness of 11.6 GPa (25 mN), which is 1183 in HV units. Nanoindentation reads higher than Vickers: the same paper cites 9.86 GPa (about 1005 HV) for AlCoCrFeNi, whose ten records in the raw data lie at 395–550 HV. The record stays as published.
 - `e_exp`: a Ni-rich FCC group recorded below the modulus of every constituent element (likely a tensile-curve slope taken without an extensometer).
 - `uts_t`: Al0.3CoCrFeNi in cast, annealed and cold-rolled-and-annealed states that one processing label covers.
 - `hv`: 60 records excluded only because their test temperature is blank ([06_posthoc.md](../reports/06_posthoc.md) lists them by publication).
