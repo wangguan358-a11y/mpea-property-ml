@@ -781,6 +781,17 @@ def test_verdict_sentences_are_the_registered_wording():
         for h, verdicts in ex.VERDICTS.items()}
 
 
+def test_an_interval_with_a_negative_bound_is_not_written_with_a_dash():
+    from mpeaml.reporting import readme_language
+    from mpeaml.reporting.external import interval_text
+
+    assert interval_text([40.3, 61.7]) == "40.3–61.7"
+    assert interval_text([-25.4, 11.9]) == "-25.4 to 11.9"
+    with readme_language("ja"):
+        assert interval_text([-25.4, 11.9]) == "-25.4〜11.9"
+        assert interval_text([0.90, 0.98], fmt=lambda x: f"{x:.2f}") == "0.90–0.98"
+
+
 def _write_readmes(root) -> None:
     for name in ("README.md", "README-日本語.md"):
         (root / name).write_text(README, encoding="utf-8", newline="\n")

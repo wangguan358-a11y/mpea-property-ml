@@ -142,9 +142,14 @@ def verdict_text(hypothesis: str, verdict: str, min_effect_pct: float | None = N
 
 
 def interval_text(values: Sequence | None, fmt=num) -> str:
+    """'low–high'; 'low to high' (Japanese 'low〜high') when a bound is negative, so that a minus sign
+    is not read as the dash."""
     if not values or missing(values[0]) or missing(values[1]):
         return MISSING
-    return f"{fmt(values[0])}–{fmt(values[1])}"
+    low, high = fmt(values[0]), fmt(values[1])
+    if values[0] < 0 or values[1] < 0:
+        return L(f"{low}〜{high}", f"{low} to {high}")
+    return f"{low}–{high}"
 
 
 def gain_interval(values: Sequence | None) -> str:
@@ -361,11 +366,13 @@ def registration_lines(results: Results) -> list[str]:
         {"item": (f"`family_mean` control ({controls['family_mean']['n_records']} records, "
                   f"{controls['family_mean']['n_compositions']} compositions)"),
          "value": num(controls["family_mean"]["value"])},
-        {"item": "`nearest_alloy` candidates (cast compositions, median)", "value": str(controls["nearest_alloy"]["n_candidates"])},
+        {"item": "`nearest_alloy` candidates (cast development compositions, each valued at the median of its records)",
+         "value": str(controls["nearest_alloy"]["n_candidates"])},
     ]
     extension = reg["dictionary"]["extension_elements"]
     return [
-        f"Registered {reg['registered_at']} in `{REGISTRATION_FILE}` (commit {code(commit[:12]) if commit else 'not committed yet'}), "
+        f"Registered {reg['registered_at']} in `{REGISTRATION_FILE}` "
+        f"({f'commit {code(commit[:12])}' if commit else 'not committed yet'}), "
         "before any value of the external file was read; the verdict wording was fixed in the code at the same time "
         f"(sha256 `{reg['verdict_texts_sha256'][:16]}…`).",
         "",
