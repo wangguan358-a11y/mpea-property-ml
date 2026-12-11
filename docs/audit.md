@@ -54,8 +54,8 @@ The locked `hv` model is tested once, without retraining, on the hardness data o
 |---|---|
 | Seen before the registration | the methods section of the data paper; the Figshare metadata (file id, size, md5, date, the empty license field); from `python -m mpeaml.external --inspect`: the column names, the number of data lines and the hashes; every internal result of this repository (spec 2.2) |
 | Not seen before the registration | any value of the external file; the results, figures and tables of the data paper |
-| Registration commit | |
-| Results commit | |
+| Registration commit | `bce2ade` (pull request #7 was opened with this commit alone, before the evaluation ran) |
+| Results commit | `9270987` (code `bce2ade`): `reports/07_external.md`, the summary section, the figures and the two generated README blocks; `git merge-base --is-ancestor bce2ade 9270987` succeeds |
 
 `git merge-base --is-ancestor <registration commit> <results commit>` confirms the order, and `python -m mpeaml.report --update-readme` refuses an external result that was not made from a descendant of the registration commit. Every change of the `external` block after the registration goes into `external.change_log`, which [07_external.md](../reports/07_external.md) lists.
 
