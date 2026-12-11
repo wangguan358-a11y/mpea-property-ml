@@ -7,3 +7,4 @@ modeling:
   rf_params: {n_estimators: 100}
   et_params: {n_estimators: 100}
 bo: {n_seeds: 3, budget: 20}
+external: {enabled: false}     # CI and the smoke test never download the external file

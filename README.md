@@ -24,6 +24,8 @@ The models predict six mechanical properties of multi-principal element alloys f
   - By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19.
   - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
+<!-- external_finding:start -->
+<!-- external_finding:end -->
 
 ## Results
 
@@ -114,6 +116,8 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only (protocol 2.3 turns such splits into exploratory CV).
 - **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the strongest control (mean), CV R² 0.18; `elong_t` CV R² 0.16.
 <!-- limitations:end -->
+<!-- external_limitation:start -->
+<!-- external_limitation:end -->
 
 ## Quick start
 
@@ -137,3 +141,5 @@ I set the problem, the validation method and the hypothesis library myself, and 
 ## Data, license and citation
 
 Data: Borg, C. K. H. et al. *Expanded dataset of mechanical properties and observed phases of multi-principal element alloys.* Scientific Data 7, 430 (2020), https://doi.org/10.1038/s41597-020-00768-9. `python -m mpeaml.fetch` downloads `MPEA_dataset.csv` from [CitrineInformatics/MPEA_dataset](https://github.com/CitrineInformatics/MPEA_dataset) (Apache-2.0) at a pinned commit and checks its sha256; the data is not redistributed here. Code: MIT ([LICENSE](LICENSE)); reports, figures and model cards are derived from the data and cite it. Please cite the dataset paper when you use the data, and this repository as in [CITATION.cff](CITATION.cff).
+
+External validation data (used only to test the locked hardness model; never for training, selection or tuning): Detor, A., Oppenheimer, S., Casey, R., Crawford, C. *Refractory high entropy alloy dataset with room temperature ductility screening.* Data in Brief (2022), https://doi.org/10.1016/j.dib.2022.108582 (article CC BY 4.0); data file https://doi.org/10.6084/m9.figshare.17032760.v1. `python -m mpeaml.external` downloads it from Figshare and checks its md5 and sha256. License not stated on Figshare; not redistributed: only summary metrics, figures and a table of at most five large errors (with this citation) are committed, and the per-alloy table stays in `runs/`.

@@ -154,3 +154,27 @@ bo:                                                     # retrospective Bayesian
         highest prediction; it shares the initial designs. The other strategies and settings are unchanged. The
         reading rules of both analyses are in docs/design_decisions.md, written before either was run.
       seen_results: true
+
+external:                                   # external validation EV1 (docs/design_decisions.md, External validation)
+  enabled: true                             # configs/fast.yaml sets false: CI never downloads the file
+  protocol: ev1
+  task: hv                                  # the locked model under test; never retrained here
+  source:
+    doi: 10.6084/m9.figshare.17032760.v1    # Detor et al. 2022, Data in Brief, doi:10.1016/j.dib.2022.108582
+    url: https://ndownloader.figshare.com/files/31504751
+    file_name: GE_RefractoryAlloyScreeningDataset_FINAL.csv
+    md5: 2a829ae75f620735b874b73fe69bf4d5   # computed_md5 of the Figshare file
+    sha256: null                            # pinned after --inspect, before --register
+    raw_file: data/external/GE_RefractoryAlloyScreeningDataset_FINAL.csv
+  columns:                                  # names only, copied from the header that --inspect prints
+    elements: {}                            # element symbol -> column name (at.%), e.g. {Hf: "Hf"}
+    hardness: null                          # column name of the hardness
+  hardness_unit: GPa                        # HV = GPa x 1000 / 9.80665
+  assume: {processing: CAST, test_temperature: 25.0}   # as-arc-melted, no heat treatment; room-temperature indents
+  family_elements: [Hf, Mo, Nb, Re, Ru, Ta, Ti, W, Zr] # element set of the external data (family control, E.6)
+  match_tol: 0.005                          # same nominal composition: max |difference of atomic fraction|
+  min_primary: 20                           # fewer new compositions without extra elements -> E.4 rule 6
+  min_group: 10                             # minimum compositions per group for the coverage comparison (H5)
+  min_effect_pct: 20.0                      # the same 20% as report.reference_only_below_pct
+  bootstrap: {n: 2000, seed: 42, level: 0.95}
+  change_log: []                            # every change after registration, as in bo.change_log

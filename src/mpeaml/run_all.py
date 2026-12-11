@@ -4,9 +4,12 @@
 
 fetch -> (load_db, with --source postgres) -> prepare -> train -> evaluate -> predict (the
 example input, --no-log) -> bo -> posthoc (analyses added after the first results; they read the results
-and feed nothing back) -> report -> notebooks (with --notebooks). The bo step
+and feed nothing back) -> external (the registered external validation of the locked model) -> report
+-> notebooks (with --notebooks). The bo step
 needs the optional bo dependencies; without them it is skipped with the install command, and
-the results then lack BO, so they must not be committed. Each step runs as
+the results then lack BO, so they must not be committed. The external step runs only when
+external.enabled is true, its task is selected and docs/external_registration.json exists; otherwise
+it is skipped and the log says why (registering is a separate, committed step: docs/development.md). Each step runs as
 `python -m mpeaml.<step>` in its own process from the repository root, so the steps pass
 results through files only, exactly as when they are run by hand, and each keeps its own log
 in runs/logs/. The elapsed time of every step is shown; when a step fails, run_all stops and
@@ -31,6 +34,7 @@ from . import paths
 from .bo_sim import INSTALL_HINT, missing_bo_dependencies
 from .cli import base_parser, close_logging, format_seconds, setup_logging
 from .config import ConfigError, find_config, resolve_config, select_tasks
+from .external import skip_reason as external_skip_reason
 from .extras import DB_INSTALL_HINT, missing_db_dependencies
 from .fileio import code_commit, git_code_commit
 from .prepare import SOURCES
@@ -65,9 +69,10 @@ def notebooks(root: Path) -> list[Path]:
 
 
 def plan(source: str, config: str | None, tasks: list[str] | None, log_level: str, *, update_readme: bool,
-         run_notebooks: bool, root: Path, with_bo: bool = True) -> list[Step]:
+         run_notebooks: bool, root: Path, with_bo: bool = True, with_external: bool = True) -> list[Step]:
     """The steps with their arguments (paths relative to the repository root);
-    `with_bo=False` leaves out the bo step (optional dependencies not installed)."""
+    `with_bo=False` leaves out the bo step (optional dependencies not installed), `with_external=False`
+    the external step (disabled, its task not selected, or not registered)."""
     common: list[str] = []
     if config:
         common += ["--config", config]
@@ -85,6 +90,7 @@ def plan(source: str, config: str | None, tasks: list[str] | None, log_level: st
                                 f"predictions/{EXAMPLE_PREDICTIONS}", "--no-log", *common)),
         *([Step("bo", _module("bo", *common))] if with_bo else []),
         Step("posthoc", _module("posthoc", *common)),
+        *([Step("external", _module("external", *common))] if with_external else []),
         Step("report", _module("report", *(["--update-readme"] if update_readme else []), *common)),
     ]
     if run_notebooks:
@@ -135,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
 def _main(args) -> int:
     try:
         cfg = resolve_config(args.config)
-        select_tasks(cfg, args.tasks)
+        task_ids = select_tasks(cfg, args.tasks)
     except ConfigError as exc:
         log.error("%s", exc)
         return 2
@@ -166,8 +172,11 @@ def _main(args) -> int:
                     "simulation) is skipped. Install them with\n  %s\nthen run `python -m mpeaml.bo` "
                     "and `python -m mpeaml.report`. Committed results must include BO.",
                     ", ".join(missing), INSTALL_HINT)
+    skip_external = external_skip_reason(cfg, task_ids)
+    if skip_external:
+        log.info("the external step (external validation EV1) is skipped: %s", skip_external)
     steps = plan(args.source, config, args.tasks, args.log_level, update_readme=production and in_git,
-                 run_notebooks=args.notebooks, root=root, with_bo=not missing)
+                 run_notebooks=args.notebooks, root=root, with_bo=not missing, with_external=skip_external is None)
     log.info("steps: %s", " -> ".join(s.name for s in steps))
     return run_steps(steps, root)
 

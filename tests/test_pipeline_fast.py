@@ -28,6 +28,9 @@ Text between the blocks.
 <!-- bo_finding:start -->
 old finding
 <!-- bo_finding:end -->
+<!-- external_finding:start -->
+old external finding
+<!-- external_finding:end -->
 
 <!-- literature:start -->
 old literature
@@ -45,6 +48,9 @@ old learned
 <!-- limitations:start -->
 old limitation
 <!-- limitations:end -->
+<!-- external_limitation:start -->
+old external limitation
+<!-- external_limitation:end -->
 
 Text after the block.
 """
@@ -197,6 +203,9 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert block_pattern.sub("", readme) == block_pattern.sub("", README)
     assert "old figures" not in after and "old learned" not in after and "old limitation" not in after
     assert "old finding" not in after and "**Finding 3:" in after                # no BO in this run: says so
+    assert "<!-- external_finding:start -->\n<!-- external_finding:end -->" in after          # fast: disabled
+    assert "<!-- external_limitation:start -->\n<!-- external_limitation:end -->" in after
+    assert (paths.reports_dir() / "07_external.md").read_text(encoding="utf-8").count("disabled in this config") == 1
     assert "old literature" not in after and "https://doi.org/" in after         # literature block
     assert "figures/readme/fig2_parity.png" in after and "figures/readme/fig1_split_sensitivity.png" in after
     assert (paths.figures_dir() / "readme" / "fig2_parity.png").is_file()

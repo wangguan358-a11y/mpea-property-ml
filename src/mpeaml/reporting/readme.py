@@ -18,6 +18,7 @@ from .header import unique
 from .selection import split_ratios
 from .evaluation import importance_ready
 from .bo import readme_bo_finding
+from .external import readme_external_finding, readme_external_limitation
 from .posthoc import CV_ONLY_ABOVE, holdout_limitation, indicative_limitation, MIN_CV_R2, reading, READINGS
 
 
@@ -516,10 +517,12 @@ def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], create
     return {
         "results": readme_block(results, created_at, report_commit),
         "bo_finding": readme_bo_finding(results),
+        "external_finding": readme_external_finding(results),
         "figures": readme_figures_block(results, figures),
         "learned": readme_learned_block(results),
         "literature": readme_literature_block(results),
         "limitations": readme_limitations_block(results),
+        "external_limitation": readme_external_limitation(results),
     }
 
 

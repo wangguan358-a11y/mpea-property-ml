@@ -1362,3 +1362,105 @@ def fig_bo_lengthscales(hyper: pd.DataFrame | None, strategy: str = "gp_qlognei"
     ax.set_title(f"{_bo_label(strategy)}: ARD lengthscales at the last step | seeds={h['seed'].nunique()}\n"
                  "association in the surrogate model, not causation", fontsize=9)
     return fig
+
+
+# ------------------------------------------------------- external validation (EV1)
+
+EXTERNAL_SET_LABELS = {"P": "P: new compositions", "S": "S: new elements (dictionary extension)",
+                       "K": "K: compositions known from the literature"}
+EXTERNAL_MAE_COLORS = {"locked model": LOCKED_COLOR}
+
+
+def _external_parity_panel(ax, alloys: pd.DataFrame, main: Sequence[str], unit: str) -> None:
+    """Predicted vs measured per external composition: the main analysis set filled, S hollow, K as
+    crosses (a set in the main set is drawn filled); y = x."""
+    shown = alloys.loc[alloys["predicted"].notna()] if alloys is not None else None
+    if shown is None or shown.empty:
+        empty_panel(ax, "no external prediction")
+        return
+    arrays = [shown["y_ext"], shown["predicted"]]
+    for name in ("P", "S", "K"):
+        part = shown.loc[shown["set"].eq(name)]
+        if part.empty:
+            continue
+        label = f"{EXTERNAL_SET_LABELS[name]} (n={len(part)})"
+        if name in main:
+            ax.scatter(part["y_ext"], part["predicted"], s=22, color=MODEL_COLOR, lw=0, alpha=0.85, label=label,
+                       zorder=3)
+        elif name == "S":
+            ax.scatter(part["y_ext"], part["predicted"], s=24, facecolor="none", edgecolor=MODEL_COLOR, lw=0.9,
+                       label=label, zorder=3)
+        else:
+            ax.scatter(part["y_ext"], part["predicted"], s=26, marker="x", color=GREY, lw=1.0, label=label, zorder=2)
+    identity_line(ax, *arrays)
+    ax.set_xlabel(f"measured ({unit})", fontsize=8)
+    ax.set_ylabel(f"predicted by the locked model ({unit})", fontsize=8)
+    ax.legend(fontsize=6, loc="upper left")
+
+
+def fig_external_parity(alloys: pd.DataFrame | None, main: Sequence[str], unit: str) -> Figure:
+    """figures/07_external/parity.png: predicted vs measured for the external compositions."""
+    fig, axes = grid(1, 1, panel=(5.0, 4.4))
+    _external_parity_panel(axes[0], alloys, main, unit)
+    axes[0].set_title(f"External validation: locked model vs one laboratory\nmain set {' + '.join(main)} filled",
+                      fontsize=9)
+    return fig
+
+
+def fig_external_errors(alloys: pd.DataFrame | None, unit: str) -> Figure:
+    """figures/07_external/errors_by_coverage.png: absolute errors of the new compositions (P and S) by
+    coverage status, one point per composition, with the median."""
+    fig, axes = grid(1, 1, panel=(5.4, 3.6))
+    ax = axes[0]
+    new = None if alloys is None else alloys.loc[alloys["set"].isin(("P", "S")) & alloys["abs_error"].notna()]
+    if new is None or new.empty:
+        empty_panel(ax, "no new composition predicted")
+        return fig
+    states = list(COVERAGE_MARKERS)
+    rng = np.random.default_rng(0)                       # jitter only
+    for i, status in enumerate(states):
+        values = new.loc[new["coverage_status"].astype(str).eq(status), "abs_error"].to_numpy(dtype=float)
+        if not values.size:
+            continue
+        ax.scatter(i + rng.uniform(-0.15, 0.15, values.size), values, s=18, marker=COVERAGE_MARKERS[status],
+                   color=MODEL_COLOR, alpha=0.7, lw=0, zorder=3)
+        ax.plot([i - 0.28, i + 0.28], [np.median(values)] * 2, color=LOCKED_COLOR, lw=1.6, zorder=4)
+    counts = [int(new["coverage_status"].astype(str).eq(s).sum()) for s in states]
+    ax.set_xticks(range(len(states)), [f"{s}\n(n={n})" for s, n in zip(states, counts, strict=True)], fontsize=8)
+    ax.set_xlim(-0.6, len(states) - 0.4)
+    ax.set_ylabel(f"absolute error ({unit})", fontsize=8)
+    ax.set_title("External validation: absolute error by coverage status (new compositions, P and S)\n"
+                 "red line: median", fontsize=9)
+    return fig
+
+
+def fig_external_validation(alloys: pd.DataFrame | None, main: Sequence[str], maes: Sequence[Mapping],
+                            cv_mae: float, strict_mae: float, unit: str) -> Figure:
+    """README figure 4: (a) predicted vs measured; (b) MAE of the locked model and the three trivial
+    predictions on the main set with 95% bootstrap intervals, with the composition-grouped CV MAE and
+    the expectation registered in advance (composition-and-publication CV) as vertical lines."""
+    fig, axes = grid(2, 2, panel=(4.6, 4.0))
+    _external_parity_panel(axes[0], alloys, main, unit)
+    axes[0].set_title("(a) Predicted vs measured", fontsize=9)
+    ax = axes[1]
+    rows = [m for m in maes if m.get("mae") is not None]
+    if not rows:
+        empty_panel(ax, "no MAE")
+    else:
+        y = np.arange(len(rows))
+        for i, m in enumerate(rows):
+            color = EXTERNAL_MAE_COLORS.get(m["label"], GREY)
+            low, high = m.get("lower"), m.get("upper")
+            if low is not None and high is not None:
+                ax.plot([low, high], [i, i], color=color, lw=2.0, solid_capstyle="butt", zorder=2)
+            ax.scatter([m["mae"]], [i], s=36, color=color, zorder=3)
+        ax.axvline(cv_mae, color="black", lw=0.9, ls="--", label=f"composition-grouped CV ({cv_mae:.3g})")
+        ax.axvline(strict_mae, color="black", lw=0.9, ls=":",
+                   label=f"registered expectation ({strict_mae:.3g})")
+        ax.set_yticks(y, [m["label"] for m in rows], fontsize=8)
+        ax.invert_yaxis()
+        ax.set_xlabel(f"MAE on the main set ({unit}); bars: 95% bootstrap interval", fontsize=8)
+        ax.legend(fontsize=6, loc="upper right")
+    ax.set_title("(b) Model vs trivial predictions", fontsize=9)
+    fig.suptitle(f"External validation (EV1): one independent laboratory, main set {' + '.join(main)}", fontsize=10)
+    return fig

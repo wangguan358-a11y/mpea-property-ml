@@ -44,6 +44,8 @@ FEATURE_VERSIONS = ("original", "grouped", "engineered")
 BO_STRATEGIES = ("random", "gp_mean", "gp_qlognei", "rule_al", "rule_low_vec", "et_mean")   # "random" is the baseline
 BO_AGGREGATES = ("median",)
 BO_FIXED_KEYS = ("processing", "test_type")               # categorical inputs a pool can be fixed on
+EXTERNAL_PROTOCOLS = ("ev1",)                            # external validation protocols (docs/design_decisions.md)
+EXTERNAL_HARDNESS_UNITS = ("GPa", "HV")                  # GPa is converted to HV (x 1000 / 9.80665)
 LGBM_FIXED_REQUIRED = {"n_jobs": 1, "deterministic": True, "force_row_wise": True}
 RESERVED_MODEL_PARAMS = ("n_jobs", "random_state")
 MAX_SEED = 2**32 - 1
@@ -462,6 +464,29 @@ _SCHEMA = _Struct(
         report_at=_List(_Int(1)),
         change_log=_List(_Struct(date=_Date(), change=_Str(), reason=_Str(), seen_results=_Bool()), unique=False),
     ),
+    external=_Struct(                                                  # external validation (EV1)
+        enabled=_Bool(),
+        protocol=_Str(choices=EXTERNAL_PROTOCOLS),
+        task=_Str(pattern=_IDENT),
+        source=_Struct(
+            doi=_Str(),
+            url=_Str(pattern=r"https://\S+"),
+            file_name=_Str(),
+            md5=_Str(pattern=r"[0-9a-f]{32}"),
+            sha256=_Nullable(_Str(pattern=r"[0-9a-f]{64}")),
+            raw_file=_RelPath(),
+        ),
+        columns=_Struct(elements=_Map(_Str(), keys=_Str(pattern=_ELEMENT)), hardness=_Nullable(_Str())),
+        hardness_unit=_Str(choices=EXTERNAL_HARDNESS_UNITS),
+        assume=_Struct(processing=_Str(), test_temperature=_Float()),
+        family_elements=_List(_Str(pattern=_ELEMENT), min_len=1),
+        match_tol=_Float(0, 1),
+        min_primary=_Int(1),
+        min_group=_Int(2),
+        min_effect_pct=_Float(0, 100),
+        bootstrap=_Struct(n=_Int(100), seed=_SEED, level=_Float(0, 1, lo_open=True, hi_open=True)),
+        change_log=_List(_Struct(date=_Date(), change=_Str(), reason=_Str(), seen_results=_Bool()), unique=False),
+    ),
 )
 
 
@@ -565,9 +590,67 @@ def _cross_check(cfg: dict, errors: list[str]) -> None:
         errors.append("modeling.assessment_weights: at least one weight must be positive")
 
     _check_bo(_dict(cfg.get("bo")), tasks, data, errors)
+    _check_external(_dict(cfg.get("external")), tasks, data, errors)
 
 
 CATEGORICAL_CONDITIONS = ("test_type",)
+
+
+def external_task_problems(task: Mapping) -> list[str]:
+    """Why a task cannot be the locked model of the external validation; empty when it can. The external
+    data give composition and hardness only, so the task must need no base value, no condition input and
+    no selection other than room temperature (currently only hv)."""
+    problems = []
+    if task.get("base") is not None:
+        problems.append(f"has the base rule {task['base']}")
+    if task.get("condition_inputs"):
+        problems.append(f"has condition input(s) {', '.join(map(str, task['condition_inputs']))}")
+    if task.get("select") != {"test_temperature": "rt"}:
+        problems.append(f"selects {task.get('select')!r}, not room temperature only")
+    return problems
+
+
+def _check_external(ext: dict, tasks: dict, data: dict, errors: list[str]) -> None:
+    """Cross-key rules of the external block (external validation EV1)."""
+    if not ext:
+        return
+    from .elements import is_element_symbol     # no pymatgen import: the symbol table only
+
+    task_id = ext.get("task")
+    if isinstance(task_id, str):
+        if task_id not in tasks:
+            errors.append(f"external.task: {_unknown('task', task_id, tasks)}")
+        elif isinstance(tasks[task_id], dict):
+            for problem in external_task_problems(tasks[task_id]):
+                errors.append(f"external.task: task {task_id!r} {problem} (the external data give composition and "
+                              "hardness only)")
+    assume = _dict(ext.get("assume"))
+    vocab = data.get("processing_vocab")
+    if isinstance(assume.get("processing"), str) and isinstance(vocab, list) and assume["processing"] not in vocab:
+        errors.append(f"external.assume.processing: {_unknown('value', assume['processing'], vocab)}")
+    rt, temperature = data.get("rt_range"), assume.get("test_temperature")
+    if (type(temperature) is float and isinstance(rt, list) and len(rt) == 2 and all(type(v) is float for v in rt)
+            and not rt[0] <= temperature <= rt[1]):
+        errors.append(f"external.assume.test_temperature: {temperature} is outside data.rt_range [{rt[0]}, {rt[1]}]")
+    family = ext.get("family_elements")
+    family = family if isinstance(family, list) else []
+    for i, symbol in enumerate(family):
+        if isinstance(symbol, str) and not is_element_symbol(symbol):
+            errors.append(f"external.family_elements[{i}]: {symbol!r} is not an element symbol")
+    columns = _dict(ext.get("columns"))
+    elements = _dict(columns.get("elements"))
+    for symbol in elements:
+        if isinstance(symbol, str) and not is_element_symbol(symbol):
+            errors.append(f"external.columns.elements.{symbol}: not an element symbol")
+    if elements and set(elements) != {s for s in family if isinstance(s, str)}:
+        errors.append("external.columns.elements: the element columns must be those of family_elements "
+                      f"({', '.join(map(str, family))})")
+    names = [v for v in elements.values() if isinstance(v, str)]
+    if isinstance(columns.get("hardness"), str):
+        names.append(columns["hardness"])
+    dups = sorted({n for n in names if names.count(n) > 1})
+    if dups:
+        errors.append(f"external.columns: column name(s) used twice: {', '.join(dups)}")
 
 
 def bo_task_problems(task: Mapping, fixed: Mapping) -> list[str]:

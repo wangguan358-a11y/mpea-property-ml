@@ -53,6 +53,8 @@ Changing the split of `e_exp` now would be choosing a split after seeing its res
 - turn a hold-out into exploratory CV when the test records outnumber the development records or one composition group holds more than 40% of the test records (`holdout_split` in `src/mpeaml/splits.py`; `group_summary` already computes the share);
 - check every task against its strongest trivial prediction during development, with a minimum effect size, instead of the check above.
 
+The second item is already used, before 2.3, as the verdict H3 of the external validation, whose rules were fixed before any external value was read: the locked `hv` model against the strongest of three trivial predictions on the external data, with the same 20% minimum effect (`external.min_effect_pct`; [design_decisions.md](design_decisions.md#external-validation-ev1)). The internal rules and results are unchanged.
+
 ## Data-quality questions raised by the results
 
 Kept as published, because the test set was fixed before any result was read; they are the first records to check against the sources.

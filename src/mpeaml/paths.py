@@ -65,6 +65,11 @@ def bo_dir(task_id: str | None = None) -> Path:
     return base if task_id is None else base / _task_part(task_id)
 
 
+def external_dir() -> Path:
+    """runs/external/ (external validation; the external file itself goes to data/external/)."""
+    return ROOT / "runs" / "external"
+
+
 def log_dir() -> Path:
     return ROOT / "runs" / "logs"
 

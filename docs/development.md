@@ -28,7 +28,7 @@ python -m mpeaml.run_all --notebooks                                # CSV mode (
 python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp   # smoke test only; never commit its results
 ```
 
-`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → posthoc → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`.
+`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → posthoc → external → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`. The `external` step (the external validation of the locked `hv` model) runs only when it is enabled and registered ([External validation (EV1)](#external-validation-ev1)); otherwise `run_all` skips it and logs why.
 
 Every `run_all` writes into the checkout: the git-ignored `data/`, `runs/`, `models/` and `predictions/`, and the committed `reports/` and `figures/` (and `notebooks/` with `--notebooks`). A run with `configs/fast.yaml` therefore replaces the committed reports and figures with its own, and the runs of a production run that the README may later be regenerated from. For a trial run use `pytest -m slow`, which runs the same steps in a temporary folder, or Docker (`docker-out/`). `git checkout -- . && git clean -fd reports figures` restores the committed files; the git-ignored folders are not restored.
 
@@ -139,6 +139,22 @@ The settings of the BO simulation (`bo` in `configs/default.yaml`) were fixed be
 
 Analyses added after the results had been seen are kept apart from them: `python -m mpeaml.posthoc` (run by `run_all` after `bo`) writes `runs/posthoc/`, and `reports/06_posthoc.md` reports it. Their rules are in [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05), written before the step was run, and nothing they compute feeds the selection, the check or the BO results. [audit.md](audit.md) lists every addition with the commit of its rule and the commit of its results.
 
+### External validation (EV1)
+
+`python -m mpeaml.external` tests the locked `hv` model once on the hardness data of one independent laboratory, without retraining ([design_decisions.md](design_decisions.md#external-validation-ev1)). It reads the `runs/` and `models/` of the production run (the `hv` task is enough) and downloads the external file into `data/external/` (git-ignored), checking its md5 and, once pinned, its sha256. The file is never committed or redistributed, and no value of it may be opened, printed or summarized before the registration commit. The steps, in this order, each committed on its own:
+
+```bash
+python -m mpeaml.external --inspect    # sha256, md5 check, size, data lines, column names, Figshare license field; no value
+# copy the sha256 into external.source.sha256 and the column names into external.columns (configs/default.yaml)
+python -m mpeaml.external --register   # writes docs/external_registration.json once; reads the header line only
+# commit the config, docs/external_registration.json and docs/audit.md: the registration commit
+python -m mpeaml.external              # the evaluation: runs/external/ (git-ignored)
+python -m mpeaml.report --update-readme
+# commit README.md, README-日本語.md, reports/ and figures/: the results commit
+```
+
+`python -m mpeaml.report --external-only [--update-readme]` writes only the outputs of the external validation: `reports/07_external.md`, `figures/07_external/`, `figures/readme/fig4_external_validation.png`, the External validation section of `reports/summary.md` and the `external_finding` and `external_limitation` blocks of the READMEs; every other report, figure and block stays as committed. `--update-readme` refuses when the validation is registered but has no current result, or when that result was not made from a descendant of the registration commit. After the registration, every change of the `external` block goes into `external.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/07_external.md`. `configs/fast.yaml` disables the step, so CI and the smoke test never download the file; the tests use synthetic files only.
+
 ## Tests and CI
 
 ```bash
@@ -209,10 +225,11 @@ src/mpeaml/reporting/  report and README texts: loading, one module per report, 
 tests/          pytest
 notebooks/      executed display notebooks (English)
 examples/       new_alloys.csv, example input for prediction
-docs/           design_decisions.md, development.md, audit.md (what was added after results were seen)
+docs/           design_decisions.md, development.md, audit.md (what was added after results were seen),
+                external_registration.json (the external validation, written once by --register)
 reports/        generated step reports and model cards; environment.json (platform of the committed results)
 figures/        generated figures (figures/readme/ holds the README figures)
 .github/        workflows/ci.yml
 ```
 
-Created at run time and never committed: `data/`, `runs/` (including `runs/bo/`), `models/`, `predictions/`, `docker-out/` (outputs of Docker runs).
+Created at run time and never committed: `data/` (including the external file in `data/external/`), `runs/` (including `runs/bo/` and `runs/external/`), `models/`, `predictions/`, `docker-out/` (outputs of Docker runs).
