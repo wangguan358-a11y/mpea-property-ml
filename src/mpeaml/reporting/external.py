@@ -202,8 +202,8 @@ def readme_external_finding(results: Results) -> str:
     unit = results.cfg["tasks"][record["locked_model"]["task_id"]]["unit"]
     main, hyp, refs = record["main"], record["hypotheses"], record["references"]
     n = main["n"]
-    head = L("**発見 4：独立した研究室のデータで、数値を読む前に登録した検証。**",
-             "**Finding 4: An independent laboratory, registered before the data were read.**")
+    head = L("**発見 4：独立した研究室のデータで、数値を読む前に条件をコミットして固定した検証。**",
+             "**Finding 4: An independent laboratory, with the rules committed before the data were read.**")
     first = L(
         f"1 つの研究室（{LAB_CITE[0]}）が測った鋳造の高融点合金 {n} 組成を、再学習していない硬さのモデルで予測した："
         f"MAE {num(main['mae'])} {unit}（95% 区間 {interval_text(main.get('mae_ci'))}、組成グループ CV は "

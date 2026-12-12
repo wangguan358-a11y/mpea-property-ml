@@ -431,7 +431,7 @@ def model_card(task, result: Mapping, ctx: RunContext, cfg: Mapping) -> str:
         lines += [
             f"- Test MAE: model {f(test['metrics']['mae'])}, mean control {f(test['mean_mae'])}" + base + f" ({unit})",
             (f"- Improvement over the floor ({floor}): {_pct(test['improvement_vs_floor_pct'])} "
-              f"(below the floor: {f(test['beats_floor'])})"),
+              f"(beats the floor: {f(test['beats_floor'])})"),
             f"- Test groups better than the floor: {f(test['groups']['n_groups_improved'])} / {test['groups']['n_groups']}",
         ]
     lines += [
