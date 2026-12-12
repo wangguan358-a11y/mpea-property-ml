@@ -108,7 +108,9 @@ def conclusions_prediction(results: Results) -> list[str]:
         out.append(f"Tasks whose model did not pass the check ({joined(unusable)}) were not predicted.")
     out.append(("Predictions are not measurements. Input coverage is a risk indicator, not a confidence level (element "
                  "combinations and descriptor ranges are not checked). The `rt_ys` of the example is illustrative, not "
-                 "measured."))
+                 "measured. Tree models do not extrapolate along a test condition outside the development range: "
+                 "they return about their value at the edge of the range, so such a prediction shows the flag, not a "
+                 "trend."))
     out.append(("Running `predict` without `--no-log` appends to `predictions/prediction_log.csv`. After the "
                  "experiments, fill in `actual`, `actual_date` and `abs_error` to collect external validation data. New "
                  "experimental data never enter training automatically."))

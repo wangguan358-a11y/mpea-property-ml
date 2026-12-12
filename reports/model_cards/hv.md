@@ -27,7 +27,7 @@ Final fit on all 289 development records (228 groups). Development-side evaluati
 ## 5. Improvement over the mean control and the floor
 
 - Test MAE: model 69.06, mean control 162.7 (HV)
-- Improvement over the floor (Mean): +57.6% (below the floor: yes)
+- Improvement over the floor (Mean): +57.6% (beats the floor: yes)
 - Test groups better than the floor: 46 / 58
 - Development (CV): +55.3% against the floor of 161 HV; share of folds better than the floor 1
 

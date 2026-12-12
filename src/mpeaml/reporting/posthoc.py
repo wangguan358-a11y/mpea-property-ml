@@ -29,7 +29,7 @@ POSTHOC_DATE = "2026-12-05"
 CV_ONLY_ABOVE = 0.40          # largest composition group's share of the test records (Reading rule 2)
 MIN_CV_R2 = 0.3               # CV R² below this reads "indicative" (Reading rule 3)
 READINGS = {"not_shown": ("示さない", "not shown"), "cv_only": ("CV のみ", "CV only"),
-            "indicative": ("参考", "indicative"), "usable": ("使える", "usable")}
+            "indicative": ("参考", "indicative"), "usable": ("実用可", "usable")}
 SCALED_NAME = ("比で補正した室温の値", "scaled reference")
 
 

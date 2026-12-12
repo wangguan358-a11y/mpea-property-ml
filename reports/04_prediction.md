@@ -46,7 +46,7 @@ _Cells: prediction (± predictive SD for GP); for tasks with a reference value, 
 
 - Strong extrapolation (several inputs outside the development data): `ex03_hfnbtatizr_800c` (e_exp), `ex04_monbtaw_1800c` (e_exp), `ex05_cocrfemnni_nd` (hv), `ex06_almglisc_ti_light` (ys, e_exp). Do not rely on these predictions as they are.
 - Alloy × task pairs not predicted, with reasons: `hv` 2 (`condition_not_selected` 2); `uts_t` 4 (`condition_not_selected` 4); `elong_t` 4 (`condition_not_selected` 4); `ys_ht` 5 (`rt_ys_missing` 5, `condition_not_selected` 4). A task whose required input is missing returns an empty prediction with the reason; the reference value never stands in for the model's prediction.
-- Predictions are not measurements. Input coverage is a risk indicator, not a confidence level (element combinations and descriptor ranges are not checked). The `rt_ys` of the example is illustrative, not measured.
+- Predictions are not measurements. Input coverage is a risk indicator, not a confidence level (element combinations and descriptor ranges are not checked). The `rt_ys` of the example is illustrative, not measured. Tree models do not extrapolate along a test condition outside the development range: they return about their value at the edge of the range, so such a prediction shows the flag, not a trend.
 - Running `predict` without `--no-log` appends to `predictions/prediction_log.csv`. After the experiments, fill in `actual`, `actual_date` and `abs_error` to collect external validation data. New experimental data never enter training automatically.
 
 ## Next steps

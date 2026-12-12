@@ -857,7 +857,7 @@ def test_external_report_figures_summary_section_and_readme_blocks(locked):
     english = (locked.root / README_FILES["en"]).read_text(encoding="utf-8")
     japanese = (locked.root / README_FILES["ja"]).read_text(encoding="utf-8")
     finding = english.split("<!-- external_finding:start -->")[1].split("<!-- external_finding:end -->")[0]
-    assert "**Finding 4: An independent laboratory, registered before the data were read.**" in finding
+    assert "**Finding 4: An independent laboratory, with the rules committed before the data were read.**" in finding
     assert ENGLISH[("H1", hyp["H1"]["verdict"])] in finding and "figures/readme/fig4_external_validation.png" in finding
     assert "reports/07_external.md" in finding and len(finding.strip().split("\n")) == 3
     assert "**発見 4：" in japanese and JAPANESE[("H1", hyp["H1"]["verdict"])] in japanese
