@@ -24,7 +24,7 @@ Each rule was committed before the run that produced its results; `git merge-bas
 | 2026-12-06 | Listing the strategies that reached more target publications than GP + qLogNEI | yes, including the two checks above | `0057c42` | no new numbers |
 | 2026-12-06 | Presentation only, see below | yes, all of the above | `3fa109a` (with `0b5fe6a`, `4abf235`, `28b11d3`; merged as `3690dbb`) | `e672d6c` (code `3690dbb`), rerun with the same numbers as `5e08999` (code `c5bdc1d`) |
 | 2026-12-09 | Presentation only, see below | yes, all of the above | `981cb55` | no new numbers |
-| 2026-12-11 | Presentation only, see below | yes, all of the above, the external validation included | `<commit>` | no new numbers |
+| 2026-12-11 | Presentation only, see below | yes, all of the above, the external validation included | `5b4a84d` | no new numbers |
 
 Rules and reasons of the first three rows: [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05). Settings changes of the simulation are also logged in `bo.change_log` of `configs/default.yaml`, which [05_bo.md](../reports/05_bo.md) lists.
 
@@ -51,7 +51,7 @@ Wording changes to make the README quicker to read, after a review of how it rea
 
 Wording changes after a review of how the repository reads to someone new to it. No split, fold, selection rule, hyperparameter, check, threshold, setting, hypothesis or registered verdict sentence changed, and no number changed.
 
-- **Generated text** (`<commit>`): the Finding 4 heading says "with the rules committed before the data were read" instead of "registered before the data were read" (the heading is not one of the registered verdict sentences, whose sha256 is unchanged); the Japanese Reading "usable" is 実用可 instead of 使える; the model cards say "beats the floor" instead of "below the floor"; 04_prediction.md adds that tree models do not extrapolate along a test condition outside the development range.
+- **Generated text** (`5b4a84d`): the Finding 4 heading says "with the rules committed before the data were read" instead of "registered before the data were read" (the heading is not one of the registered verdict sentences, whose sha256 is unchanged); the Japanese Reading "usable" is 実用可 instead of 使える; the model cards say "beats the floor" instead of "below the floor"; 04_prediction.md adds that tree models do not extrapolate along a test condition outside the development range.
 - **How the generated text was updated:** `report` was not rerun; the strings were changed in the code and replaced by hand at the places where the generator writes them. Notebook 04 keeps the earlier text in its stored output until it is executed again.
 - **Outside the generated blocks:** the In short point on the external validation; the note on `LightGBM untuned`. The other README text of 2026-12-11 and the check of the 1183 HV record are logged under [External validation](#external-validation-registered-before-any-value-was-read).
 
