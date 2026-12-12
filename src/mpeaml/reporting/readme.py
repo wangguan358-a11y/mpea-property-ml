@@ -17,7 +17,7 @@ from .results import Results, TaskResult
 from .header import unique
 from .selection import split_ratios
 from .evaluation import importance_ready
-from .bo import readme_bo_finding
+from .bo import CHECK_SOURCES, readme_bo_finding
 from .external import readme_external_finding, readme_external_limitation
 from .posthoc import CV_ONLY_ABOVE, holdout_limitation, indicative_limitation, MIN_CV_R2, reading, READINGS
 
@@ -134,7 +134,7 @@ README_COLUMNS = (
 
 def _fold_counts(results: Results) -> str:
     counts = sorted({(t.selection["n_reps"], t.selection["n_folds"]) for t in results.trained})
-    return " / ".join(L(f"{r} 組 × {k} 個の外側フォールド", f"{r} repeat{'s' if r != 1 else ''} × {k} outer folds")
+    return " / ".join(L(f"外側 {k} 分割 × {r} 回の繰り返し", f"{r} repeat{'s' if r != 1 else ''} × {k} outer folds")
                       for r, k in counts)
 
 
@@ -303,13 +303,16 @@ def parity_notes(results: Results) -> list[str]:
             pool_max = y_max is not None and abs(float(top["actual"]) - float(y_max)) < 1e-6
             n_same = int(table.loc[table["task_id"].eq(t.task_id) & table["comp_key"].eq(top["comp_key"])].shape[0])
             single = L("記録は 1 件", "a single record") if n_same == 1 else L(f"記録は {n_same} 件", f"{n_same} records")
+            not_vickers = bool({d for d in str(top.get("doi") or "").split(";") if d} & CHECK_SOURCES)
             out.append(L(
                 f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
                 f"{formula_text(top['formula'])}（{top['processing']}、{single}"
-                + ("、候補選択の候補プールで最も硬い組成" if pool_max else "") + "）。",
+                + ("、候補選択の候補プールで最も硬い組成" if pool_max else "")
+                + ("。ビッカースではなくナノインデンテーションで測った値" if not_vickers else "") + "）。",
                 f"`{t.task_id}`: the {num(top['actual'])} {t.unit} test point (predicted {num(top['predicted'])}) is "
                 f"{formula_text(top['formula'])} ({top['processing']}, {single}"
-                + (", the hardest of the selection pool" if pool_max else "") + ")."))
+                + (", the hardest of the selection pool" if pool_max else "")
+                + ("; measured by nanoindentation, not Vickers" if not_vickers else "") + ")."))
         if r.get("key") == "cv_only":
             b = r["balance"]
             group = part.loc[part["system_key"].astype(str).eq(str(b["system"]))]
@@ -393,7 +396,7 @@ def readme_learned_block(results: Results) -> str:
         rows.append({"task": f"`{t.task_id}`", "families": families, "matched": matched})
     evaluation = README_REPORT["03_evaluation"]
     lines = [
-        L(f"開発側 {first['n_folds']} フォールドの置換重要度（族を先に読む）と最終モデルの ALE の向き。理由は、向きが結果を読む前に"
+        L(f"開発側 {first['n_folds']} フォールドの置換重要度（グループを先に読む）と最終モデルの ALE の向き。理由は、向きが結果を読む前に"
           "書いた仮説の一覧と一致するときだけ示す。",
           f"Permutation importance on the {first['n_folds']} development folds (families first) and ALE directions of the "
           "final model; a reason is given only where the direction matches the hypothesis library written before the "
@@ -415,7 +418,7 @@ def readme_learned_block(results: Results) -> str:
 
 LEARNED_MAX_MATCHED = 3
 LEARNED_COLUMNS = (
-    ("task", ("タスク", "Task")), ("families", ("効いている列の族（大きい順）", "Column families, largest first")),
+    ("task", ("タスク", "Task")), ("families", ("効いている特徴量のグループ（大きい順）", "Column families, largest first")),
     ("matched", ("上位の列と効き方（予想どおりの向きなら考えられる理由）",
                  "Top columns and effect (possible reason where the direction is as expected)")),
 )
@@ -496,10 +499,10 @@ def readme_literature_block(results: Results) -> str:
             L(f"{fair} ではほぼ公平", f"close to fair for {fair}") if fair else ""]))
         lines.append(L(
             f"データ・範囲・分割が違うので順位づけではなく文脈である。ここではランダムな分割の誤差は組成グループ CV の "
-            f"{flatter}（文献の値は {verdict}）、文献ごと保留すると {harder}。",
+            f"{flatter}（文献の値は {verdict}）、文献ごと保留する（文献だけでグループ化する）と {harder}。",
             f"Data, scope and splits differ, so this is context, not a ranking. Here a random split gives {flatter} of the "
-            f"grouped-CV error, so published random-split errors are {verdict}; holding out whole publications gives "
-            f"{harder}."))
+            f"grouped-CV error, so published random-split errors are {verdict}; holding out whole publications (grouping "
+            f"by publication alone) gives {harder}."))
     return "\n".join(lines)
 
 
