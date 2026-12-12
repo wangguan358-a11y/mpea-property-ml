@@ -4,12 +4,12 @@
 
 **In short**
 
-- Realistic error estimates. Models are scored on compositions they have never seen. Holding out whole publications as well raises the error by a further 3–60%, so random-split scores in the literature can be optimistic.
-- What is usable. For hardness and yield strength the models cut the error of the best simple baseline by more than half; tensile strength and elongation are not yet reliable (the data lack grain size and heat treatment).
-- Choosing the next experiment. In a retrospective simulation, a Gaussian-process ranking found over three times as many of the hardest alloys as random picking, but counted by source paper it beat a one-line rule ("highest Al first") by only about one paper.
-- Blind test on another laboratory's alloys. On 39 new refractory alloys the hardness error was 2.8× the cross-validation estimate, and the model beat copying the nearest known alloy by only 11%.
+- **Realistic error estimates.** Models are scored on compositions they have never seen. Holding out whole publications as well raises the error by a further 3–60%, so random-split scores in the literature can be optimistic.
+- **What is usable.** For hardness and yield strength the models cut the error of the best simple baseline by more than half; tensile strength and elongation are not yet reliable (the data lack grain size and heat treatment).
+- **Choosing the next experiment.** In a retrospective simulation, a Gaussian-process ranking found over three times as many of the hardest alloys as random picking, but counted by source paper it beat a one-line rule ("highest Al first") by only about one paper.
+- **Blind test on another laboratory's alloys.** On 39 new refractory alloys the hardness error was 2.8× the cross-validation estimate, and the model beat copying the nearest known alloy by only 11%.
 
-Stack: Python (pandas, scikit-learn, LightGBM, Optuna, BoTorch, pymatgen), optional PostgreSQL, Docker, pytest with GitHub Actions; written with Claude Code (how).
+**Stack:** Python (pandas, scikit-learn, LightGBM, Optuna, BoTorch, pymatgen), optional PostgreSQL, Docker, pytest with GitHub Actions; written with Claude Code ([how](#how-this-was-built-and-checked)).
 
 My background is in polymer formulation development, where data sets are small, measurements are noisy and every trial batch takes time. This project asks the same questions on public alloy data (about 1,500 literature records; six mechanical properties from composition, processing route and test conditions): how far can a model be trusted on a new composition or a new laboratory, and can it pick the next experiment better than a simple rule? A personal project, not affiliated with any employer.
 
