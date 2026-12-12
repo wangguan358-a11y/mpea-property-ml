@@ -194,8 +194,8 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     block, after = rest.split(README_END)
     assert before == README.split(README_START)[0]
     assert "old block" not in block and f"`{TASK}`" in block and "spec_version" in block
-    assert "Final model" in block and "Strongest control (MAE)" in block and "Gain over strongest control (test)" in block
-    assert "| Reading |" in block and "docs/development.md#spec_version" in block and "docs/audit.md" in block
+    assert "Final model" in block and "Best simple baseline (MAE)" in block and "Gain over baseline (test)" in block
+    assert "| Verdict |" in block and "docs/development.md#spec_version" in block and "docs/audit.md" in block
     assert "Test R²" not in block.split("\n\n")[0] and "Beats baseline" not in block   # one reading per task
     assert "| Property | Task (unit) |" in block and "| Young's modulus | `e_exp` (GPa) |" in block
     # only the generated blocks change: the text outside every block is the same as before

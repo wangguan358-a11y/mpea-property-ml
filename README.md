@@ -54,7 +54,7 @@ My background is in polymer formulation development, where data sets are small, 
 ## Results
 
 <!-- results:start -->
-| Property | Task (unit) | Final model | CV MAE ± SD | CV R² | Test MAE | Strongest control (MAE) | Gain over strongest control (test) | Reading |
+| Property | Task (unit) | Final model | CV MAE ± SD | CV R² | Test MAE | Best simple baseline (MAE) | Gain over baseline (test) | Verdict |
 |---|---|---|---|---|---|---|---|---|
 | Vickers hardness | `hv` (HV) | Extra Trees | 72.0 ± 14.0 | 0.70 | 69.1 | mean 163 | +57.6% | usable |
 | Yield strength | `ys` (MPa) | Extra Trees | 230 ± 30.5 | 0.69 | 182 | mean 415 | +56.1% | usable |
@@ -63,9 +63,9 @@ My background is in polymer formulation development, where data sets are small, 
 | High-temperature yield strength | `ys_ht` (MPa) | Extra Trees (ratio) | 109 ± 19.4 | 0.78 | 136 | scaled room-temperature value 281 | +51.5% | usable* |
 | Young's modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
 
-**Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Strongest control**: the best trivial prediction (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`).
+**Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`); the gain is how far the model's MAE falls below it.
 
-**Reading**: CV only if one composition group holds over 40% of the test records; indicative if the gain is below 20% or the CV R² below 0.3; added after the first results (logged in [docs/audit.md](docs/audit.md)). The check fixed before testing was passed by 6 of 6 tasks and could not tell them apart.
+**Verdict**: CV only if one composition group holds over 40% of the test records; indicative if the gain is below 20% or the CV R² below 0.3; usable otherwise; added after the first results (logged in [docs/audit.md](docs/audit.md)).
 
 \* `ys_ht` needs a measured room-temperature value of the same alloy state. Test MAE below CV MAE (`hv`, `ys`, `uts_t`, `elong_t`): the final model is trained on all development records, and for `ys`, `uts_t`, `elong_t` the test set is easier for the mean too.
 
@@ -87,7 +87,7 @@ CV MAE of each split divided by that of the composition-grouped CV used for sele
 
 ![Predicted vs measured for the 6 final models](figures/readme/fig2_parity.png)
 
-Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1Co1Cr1Ni1 (CAST, a single record, the hardest of the selection pool; measured by nanoindentation, not Vickers). `uts_t`: predictions span 527–1121 MPa, measurements 400–1400 (5th–95th percentiles). `e_exp`: the band near 81.7 GPa is Hf-Nb-Ta-Ti-Zr (52 of 64 test records), read from CV only. `e_exp`: 6 points (16.6–55.0 GPa) are recorded below half the rule-of-mixtures modulus.
+Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1Co1Cr1Ni1 (CAST, a single record, the hardest of the selection pool; measured by nanoindentation, not Vickers).
 <!-- figures:end -->
 
 ### 3. Retrospective candidate selection (Finding 3)
@@ -161,8 +161,8 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **One model per property:** the predictions for one alloy are not checked against each other; for as-cast Al0.3CoCrFeNi the example gives a yield strength of 184 MPa but a tensile strength of 842 MPa, close to the mean of the training records ([reports/04_prediction.md](reports/04_prediction.md)).
 - **Coverage flags are warnings, not error bars:** on the internal test sets they did not consistently go with larger errors ([reports/03_evaluation.md](reports/03_evaluation.md)); on the external data they did (Finding 4).
 <!-- limitations:start -->
-- **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only (protocol 2.3 turns such splits into exploratory CV).
-- **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the strongest control (mean), CV R² 0.18; `elong_t` CV R² 0.16.
+- **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only.
+- **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the best simple baseline (mean), CV R² 0.18; `elong_t` CV R² 0.16.
 <!-- limitations:end -->
 <!-- external_limitation:start -->
 - **External validation, one laboratory:** 82 as-cast refractory alloys and their hardness only, from one laboratory (Detor et al. 2022), so the intervals reflect the sampling of alloys, not the spread between laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not redistributed.

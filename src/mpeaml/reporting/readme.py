@@ -126,9 +126,9 @@ def readme_rows(results: Results) -> list[dict]:
 README_COLUMNS = (
     ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
-    ("test", ("テスト MAE", "Test MAE")), ("control", ("最良の単純予測（MAE）", "Strongest control (MAE)")),
-    ("gain", ("最良の単純予測に対する改善（テスト）", "Gain over strongest control (test)")),
-    ("reading", ("判定", "Reading")),
+    ("test", ("テスト MAE", "Test MAE")), ("control", ("最良の単純予測（MAE）", "Best simple baseline (MAE)")),
+    ("gain", ("最良の単純予測に対する改善（テスト）", "Gain over baseline (test)")),
+    ("reading", ("判定", "Verdict")),
 )
 
 
@@ -169,9 +169,10 @@ def _below_cv_note(results: Results) -> str | None:
 
 
 def readme_table_notes(results: Results) -> list[str]:
-    """The footnote of the results table: how the final model, the strongest control and the Reading are
-    defined (the Reading was added after the first results, the only place the README says so), the check
-    fixed before testing, and one sentence on test MAE below CV MAE (details in reports/summary.md)."""
+    """The footnote of the results table: how the final model, the best simple baseline (the strongest
+    control) and the Verdict (the Reading) are defined, that the Verdict was added after the first results,
+    and one sentence on test MAE below CV MAE (details in reports/summary.md). That the check fixed before
+    testing could not tell the tasks apart is said in the hand-written "How this was built and checked"."""
     cfg_report = results.cfg["report"]
     passed = [t for t in results.evaluated if t.evaluation["usable"]]
     below, r2 = cfg_report["reference_only_below_pct"], MIN_CV_R2
@@ -179,14 +180,13 @@ def readme_table_notes(results: Results) -> list[str]:
         L(f"**最終モデル**：テストセットを開く前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部の保留評価）は"
           f"一度だけ使った。**最良の単純予測**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。",
           f"**Final model**: chosen by composition-grouped CV ({_fold_counts(results)}); the test set, an internal "
-          f"hold-out, was used once. **Strongest control**: the best trivial prediction ({_controls_text(results)})."),
+          f"hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error "
+          f"({_controls_text(results)}); the gain is how far the model's MAE falls below it."),
         L(f"**判定**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
-          f"{r2:g} 未満なら参考。最初の結果の後に追加した（[docs/audit.md](docs/audit.md) に記録、英語）。テスト前に固定した判定は "
-          f"{len(passed)}/{len(results.evaluated)} タスクが通り、区別に使えなかった。",
-          f"**Reading**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
-          f"if the gain is below {below:g}% or the CV R² below {r2:g}; added after the first results (logged in "
-          f"[docs/audit.md](docs/audit.md)). The check fixed before testing was passed by {len(passed)} of "
-          f"{len(results.evaluated)} tasks and could not tell them apart."),
+          f"{r2:g} 未満なら参考、それ以外は実用可。最初の結果の後に追加した（[docs/audit.md](docs/audit.md) に記録、英語）。",
+          f"**Verdict**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
+          f"if the gain is below {below:g}% or the CV R² below {r2:g}; usable otherwise; added after the first results "
+          f"(logged in [docs/audit.md](docs/audit.md))."),
     ]
     third = []
     starred = [t for t in passed if needs_reference_input(t)]
@@ -277,15 +277,11 @@ def _test_or_oof(results: Results, t: TaskResult):
     return part.loc[part["prediction_source"].eq("test" if t.has_test else "development_oof")]
 
 
-SQUEEZED_BELOW = 0.6     # 5th–95th percentile spread of the predictions / that of the measured values
-FAR_BELOW_BASE = 0.5     # measured value below this fraction of the physics baseline
-
-
 def parity_notes(results: Results) -> list[str]:
-    """The patterns of the parity figure a reader sees first, with the recorded values: the hardest test
-    record of the simulation's task, the dominant group of a task read from CV only, records far below
-    their physics baseline, and predictions squeezed into a band. Descriptions only; the reasons are in
-    the author's reading."""
+    """The point of the parity figure a reader sees first, with its recorded values: the hardest test
+    record of the simulation's task. Only this note is written, so the caption stays short (presentation
+    change of 2026-12-13, docs/audit.md). A description only; the reasons are in the README's "What I
+    would test next" and the data-quality list of docs/audit.md."""
     out = []
     table = results.all_predictions()
     if table is None:
@@ -294,51 +290,25 @@ def parity_notes(results: Results) -> list[str]:
     bo_task = results.cfg["bo"]["task"]
     y_max = bo.record["pool"]["y_max"] if bo is not None and bo.completed else None
     for t in results.evaluated:
+        if t.task_id != bo_task or not t.has_test:
+            continue
         part = _test_or_oof(results, t)
         if part is None or part.empty:
             continue
-        r = reading(results, t)
-        if t.task_id == bo_task and t.has_test:
-            top = part.loc[part["actual"].idxmax()]
-            pool_max = y_max is not None and abs(float(top["actual"]) - float(y_max)) < 1e-6
-            n_same = int(table.loc[table["task_id"].eq(t.task_id) & table["comp_key"].eq(top["comp_key"])].shape[0])
-            single = L("記録は 1 件", "a single record") if n_same == 1 else L(f"記録は {n_same} 件", f"{n_same} records")
-            not_vickers = bool({d for d in str(top.get("doi") or "").split(";") if d} & CHECK_SOURCES)
-            out.append(L(
-                f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
-                f"{formula_text(top['formula'])}（{top['processing']}、{single}"
-                + ("、候補選択の候補プールで最も硬い組成" if pool_max else "")
-                + ("。ビッカースではなくナノインデンテーションで測った値" if not_vickers else "") + "）。",
-                f"`{t.task_id}`: the {num(top['actual'])} {t.unit} test point (predicted {num(top['predicted'])}) is "
-                f"{formula_text(top['formula'])} ({top['processing']}, {single}"
-                + (", the hardest of the selection pool" if pool_max else "")
-                + ("; measured by nanoindentation, not Vickers" if not_vickers else "") + ")."))
-        if r.get("key") == "cv_only":
-            b = r["balance"]
-            group = part.loc[part["system_key"].astype(str).eq(str(b["system"]))]
-            out.append(L(
-                f"`{t.task_id}`：{num(group['predicted'].median())} {t.unit} 付近の帯は {b['system']}"
-                f"（テスト {b['n_test']} 件中 {b['largest']} 件）で、CV だけで読む。",
-                f"`{t.task_id}`: the band near {num(group['predicted'].median())} {t.unit} is {b['system']} "
-                f"({b['largest']} of {b['n_test']} test records), read from CV only."))
-        if ((t.info or {}).get("base_rule") or {}).get("rule") == "physics_rom_e" and "base_y" in part:
-            low = part.loc[part["actual"].astype(float) < FAR_BELOW_BASE * part["base_y"].astype(float)]
-            if len(low):
-                out.append(L(
-                    f"`{t.task_id}`：{len(low)} 点（実測 {num(low['actual'].min())}–{num(low['actual'].max())} {t.unit}）は"
-                    "混合則の値の半分より低く記録されている。",
-                    f"`{t.task_id}`: {len(low)} points ({num(low['actual'].min())}–{num(low['actual'].max())} {t.unit}) "
-                    "are recorded below half the rule-of-mixtures modulus."))
-        if r.get("key") == "indicative":
-            both = table.loc[table["task_id"].eq(t.task_id)]
-            pred = both["predicted"].astype(float).quantile([0.05, 0.95]).to_numpy()
-            act = both["actual"].astype(float).quantile([0.05, 0.95]).to_numpy()
-            if (pred[1] - pred[0]) < SQUEEZED_BELOW * (act[1] - act[0]):
-                out.append(L(
-                    f"`{t.task_id}`：予測は {num(pred[0])}–{num(pred[1])} {t.unit}、実測は {num(act[0])}–{num(act[1])}"
-                    "（5–95 パーセンタイル）。",
-                    f"`{t.task_id}`: predictions span {num(pred[0])}–{num(pred[1])} {t.unit}, measurements "
-                    f"{num(act[0])}–{num(act[1])} (5th–95th percentiles)."))
+        top = part.loc[part["actual"].idxmax()]
+        pool_max = y_max is not None and abs(float(top["actual"]) - float(y_max)) < 1e-6
+        n_same = int(table.loc[table["task_id"].eq(t.task_id) & table["comp_key"].eq(top["comp_key"])].shape[0])
+        single = L("記録は 1 件", "a single record") if n_same == 1 else L(f"記録は {n_same} 件", f"{n_same} records")
+        not_vickers = bool({d for d in str(top.get("doi") or "").split(";") if d} & CHECK_SOURCES)
+        out.append(L(
+            f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
+            f"{formula_text(top['formula'])}（{top['processing']}、{single}"
+            + ("、候補選択の候補プールで最も硬い組成" if pool_max else "")
+            + ("。ビッカースではなくナノインデンテーションで測った値" if not_vickers else "") + "）。",
+            f"`{t.task_id}`: the {num(top['actual'])} {t.unit} test point (predicted {num(top['predicted'])}) is "
+            f"{formula_text(top['formula'])} ({top['processing']}, {single}"
+            + (", the hardest of the selection pool" if pool_max else "")
+            + ("; measured by nanoindentation, not Vickers" if not_vickers else "") + ")."))
     return out
 
 
