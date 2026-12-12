@@ -590,6 +590,16 @@ BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP 平均", "gp_qlogn
 
 README_SELECTION_FIGURE = "figures/readme/fig3_selection_simulation.png"
 CLOSE_PUBLICATIONS = 1.5     # surrogates within this many target publications of the Al rule read as "close"
+SUBJECT_NAMES_EN = {"random": "random selection", "rule_al": "the Al-first rule", "rule_low_vec": "the low-VEC rule"}
+
+
+def _subject(plain: Mapping[str, str], strategy: str) -> str:
+    """A strategy as the subject of a Finding 3 sentence: 'the Al-first rule' / 'GP + qLogNEI'; in Japanese the
+    name with a space before the particle only after Latin letters ('GP + qLogNEI は', 'Al 優先の規則は')."""
+    if current_language() == "ja":
+        name = plain[strategy]
+        return name + (" " if name[-1:].isascii() else "")
+    return SUBJECT_NAMES_EN.get(strategy, plain[strategy])
 
 
 def finding3_numbers(results: Results) -> dict | None:
@@ -607,6 +617,7 @@ def finding3_numbers(results: Results) -> dict | None:
             for p in (rec.get("publications") or {}).get("strategies", [])}
     table = reach(results) if bo.table("trajectories") is not None and bo.table("pool") is not None else None
     top = None if table is None else table.loc[table["level"].eq("max")].set_index("strategy")
+    second = None if table is None else table.loc[table["level"].eq("second")].set_index("strategy")
     surrogates = [s for s in SURROGATES if s in found]
     return {
         "rec": rec, "found": found, "pubs": pubs, "surrogates": surrogates,
@@ -614,21 +625,27 @@ def finding3_numbers(results: Results) -> dict | None:
         "y_max": float(rec["pool"]["y_max"]),
         "reach_n": {} if top is None else {s: (None if pd.isna(v) else int(v))
                                            for s, v in top["n_median_reached"].items()},
+        "y_second": None if second is None or second.empty else float(second["value"].iloc[0]),
+        "reach_second": {} if second is None else {s: (None if pd.isna(v) else int(v))
+                                                    for s, v in second["n_median_reached"].items()},
         "ee": rec.get("explore_vs_exploit") or {},
         "unit": results.cfg["tasks"][bo.task_id]["unit"],
     }
 
 
-def _pool_max_note(results: Results) -> tuple[bool, bool]:
-    """(single record, not a Vickers value) for the hardest composition of the pool, from the n_records and
-    dois columns of the pool table; (False, False) when the table lacks them."""
+def _pool_value_note(results: Results, value: float | None = None) -> tuple[bool, bool]:
+    """(single record, not a Vickers value) for the composition of the pool at `value` (default: the hardest),
+    from the n_records and dois columns of the pool table; (False, False) when the table lacks them."""
     pool = results.bo.table("pool")
     if pool is None or not {"y_oracle", "n_records", "dois"} <= set(pool.columns):
         return False, False
     y = pool["y_oracle"].to_numpy(dtype=float)
-    top = pool.loc[y >= y.max() - 1e-9]
+    value = y.max() if value is None else value
+    top = pool.loc[abs(y - value) < 1e-9]
+    if top.empty:
+        return False, False
     single = len(top) == 1 and int(top["n_records"].iloc[0]) == 1
-    dois = {d for value in top["dois"] for d in str(value).split(";") if d}
+    dois = {d for v in top["dois"] for d in str(v).split(";") if d}
     return single, bool(dois & CHECK_SOURCES)
 
 
@@ -650,9 +667,10 @@ def finding3_parts(results: Results) -> dict | None:
     shown = ranked[:1] + ["rule_al"]
     close = gap is not None and gap <= CLOSE_PUBLICATIONS
     if gain_over_rule and close:
-        title = L("代理モデルで候補を順位づけるとランダムより大きく良いが、一行の冶金ルールに対する上積みは小さい。",
-                  "Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical "
-                  "rule the gain is small.")
+        title = L("代理モデルで候補を順位づけるとランダムを大きく上回るが、出典文献の数で数えると一行の冶金ルールに対する上積みは"
+                  "小さい。",
+                  "Ranking candidates with a surrogate model beats random picking; counted by source publication, its "
+                  "lead over a one-line metallurgical rule is small.")
     elif gain_over_rule:
         title = L("代理モデルで候補を順位づけると、ランダムにも一行の冶金ルールにも勝つ。",
                   "Ranking candidates with a surrogate model beats both random picking and a one-line metallurgical "
@@ -687,9 +705,35 @@ def finding3_parts(results: Results) -> dict | None:
                             f"By source publication the surrogates stay ahead ({listed}, of {total})."))
     reach_n = v["reach_n"]
     reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
-    if reached:
+    single, check = _pool_value_note(results)
+    second_note = _pool_value_note(results, v["y_second"]) if v["y_second"] is not None else (False, True)
+    reached_second = sorted((n, s) for s, n in v["reach_second"].items() if n is not None)
+    if check and reached_second and not second_note[1]:
+        # The hardest value of the pool is not a Vickers hardness: the sentence follows the second-highest
+        # composition, and says why the hardest one is left out (reach table, level "second").
+        seeds = c["n_seeds"]
+        n_first, s_first = reached_second[0]
+        note = L("、記録 1 件", ", a single record") if second_note[0] else ""
+        alloy = L(f"2 番目に硬い合金（{num(v['y_second'])} {unit}{note}）",
+                  f"the second-hardest alloy ({num(v['y_second'])} {unit}{note})")
+        if len(reached_second) > 1:
+            n_next, s_next = reached_second[1]
+            first, after = _subject(plain, s_first), _subject(plain, s_next)
+            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最初に届いたのは {first}だった"
+                     f"（{n_first} 回目。{after}は {n_next} 回目）。",
+                     f"Judged by the median of the {seeds} seeds' best values, {first} reached {alloy} first, "
+                     f"by experiment {n_first} ({after} by experiment {n_next});")
+        else:
+            first = _subject(plain, s_first)
+            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に届いたのは {first}だけだった（{n_first} 回目）。",
+                     f"Judged by the median of the {seeds} seeds' best values, only {first} reached {alloy}, "
+                     f"by experiment {n_first};")
+        second.append(head + L(f"最も硬い {num(v['y_max'])} {unit} はビッカースではなくナノインデンテーションで測った値なので、"
+                               "ここでは比べない。",
+                               f" the hardest value ({num(v['y_max'])} {unit}) was measured by nanoindentation, not "
+                               "Vickers, so it is left out of this comparison."))
+    elif reached:
         n_first, s_first = reached[0]
-        single, check = _pool_max_note(results)
         note = ""
         if single:
             note = L("、記録 1 件で、ビッカースではなくナノインデンテーションで測った値" if check else "、記録 1 件",
@@ -724,7 +768,8 @@ def finding3_parts(results: Results) -> dict | None:
 def readme_bo_finding(results: Results) -> str:
     """Finding 3 of the README summary: a headline with the setting, then three points: the targets found by
     the surrogate ranking, the Al rule and random selection; the target publications and who reached the hardest
-    composition (by the median of the seeds' best values, with a note when it rests on a single record); and
+    composition (by the median of the seeds' best values, with a note when it rests on a single record; the
+    second-highest composition when the hardest value is not a Vickers hardness, CHECK_SOURCES); and
     whether exploration (qLogNEI) added anything. The wording follows the recorded comparisons; every number
     is recorded."""
     parts = finding3_parts(results)

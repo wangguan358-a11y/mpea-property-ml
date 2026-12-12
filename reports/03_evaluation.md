@@ -96,7 +96,7 @@ Reading rules: correlated columns share importance, so families are read first a
 
 - Shuffling a whole family raises the fold MAE for descriptors (+71.5 ± 12.1 HV), element fractions (+50.8 ± 6.87 HV), category fractions (+18.4 ± 6.28 HV) and processing (+7.04 ± 4.86 HV).
 - Of the top single columns, `d_dchi` (↑) and `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST) match the hypothesis library — possible reason (hypothesis): a larger electronegativity difference favours ordered phases and intermetallics; cold work raises dislocation density, and powder routes give fine grains and oxide dispersions.
-- `d_vec` (highest near 6.26) and `x_Ti` (highest near 0.2): non-monotonic, so the library direction is not adopted; `xcat_tm_3d` (↓): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself.
+- `d_vec` (highest near 6.26) and `x_Ti` (highest near 0.2): non-monotonic, so the library direction is not adopted; `xcat_tm_3d` (↓): more likely a marker of the alloy family or of the few laboratories that report it than an effect of the column itself.
 
 Cross-check: the main method is permutation importance with ALE for the direction. SHAP agrees: `d_vec` is first in all 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 1, LightGBM 1).
 
@@ -158,7 +158,7 @@ Cross-check: the main method is permutation importance with ALE for the directio
 
 - Shuffling a whole family raises the fold MAE for element fractions (+28.3 ± 11.2 MPa); for processing and test conditions the increase stays within one SD of zero.
 - No top single column with mean − SD > 0 matches the hypothesis library.
-- `x_Ni` (↓) and `x_Mo` (↑): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself; UTS depends on grain size, annealing temperature and time and precipitation state, none of which are inputs, which is why the model improves on the baseline by only +13.4%.
+- `x_Ni` (↓) and `x_Mo` (↑): more likely a marker of the alloy family or of the few laboratories that report it than an effect of the column itself; UTS depends on grain size, annealing temperature and time and precipitation state, none of which are inputs, which is why the model improves on the baseline by only +13.4%.
 
 Cross-check: the main method is permutation importance with ALE for the direction. SHAP partly agrees: `processing` is first in 2 of 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 1, LightGBM 2).
 
@@ -191,7 +191,7 @@ Cross-check: the main method is permutation importance with ALE for the directio
 
 - Shuffling a whole family raises the fold MAE for descriptors (+3.39 ± 2.28 %), category fractions (+1.51 ± 1.40 %) and element fractions (+1.37 ± 0.96 %); for test conditions and processing the increase stays within one SD of zero.
 - No top single column with mean − SD > 0 matches the hypothesis library.
-- `x_Fe` (non-monotonic, highest near 0.55): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself; elongation is sensitive to defects and specimen geometry and differs between laboratories, one source of the large error.
+- `x_Fe` (non-monotonic, highest near 0.55): more likely a marker of the alloy family or of the few laboratories that report it than an effect of the column itself; elongation is sensitive to defects and specimen geometry and differs between laboratories, one source of the large error.
 
 Cross-check: the main method is permutation importance with ALE for the direction. SHAP ranks `xcat_tm_3d` lower: it is first in none of the 3 tree models (mean |SHAP| rank: RF 3, ExtraTrees 6, LightGBM 5).
 
@@ -224,7 +224,7 @@ Cross-check: the main method is permutation importance with ALE for the directio
 
 - Shuffling a whole family raises the fold MAE for test conditions (+229 ± 59.7 MPa), descriptors (+49.1 ± 16.0 MPa), category fractions (+21.2 ± 16.9 MPa) and processing (+9.24 ± 8.02 MPa); for the reference value base_y the increase stays within one SD of zero.
 - Of the top single columns, `d_homologous_t` (↓), `test_temperature` (↓) and `processing` (CAST > ANNEAL > OTHER > POWDER > WROUGHT) match the hypothesis library — possible reason (hypothesis): a higher homologous temperature helps thermally activated dislocation motion, and above about 0.5–0.6 Tm diffusion, recovery and grain-boundary sliding set in; cold-worked and fine-grained states lose more strength at temperature.
-- `d_dchi` (non-monotonic, highest near 0.34): no entry in the hypothesis library for this task, so no mechanism is proposed (correlated columns may share the importance); `xcat_sp_metal` (↑): more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column itself.
+- `d_dchi` (non-monotonic, highest near 0.34): no entry in the hypothesis library for this task, so no mechanism is proposed (correlated columns may share the importance); `xcat_sp_metal` (↑): more likely a marker of the alloy family or of the few laboratories that report it than an effect of the column itself.
 
 Cross-check: the main method is permutation importance with ALE for the direction. SHAP agrees: `d_homologous_t` is first in all 3 tree models (mean |SHAP| rank: RF 1, ExtraTrees 1, LightGBM 1).
 

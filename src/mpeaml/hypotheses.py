@@ -221,9 +221,8 @@ TASK_NOTES = {
 }
 
 CONFOUNDERS = {   # used instead of a mechanism; "{cols}" is one or more column labels
-    "composition": "{cols}: more likely a marker of the alloy family (high x_Hf, x_Zr or x_Ta, for example, means the "
-                   "Hf-Nb-Ta-Ti-Zr family) or of the few laboratories that report it than an effect of the column "
-                   "itself",
+    "composition": "{cols}: more likely a marker of the alloy family or of the few laboratories that report it than "
+                   "an effect of the column itself",
     "test_type": "{cols}: confounded with the alloy family (refractory alloys are mostly compression-tested)",
     "d_smix": "{cols}: more likely the number of components or the alloy family than strengthening by entropy",
     "other": "{cols}: no entry in the hypothesis library for this task, so no mechanism is proposed (correlated "

@@ -157,8 +157,12 @@ def holdout_limitation(results: Results) -> str:
              "- **Group hold-out:** a random fifth of the composition groups form the test set")
     if cv_only:
         parts = L("、", "; ").join(
-            L(f"`{t.task_id}` ではテスト {b['n_test']} 件の {share(b['largest_share'])} が {b['system']} の 1 グループ",
-              f"in `{t.task_id}` one {b['system']} group fills {share(b['largest_share'])} of its {b['n_test']} test records")
+            L(f"`{t.task_id}` では {b['largest']} 件の記録を持つ {b['system']} の 1 グループがテストセットに入り、"
+              f"{b['n_dev'] + b['n_test']} 件中 {b['n_test']} 件（{share(b['test_share'])}）がテスト（うち "
+              f"{share(b['largest_share'])} がこのグループ）、開発には {b['n_dev']} 件しか残らなかった",
+              f"in `{t.task_id}` the hold-out drew one {b['system']} group of {b['largest']} records into the test set, "
+              f"which then held {b['n_test']} of the {b['n_dev'] + b['n_test']} records ({share(b['test_share'])}; the "
+              f"group fills {share(b['largest_share'])} of them) and left {b['n_dev']} for development")
             for t, b in cv_only)
         names = L("、", ", ").join(f"`{t.task_id}`" for t, _ in cv_only)
         body = L(f"。{parts}なので、{names} は CV だけで読む", f"; {parts}, so {names} is read from CV only")

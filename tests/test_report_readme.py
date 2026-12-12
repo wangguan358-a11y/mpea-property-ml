@@ -273,9 +273,9 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
                       bo=BoResult("hv", record, [], tables))
     text = readme_bo_finding(results)
     head, *points = text.split("\n")
-    assert head == ("- **Finding 3: Ranking candidates with a surrogate model beats random picking; against a one-line "
-                    "metallurgical rule the gain is small.** Retrospective simulation on cast-alloy hardness: 226 "
-                    "literature compositions, the top 12 as targets, 50 experiments, 30 seeds.")
+    assert head == ("- **Finding 3: Ranking candidates with a surrogate model beats random picking; counted by source "
+                    "publication, its lead over a one-line metallurgical rule is small.** Retrospective simulation on "
+                    "cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.")
     assert points == [
         "  - Targets found on average: always testing the GP's highest prediction 9.33, the highest-Al-first rule "
         "6.40, random selection 2.80.",
@@ -294,11 +294,24 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert lines[3].endswith("not a claim that Bayesian optimization pays off.") and "[figure]" not in lines[3]
     with rp.readme_language("ja"):
         ja = readme_bo_finding(results)
-        assert ja.startswith("- **発見 3：") and "9.33 個" in ja and "事後" not in ja and len(ja.split("\n")) == 4
+        assert ja.startswith("- **発見 3：代理モデルで候補を順位づけるとランダムを大きく上回るが、出典文献の数で数えると") and "9.33 個" in ja
+        assert "事後" not in ja and len(ja.split("\n")) == 4
         assert "30 シードの最良値の中央値で見ると、最も硬い合金（1183 HV）に届いたのは Al 優先の規則だけだった（19 回目）。" in ja
-    # the hardest composition rests on a single record that is not a Vickers value: the README says so
+    # the hardest value is not a Vickers hardness: the sentence follows the second-highest composition and says why
     tables["pool"] = pd.DataFrame({"y_oracle": [1183.0, 1084.0, 900.0, 500.0], "n_records": [1, 1, 2, 1],
                                    "dois": ["10.1016/j.jallcom.2018.11.057", "10.x/b", "10.x/c", "10.x/d"]})
+    text = readme_bo_finding(results)
+    assert ("Judged by the median of the 30 seeds' best values, the Al-first rule reached the second-hardest alloy "
+            "(1084 HV, a single record) first, by experiment 19 (GP + qLogNEI by experiment 24); the hardest value "
+            "(1183 HV) was measured by nanoindentation, not Vickers, so it is left out of this comparison.") in text
+    assert "only the Al rule reached the hardest alloy" not in text
+    assert summary_bo_lines(results)[2].endswith("so it is left out of this comparison.")
+    with rp.readme_language("ja"):
+        assert ("30 シードの最良値の中央値で見ると、2 番目に硬い合金（1084 HV、記録 1 件）に最初に届いたのは Al 優先の規則だった"
+                "（19 回目。GP + qLogNEI は 24 回目）。最も硬い 1183 HV はビッカースではなくナノインデンテーションで測った値なので、"
+                "ここでは比べない。") in readme_bo_finding(results)
+    # the second-highest composition is not a Vickers value either: back to the hardest, with the note
+    tables["pool"]["dois"] = ["10.1016/j.jallcom.2018.11.057", "10.1016/j.jallcom.2018.11.057", "10.x/c", "10.x/d"]
     assert "the hardest alloy (1183 HV, a single record, measured by nanoindentation, not Vickers), by experiment 19." \
         in readme_bo_finding(results)
     with rp.readme_language("ja"):

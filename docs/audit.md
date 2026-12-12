@@ -25,6 +25,7 @@ Each rule was committed before the run that produced its results; `git merge-bas
 | 2026-12-06 | Presentation only, see below | yes, all of the above | `3fa109a` (with `0b5fe6a`, `4abf235`, `28b11d3`; merged as `3690dbb`) | `e672d6c` (code `3690dbb`), rerun with the same numbers as `5e08999` (code `c5bdc1d`) |
 | 2026-12-09 | Presentation only, see below | yes, all of the above | `981cb55` | no new numbers |
 | 2026-12-11 | Presentation only, see below | yes, all of the above, the external validation included | `5b4a84d` | no new numbers |
+| 2026-12-12 | Presentation only, see below | yes, all of the above, the external validation included | `70a32f7` | no new numbers |
 
 Rules and reasons of the first three rows: [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05). Settings changes of the simulation are also logged in `bo.change_log` of `configs/default.yaml`, which [05_bo.md](../reports/05_bo.md) lists.
 
@@ -54,6 +55,14 @@ Wording changes after a review of how the repository reads to someone new to it.
 - **Generated text** (`5b4a84d`): the Finding 4 heading says "with the rules committed before the data were read" instead of "registered before the data were read" (the heading is not one of the registered verdict sentences, whose sha256 is unchanged); the Japanese Reading "usable" is 実用可 instead of 使える; the model cards say "beats the floor" instead of "below the floor"; 04_prediction.md adds that tree models do not extrapolate along a test condition outside the development range.
 - **How the generated text was updated:** `report` was not rerun; the strings were changed in the code and replaced by hand at the places where the generator writes them. Notebook 04 keeps the earlier text in its stored output until it is executed again.
 - **Outside the generated blocks:** the In short point on the external validation; the note on `LightGBM untuned`. The other README text of 2026-12-11 and the check of the 1183 HV record are logged under [External validation](#external-validation-registered-before-any-value-was-read).
+
+### 2026-12-12: presentation only
+
+Wording changes after a review of the README against the code. No split, fold, selection rule, hyperparameter, check, threshold, setting, hypothesis or registered verdict sentence changed, no figure was redrawn, and no number changed; every number quoted is in the committed reports.
+
+- **Generated text** (`70a32f7`): Finding 3 no longer says that only the Al rule reached the hardest alloy, because that value (1183 HV) is a nanoindentation hardness: when the pool maximum comes from a source checked as not Vickers, the sentence follows the second-highest composition of the reach table in [05_bo.md](../reports/05_bo.md) (1084 HV, a single record; the Al-first rule by experiment 15, GP + qLogNEI by 24) and says why the maximum is left out. The measurement method of the 1084 HV record has not been checked against its paper, so the README does not call it a Vickers value. The Finding 3 headline says that the small lead over the rule is counted by source publication (in targets the GP found 9.37 against 6.40). The parity caption calls the 1183 HV test point a nanoindentation value; the literature note says its publication ratios come from grouping by publication alone; the composition confounder of 03_evaluation.md no longer names the Hf-Nb-Ta-Ti-Zr family, which it attached to columns of other families. The generator now writes the README text that had been edited by hand inside the generated blocks (the Japanese Finding 3 headline, fold counts and learned-table terms; the group hold-out limitation in both languages, also in summary.md), so a later regeneration keeps it.
+- **How the generated text was updated:** `report` was not rerun; the strings were changed in the code and replaced by hand at the places where the generator writes them (README blocks, summary.md, 03_evaluation.md and the stored output of notebook 03).
+- **Outside the generated blocks** (`a24928e`): the In short point on candidate selection; the grouping behind the 1.5× and 1.4× of the introduction; a note that the coverage verdict of Finding 4 compares Strong (all with Ru) with Partial; figures 3 and 4 embedded with captions; the Author's reading on the simulation; a limitation on the coverage flags of the internal test sets; the Docker production command; in design_decisions.md, the item of version 2.3 used as H3 is the third.
 
 ## External validation (registered before any value was read)
 
