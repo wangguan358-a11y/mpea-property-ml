@@ -50,7 +50,7 @@ Box plots of the outer-fold MAE (models vs the floor) are in `02_model_selection
 
 - Ranking candidates with a surrogate model beats random picking; against a one-line metallurgical rule the gain is small. Retrospective simulation on cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.
 - Targets found on average: always testing the GP's highest prediction 9.37, the highest-Al-first rule 6.40, random selection 2.80.
-- By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19.
+- By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, only the Al rule reached the hardest alloy (1183 HV, a single record, measured by nanoindentation, not Vickers), by experiment 19.
 - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off.
 
 ## External validation (EV1)

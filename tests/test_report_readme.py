@@ -296,13 +296,13 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
         ja = readme_bo_finding(results)
         assert ja.startswith("- **発見 3：") and "9.33 個" in ja and "事後" not in ja and len(ja.split("\n")) == 4
         assert "30 シードの最良値の中央値で見ると、最も硬い合金（1183 HV）に届いたのは Al 優先の規則だけだった（19 回目）。" in ja
-    # the hardest composition rests on a single record whose source is to be checked: the README says so
+    # the hardest composition rests on a single record that is not a Vickers value: the README says so
     tables["pool"] = pd.DataFrame({"y_oracle": [1183.0, 1084.0, 900.0, 500.0], "n_records": [1, 1, 2, 1],
                                    "dois": ["10.1016/j.jallcom.2018.11.057", "10.x/b", "10.x/c", "10.x/d"]})
-    assert "the hardest alloy (1183 HV, a single record still to be checked against its paper), by experiment 19." \
+    assert "the hardest alloy (1183 HV, a single record, measured by nanoindentation, not Vickers), by experiment 19." \
         in readme_bo_finding(results)
     with rp.readme_language("ja"):
-        assert "最も硬い合金（1183 HV、記録 1 件で原文の確認待ち）" in readme_bo_finding(results)
+        assert "最も硬い合金（1183 HV、記録 1 件で、ビッカースではなくナノインデンテーションで測った値）" in readme_bo_finding(results)
     tables["pool"]["dois"] = ["10.x/a", "10.x/b", "10.x/c", "10.x/d"]
     assert "the hardest alloy (1183 HV, a single record), by experiment 19." in readme_bo_finding(results)
     tables["pool"]["n_records"] = [2, 1, 2, 1]

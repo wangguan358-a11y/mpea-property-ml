@@ -155,6 +155,8 @@ python -m mpeaml.report --update-readme
 
 `python -m mpeaml.report --external-only [--update-readme]` writes only the outputs of the external validation: `reports/07_external.md`, `figures/07_external/`, `figures/readme/fig4_external_validation.png`, the External validation section of `reports/summary.md` and the `external_finding` and `external_limitation` blocks of the READMEs; every other report, figure and block stays as committed. `--update-readme` refuses when the validation is registered but has no current result, or when that result was not made from a descendant of the registration commit. After the registration, every change of the `external` block goes into `external.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/07_external.md`. `configs/fast.yaml` disables the step, so CI and the smoke test never download the file; the tests use synthetic files only.
 
+The committed EV1 results were not computed in the Docker image of the main results: the locked model comes from a new `hv` run made on 2026-12-11 outside the image (evaluate run `20261211T002805Z`, Python 3.14.6, recorded in `docs/external_registration.json`), which reproduced the committed CV and test MAE (72.03 and 69.06 HV).
+
 ## Tests and CI
 
 ```bash

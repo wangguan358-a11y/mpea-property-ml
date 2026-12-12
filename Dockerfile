@@ -11,8 +11,8 @@
 # - The image holds no .git. The build argument MPEAML_CODE_COMMIT (the commit hash the image is
 #   built from, with "-dirty" for uncommitted changes) is recorded as code_commit; without it,
 #   code_commit is unrecorded. The README is never updated in the container: the committed
-#   pipeline results were computed in this image, then reported from a git checkout on the host
-#   (docs/development.md).
+#   results of the main pipeline were computed in this image, then reported from a git checkout
+#   on the host; the external validation (EV1) was run outside it (docs/development.md).
 
 FROM python:3.14-slim
 

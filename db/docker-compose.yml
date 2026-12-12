@@ -11,9 +11,10 @@
 # Note: the password goes into DATABASE_URL as it is, so keep to URL-safe characters (letters, digits).
 # Note: the app image (the root Dockerfile, shared with compose.yaml) has no .git: it records the
 #       build argument MPEAML_CODE_COMMIT as code_commit and never updates the README. Its outputs
-#       go to docker-out/, not to the committed reports/ and figures/. The committed results were
-#       computed in the CSV-mode image (compose.yaml) and reported from a git checkout on the host
-#       (docs/development.md); PostgreSQL mode is optional.
+#       go to docker-out/, not to the committed reports/ and figures/. The committed results of the
+#       main pipeline were computed in the CSV-mode image (compose.yaml) and reported from a git
+#       checkout on the host; the external validation (EV1) was run outside it (docs/development.md).
+#       PostgreSQL mode is optional.
 
 name: mpeaml
 
