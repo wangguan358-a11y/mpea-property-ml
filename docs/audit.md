@@ -26,6 +26,7 @@ Each rule was committed before the run that produced its results; `git merge-bas
 | 2026-12-09 | Presentation only, see below | yes, all of the above | `981cb55` | no new numbers |
 | 2026-12-11 | Presentation only, see below | yes, all of the above, the external validation included | `5b4a84d` | no new numbers |
 | 2026-12-12 | Presentation only, see below | yes, all of the above, the external validation included | `70a32f7` | no new numbers |
+| 2026-12-13 | Presentation only, logged in this row alone: both READMEs restructured for reading (English `e329168` by the author; then `92b48ee`, `f1c7488`, `ece33d5` and `61da42a` in pull request #11); generated README wording (table headers and footnote, Figure 2 caption, hold-out limitation) changed in the code and replaced by hand, `report` not rerun; no rule, threshold or registered verdict sentence changed | yes, all of the above, the external validation included | `0882719` | no new numbers |
 
 Rules and reasons of the first three rows: [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05). Settings changes of the simulation are also logged in `bo.change_log` of `configs/default.yaml`, which [05_bo.md](../reports/05_bo.md) lists.
 
