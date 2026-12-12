@@ -25,7 +25,7 @@ My background is in polymer formulation development, where data sets are small, 
 
 ## Findings
 
-- **Finding 1: A new source costs more than composition leakage.** Random folds flatter some properties (CV error ×0.77–1.00 of composition-grouped CV), and alloys from publications the model has not seen are harder still (×1.03–1.60 when grouping by composition and publication, 6 of 6 properties), so a random-split score from the literature can understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
+- **Finding 1: A new source costs more than a new composition.** A random split makes the error look up to 23% smaller than composition-grouped CV (×0.77–1.00); holding out whole publications as well makes it 3–60% larger (×1.03–1.60, all six properties). Random-split scores from the literature can therefore understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
 - **Finding 2: Within this database, hardness and yield strength are usable; tensile properties are not yet.** On unseen compositions both cut the error of the best simple baseline by more than half, and hardness keeps the ranking (Spearman ρ 0.88). Tensile strength and elongation stay indicative: the inputs lack grain size and heat treatment. Per-property numbers and caveats: [Results](#results).
 - **Finding 3: A surrogate model beats random picking; counted by source paper, its lead over a simple rule is small.** Retrospective simulation: find the 12 hardest of 226 cast alloys within 50 experiments. GP ranking found 9.4 on average (30 seeds), a "highest Al first" rule 6.4, random picking 2.8; counted by source paper, 6.2 against the rule's 5.1. Exploration (qLogNEI) added nothing ([Figure 3](#3-retrospective-candidate-selection-finding-3)).
 - **Finding 4: Another laboratory's alloys are much harder.** On 39 new as-cast refractory alloys from one independent laboratory (Detor et al. 2022), the unchanged hardness model's error was 204 HV, 2.8× its CV error (72 HV). It still orders the alloys within the family (Spearman ρ 0.50) but beats copying the nearest known cast alloy by only 11%. Rules committed before the data were opened ([Figure 4](#4-external-validation-finding-4)).
@@ -71,7 +71,7 @@ My background is in polymer formulation development, where data sets are small, 
 _Generated from run `20261207T114830Z` (code `c5bdc1d`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-07; identifiers in [reports/summary.md](reports/summary.md)._
 <!-- results:end -->
 
-`LightGBM untuned`: LightGBM with the fixed settings of `modeling.lgbm_untuned` in `configs/default.yaml`; tuning it with Optuna inside nested CV improved on it by more than 2% for none of the six tasks, so the fixed version was kept ([reports/02_model_selection.md](reports/02_model_selection.md)).
+`LightGBM untuned`: fixed settings (`modeling.lgbm_untuned` in `configs/default.yaml`); tuning with Optuna inside nested CV improved none of the six tasks by more than 2%, so the simpler version was kept ([details](reports/02_model_selection.md)).
 
 ## Figures
 
@@ -93,13 +93,13 @@ Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What 
 
 ![Retrospective candidate selection: targets found and best value so far](figures/readme/fig3_selection_simulation.png)
 
-(a) Top compositions found, mean over the 30 seeds; (b) best value found so far, median over the seeds. The dotted line is the pool maximum, 1183 HV, a nanoindentation value. Numbers: Finding 3 and [reports/05_bo.md](reports/05_bo.md).
+(a) Top compositions found, mean over the 30 seeds; (b) best value found so far, median over the seeds. The dotted line is the pool maximum, 1183 HV, a nanoindentation value. Numbers: [reports/05_bo.md](reports/05_bo.md).
 
 ### 4. External validation (Finding 4)
 
-![External validation: the locked hardness model on one laboratory's refractory alloys](figures/readme/fig4_external_validation.png)
+![External validation: the hardness model on one laboratory's refractory alloys](figures/readme/fig4_external_validation.png)
 
-(a) Predicted vs measured: filled, the 39 new compositions of the main set; hollow, the 42 that contain Ru; cross, the composition already in the development data. (b) MAE on the 39 for the locked model and the three trivial predictions, with 95% bootstrap intervals; dashed, the composition-grouped CV MAE; dotted, the expectation registered in advance. Details: [reports/07_external.md](reports/07_external.md).
+(a) Filled: the 39 new compositions; hollow: the 42 that contain Ru, an element absent from the training data; cross: one composition already in the training data. The predictions stay in a narrow band: they order the alloys but miss the hardest. (b) MAE of the model and three simple baselines on the 39 (95% bootstrap intervals); dashed: composition-grouped CV; dotted: the 107 HV expected from composition-and-publication-grouped CV. Details: [reports/07_external.md](reports/07_external.md).
 
 ## What the models learned
 
