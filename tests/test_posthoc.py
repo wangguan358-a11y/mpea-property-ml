@@ -9,7 +9,8 @@ from mpeaml.config import resolve_config
 from mpeaml.posthoc import scaled_reference
 from mpeaml.reporting import Results, TaskResult, readme_language, reading, task_status_rows
 from mpeaml.reporting import test_balance as split_balance                    # not collected as a test
-from mpeaml.reporting.posthoc import CV_ONLY_ABOVE, MIN_CV_R2, indicative_limitation, reading_text
+from mpeaml.reporting.posthoc import (CV_ONLY_ABOVE, MIN_CV_R2, holdout_limitation, indicative_limitation,
+                                      reading_text)
 
 
 def _dataset(dev_groups, test_groups):
@@ -90,7 +91,7 @@ def test_indicative_limitation_names_both_reasons():
         (en,) = indicative_limitation(results)
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
-    assert en == "- **`both` is indicative only:** only +19.0% better than the strongest control (mean), CV R² 0.29."
+    assert en == "- **`both` is indicative only:** only +19.0% better than the best simple baseline (mean), CV R² 0.29."
     assert ja == "- **`both` は参考扱い：** 最良の単純予測（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
 
 
@@ -101,11 +102,27 @@ def test_indicative_limitation_of_several_tasks_spaces_latin_text():
         (en,) = indicative_limitation(results)
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
-    assert en == ("- **`weak` and `low_r2` are indicative only:** `weak` only +19.0% better than the strongest "
-                  "control (mean); `low_r2` CV R² 0.29.")
+    assert en == ("- **`weak` and `low_r2` are indicative only:** `weak` only +19.0% better than the best simple "
+                  "baseline (mean); `low_r2` CV R² 0.29.")
     assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最良の単純予測（平均値）に対する改善が +19.0% にとどまる。"
                   "`low_r2` は CV の R² が 0.29 と低い。")
 
+
+
+def test_holdout_limitation_describes_the_split_without_a_protocol_version():
+    """The README limitation on the group hold-out describes the split as drawn; the next protocol version is
+    named in docs/audit.md, not in the README (presentation change of 2026-12-13)."""
+    results = _results({"dominant": _task("dominant", test_groups=(5, 2, 2)), "even": _task("even")})
+    with readme_language("en"):
+        en = holdout_limitation(results)
+        plain = holdout_limitation(_results({"even": _task("even")}))
+    with readme_language("ja"):
+        ja = holdout_limitation(results)
+    assert en.startswith("- **Group hold-out:** a random fifth of the composition groups form the test set; in "
+                         "`dominant` the hold-out drew one S5 group of 5 records")
+    assert en.endswith("so `dominant` is read from CV only.") and "protocol" not in en
+    assert plain == "- **Group hold-out:** a random fifth of the composition groups form the test set."
+    assert ja.endswith("`dominant` は CV だけで読む。") and "2.3" not in ja
 
 # ---------------------------------------------------------- scaled reference
 

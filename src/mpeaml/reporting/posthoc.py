@@ -168,9 +168,7 @@ def holdout_limitation(results: Results) -> str:
         body = L(f"。{parts}なので、{names} は CV だけで読む", f"; {parts}, so {names} is read from CV only")
     else:
         body = ""
-    tail = L("（版 2.3 ではこうした分割を探索的な CV にする）。",
-             " (protocol 2.3 turns such splits into exploratory CV).")
-    return head + body + tail
+    return head + body + L("。", ".")
 
 
 def indicative_limitation(results: Results) -> list[str]:
@@ -182,7 +180,8 @@ def indicative_limitation(results: Results) -> list[str]:
             continue
         en = []
         if r["weak"]:
-            en.append(f"only {pct(r['improvement'])} better than the strongest control ({control_name(t, r['strongest'])})")
+            en.append(f"only {pct(r['improvement'])} better than the best simple baseline "
+                      f"({control_name(t, r['strongest'])})")
         if r["low_r2"]:
             en.append(f"CV R² {dec(r['cv_r2'])}")
         weak_ja = f"最良の単純予測（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \

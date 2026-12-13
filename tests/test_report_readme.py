@@ -172,7 +172,7 @@ def test_indicative_limitation_follows_the_reading(monkeypatch):
                                                                            "indicative"]
     (line,) = posthoc.indicative_limitation(results)
     assert line.startswith("- **`a` and `d` are indicative only:**")
-    assert f"`a` only +{threshold - 5:.1f}% better than the strongest control (mean)" in line
+    assert f"`a` only +{threshold - 5:.1f}% better than the best simple baseline (mean)" in line
     assert f"`d` CV R² {posthoc.MIN_CV_R2 - 0.1:.2f}" in line
     assert tasks["a"].evaluation["usable"] is True        # the reading never touches the check
 
