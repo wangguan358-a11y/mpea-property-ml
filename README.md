@@ -158,7 +158,7 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **Mostly an internal test:** the test set comes from the same database, and many test records share a publication with training records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)). Only hardness has an external test (Finding 4).
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
 <!-- joint_limitation:start -->
-- **One model per property:** the predictions for one alloy are not checked against each other; for as-cast Al0.3CoCrFeNi the example gives a yield strength of 184 MPa but a tensile strength of 842 MPa, close to the mean of the training records ([reports/04_prediction.md](reports/04_prediction.md)).
+- **One model per property:** the predictions for one alloy are made separately. On 53 development compositions the errors of yield strength and elongation move in opposite directions (Spearman ρ -0.54): multiplying the two probabilities puts the chance of both reaching their medians at 23.1%; 11.1% did. In 15 of 194 pairs the predicted yield strength is above the predicted tensile strength, which is physically impossible ([reports/08_joint.md](reports/08_joint.md)).
 <!-- joint_limitation:end -->
 - **Coverage flags are warnings, not error bars:** on the internal test sets they did not consistently go with larger errors ([reports/03_evaluation.md](reports/03_evaluation.md)); on the external data they did (Finding 4).
 <!-- limitations:start -->
