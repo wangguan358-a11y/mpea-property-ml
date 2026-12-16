@@ -1,0 +1,118 @@
+# Production run of spec 2.3 on GitHub Actions (never commits or pushes).
+#
+# Starts only when the label `production-run` is added to a pull request that targets `spec-2.3`, so `main`
+# (spec 2.2) needs no workflow file. It checks out the head commit of that pull request (not the merge ref, so
+# the recorded code_commit is a real commit of the branch), refuses unless the 2.3 rule commit is an ancestor,
+# and then follows "Producing the committed results" in docs/development.md: run_all with the production config
+# in the Docker image (external is archived and skipped), report --update-readme on the host, the notebooks and
+# reports/environment.json. It checks that the archived EV1 outputs did not change and uploads everything that
+# the results commit needs as an artifact; that commit is made from the artifact by hand.
+
+name: production
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  RULE_COMMIT: 3fb0dd1                # docs/audit.md, Protocol 2.3: the results must come from a descendant
+
+jobs:
+  production:
+    if: github.event.label.name == 'production-run' && github.event.pull_request.base.ref == 'spec-2.3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check the commit (descendant of the rule commit, spec_version 2.3, clean tree)
+        run: |
+          git merge-base --is-ancestor "$RULE_COMMIT" HEAD
+          grep -q '^SPEC_VERSION = "2.3"' src/mpeaml/__init__.py
+          test -z "$(git status --porcelain)"
+          echo "MPEAML_CODE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build the image (the checked-out commit as MPEAML_CODE_COMMIT)
+        run: docker compose build
+
+      - name: Production run in the image (run_all; external archived)
+        run: |
+          mkdir -p docker-out/{data,runs,models,predictions,reports,figures}
+          docker compose run --rm app python -m mpeaml.run_all
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            pyproject.toml
+
+      - name: Install the exact pins on the host
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+          pip install -e .
+
+      - name: Reports and README on the host
+        run: |
+          cp -r docker-out/data docker-out/runs docker-out/models docker-out/predictions .
+          python -m mpeaml.report --update-readme
+
+      - name: Check that the archived EV1 outputs are unchanged
+        run: |
+          git diff --exit-code --stat -- reports/07_external.md figures/07_external \
+            figures/readme/fig4_external_validation.png docs/external_registration.json
+          python - <<'EOF'
+          import re, subprocess, sys
+          bad = []
+          for name in ("README.md", "README-日本語.md"):
+              before = subprocess.run(["git", "show", f"HEAD:{name}"], capture_output=True, text=True, check=True).stdout
+              after = open(name, encoding="utf-8").read()
+              for block in ("external_finding", "external_limitation"):
+                  pattern = re.compile(rf"<!-- {block}:start -->.*?<!-- {block}:end -->", re.DOTALL)
+                  if pattern.findall(before) != pattern.findall(after):
+                      bad.append(f"{name}: {block}")
+          print("\n".join(bad) or "EV1 README blocks unchanged")
+          sys.exit(1 if bad else 0)
+          EOF
+
+      - name: Notebooks and the environment of the image
+        run: |
+          python -m jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb
+          docker compose run --rm -T app python -m mpeaml.environment \
+            --image-id "$(docker image inspect -f '{{.Id}}' mpeaml:local)" > reports/environment.json
+
+      - name: List the changed files
+        if: always()
+        run: |
+          git status --short | tee changed-files.txt
+          git diff --stat | tail -1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-${{ github.event.pull_request.head.sha }}
+          path: |
+            changed-files.txt
+            README.md
+            README-日本語.md
+            reports/
+            figures/
+            notebooks/
+            runs/
+            !runs/**/*.joblib
+          retention-days: 30

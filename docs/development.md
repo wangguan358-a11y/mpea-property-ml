@@ -108,6 +108,8 @@ Numeric settings live in `configs/default.yaml` (production) and `configs/fast.y
 
 Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 to 5 in one go, except `reports/environment.json`, which records the Docker image of the committed results.
 
+**On GitHub Actions (spec 2.3).** The workflow `.github/workflows/production.yml` does steps 3 to 5 on a GitHub runner. It starts only when the label `production-run` is added to a pull request that targets `spec-2.3`, so `main` needs no workflow file. It checks out the head commit of that pull request, refuses unless the 2.3 rule commit (`3fb0dd1`) is an ancestor, and stops when the archived EV1 outputs change. It never commits: it uploads the README files, `reports/`, `figures/`, `notebooks/`, `runs/` (without model files) and the list of changed files as an artifact, and the results commit is made from that artifact.
+
 ### Environment of the committed results
 
 The committed results (`5e08999`) were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`), run under Docker Desktop on Windows 11 (WSL2) with 16 CPUs; [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit.
