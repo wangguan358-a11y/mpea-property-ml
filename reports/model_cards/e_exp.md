@@ -1,8 +1,8 @@
 # Model card: `e_exp` (Measured Young's modulus)
 
-- spec_version: `2.2` / config: `default` / run_id: `20261207T114830Z`
-- code_commit: `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-07T11:48:30+00:00
+- spec_version: `2.3` / config: `default` / run_id: `20261216T061419Z`
+- code_commit: `f87b529f27f142715851050c5d84bafbeba1e124` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-16T06:14:19+00:00
 
 ## 1. Target property and unit
 
@@ -10,35 +10,35 @@ Measured Young's modulus. Target column `e_exp`, unit GPa. Evaluation scope `int
 
 ## 2. Final model, mode and main parameters
 
-- Model: `ExtraTrees`, mode: `delta`, feature version: `original`
-- Main parameters: `n_estimators=500`, `max_features=1.0`, `min_samples_leaf=1`, `bootstrap=False`
+- Model: `LightGBM`, mode: `delta`, feature version: `original`
+- Main parameters: `n_estimators=300`, `learning_rate=0.05`, `num_leaves=15`, `min_child_samples=5`, `reg_lambda=0.0`, `subsample=0.8`, `colsample_bytree=0.8`
 - Selection status: `model_selected` (floor: Base control)
 
 ## 3. Training records and groups
 
-Final fit on all 45 development records (40 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
+Final fit on all 95 development records (40 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
 
 ## 4. Test and CV scores
 
-- Test (64 records, 10 groups): R² -1.28, MAE 16.24 GPa, RMSE 38.91 GPa
-- CV MAE: 23.2 ± 7.353 GPa (mean ± SD, 25 folds), worst-fold MAE 37.9 GPa (`2-0`)
-- In the distribution of validation-fold MAE, the test MAE is `within_cv_range` (16% of folds at or below the test MAE).
+- Test (14 records, 10 groups): R² 0.602, MAE 31.62 GPa, RMSE 35.22 GPa
+- CV MAE: 29.5 ± 15.61 GPa (mean ± SD, 25 folds), worst-fold MAE 66.29 GPa (`3-2`)
+- In the distribution of validation-fold MAE, the test MAE is `within_cv_range` (68% of folds at or below the test MAE).
 
 ## 5. Improvement over the mean control and the floor
 
-- Test MAE: model 16.24, mean control 51.7, Base control 34.98 (GPa)
-- Improvement over the floor (Base): +53.6% (beats the floor: yes)
+- Test MAE: model 31.62, mean control 53.03, Base control 35.71 (GPa)
+- Improvement over the floor (Base): +11.5% (beats the floor: yes)
 - Test groups better than the floor: 5 / 10
-- Development (CV): +35.2% against the floor of 35.78 GPa; share of folds better than the floor 0.84
+- Development (CV): +26.5% against the floor of 40.11 GPa; share of folds better than the floor 0.84
 
 ## 6. Domain of application
 
-- Main alloy systems (element sets of the development records): Al-Co-Cr-Fe-Ni-Ti (6 records), Co-Cr-Fe-Ni (5 records), Al-Co-Cr-Cu-Fe-Ni-Ti (3 records), Al-Hf-Nb-Ta-Ti-Zr (3 records), Hf-Mo-Nb-Ta-Ti-Zr (3 records), Co-Cr-Ni (3 records) and 19 more systems
+- Main alloy systems (element sets of the development records): Hf-Nb-Ta-Ti-Zr (52 records), Al-Co-Cr-Fe-Ni-Ti (6 records), Al-Cr-Cu-Fe-Ni (4 records), Hf-Mo-Nb-Ta-Ti-Zr (3 records), Al-Hf-Nb-Ta-Ti-Zr (3 records), Al-Co-Cr-Cu-Fe-Mn-Ni-Ti-V (3 records) and 19 more systems
 - Elements in the development records: 18
 - Untestable elements: 1 (Y)
 - Unlearned elements: 0
-- Test temperature range: -268.8 to 25 °C
-- Processing categories: CAST, POWDER, WROUGHT
+- Test temperature range: 20 to 840 °C
+- Processing categories: CAST, OTHER, POWDER, WROUGHT
 - Inputs outside the range get an input-coverage status (In-domain / Partial / Strong extrapolation): a risk indicator, not a confidence level.
 
 ## 7. Main limitations

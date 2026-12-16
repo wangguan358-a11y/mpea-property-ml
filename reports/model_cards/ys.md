@@ -1,8 +1,8 @@
 # Model card: `ys` (0.2% yield strength (compression or tension))
 
-- spec_version: `2.2` / config: `default` / run_id: `20261207T114830Z`
-- code_commit: `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-07T11:48:30+00:00
+- spec_version: `2.3` / config: `default` / run_id: `20261216T061419Z`
+- code_commit: `f87b529f27f142715851050c5d84bafbeba1e124` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-16T06:14:19+00:00
 
 ## 1. Target property and unit
 
@@ -10,32 +10,32 @@
 
 ## 2. Final model, mode and main parameters
 
-- Model: `ExtraTrees`, mode: `direct`, feature version: `original`
+- Model: `ExtraTrees`, mode: `direct`, feature version: `grouped`
 - Main parameters: `n_estimators=500`, `max_features=1.0`, `min_samples_leaf=1`, `bootstrap=False`
 - Selection status: `model_selected` (floor: Mean control)
 
 ## 3. Training records and groups
 
-Final fit on all 841 development records (310 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
+Final fit on all 842 development records (313 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
 
 ## 4. Test and CV scores
 
-- Test (193 records, 78 groups): R² 0.762, MAE 182 MPa, RMSE 247.6 MPa
-- CV MAE: 229.6 ± 30.45 MPa (mean ± SD, 25 folds), worst-fold MAE 296.8 MPa (`4-0`)
-- In the distribution of validation-fold MAE, the test MAE is `within_cv_range` (8% of folds at or below the test MAE).
+- Test (192 records, 75 groups): R² 0.774, MAE 192.4 MPa, RMSE 276.2 MPa
+- CV MAE: 227 ± 28.29 MPa (mean ± SD, 25 folds), worst-fold MAE 298.7 MPa (`4-4`)
+- In the distribution of validation-fold MAE, the test MAE is `better_than_cv` (0% of folds at or below the test MAE).
 
 ## 5. Improvement over the mean control and the floor
 
-- Test MAE: model 182, mean control 414.7 (MPa)
-- Improvement over the floor (Mean): +56.1% (beats the floor: yes)
-- Test groups better than the floor: 70 / 78
-- Development (CV): +52.6% against the floor of 484.1 MPa; share of folds better than the floor 1
+- Test MAE: model 192.4, mean control 472.1 (MPa)
+- Improvement over the floor (Mean): +59.2% (beats the floor: yes)
+- Test groups better than the floor: 65 / 75
+- Development (CV): +51.7% against the floor of 470.3 MPa; share of folds better than the floor 1
 
 ## 6. Domain of application
 
-- Main alloy systems (element sets of the development records): Al-Co-Cr-Fe-Ni (55 records), Co-Cr-Fe-Mn-Ni (45 records), Al-Co-Cr-Cu-Fe-Ni (36 records), Co-Cr-Fe-Mo-Ni (29 records), Hf-Nb-Ta-Ti-Zr (28 records), Al-Co-Cr-Fe-Ni-Ti (23 records) and 125 more systems
+- Main alloy systems (element sets of the development records): Hf-Nb-Ta-Ti-Zr (68 records), Al-Co-Cr-Fe-Ni (43 records), Co-Cr-Fe-Mn-Ni (39 records), Al-Co-Cr-Cu-Fe-Ni (36 records), Co-Cr-Fe-Mo-Ni (34 records), Al-Co-Cr-Fe-Ni-Ti (25 records) and 130 more systems
 - Elements in the development records: 26
-- Untestable elements: 2 (Pd, Sc)
+- Untestable elements: 1 (Sc)
 - Unlearned elements: 0
 - Test temperature range: -268.8 to 1600 °C
 - Processing categories: ANNEAL, CAST, OTHER, POWDER, WROUGHT

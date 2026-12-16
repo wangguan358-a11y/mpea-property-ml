@@ -37,7 +37,7 @@ My background is in polymer formulation development, where data sets are small, 
 <!-- bo_finding:start -->
 - **Finding 3: Ranking candidates with a surrogate model beats random picking; counted by source publication, its lead over a one-line metallurgical rule is small.** Retrospective simulation on cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.
   - Targets found on average: always testing the GP's highest prediction 9.37, the highest-Al-first rule 6.40, random selection 2.80.
-  - By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, the Al-first rule reached the second-hardest alloy (1084 HV, a single record) first, by experiment 15 (GP + qLogNEI by experiment 24); the hardest value (1183 HV) was measured by nanoindentation, not Vickers, so it is left out of this comparison.
+  - By source publication the lead over the Al rule shrinks to 1.0 or less (GP mean 6.13, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, the Al-first rule reached the second-hardest alloy (1084 HV, a single record) first, by experiment 15 (GP + qLogNEI by experiment 24); the hardest value (1183 HV) was measured by nanoindentation, not Vickers, so it is left out of this comparison.
   - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off ([figure](figures/readme/fig3_selection_simulation.png), [details](reports/05_bo.md)).
 <!-- bo_finding:end -->
 <!-- external_finding:start -->
@@ -53,22 +53,22 @@ My background is in polymer formulation development, where data sets are small, 
 ## Results
 
 <!-- results:start -->
-| Property | Task (unit) | Final model | CV MAE ± SD | CV R² | Test MAE | Best simple baseline (MAE) | Gain over baseline (test) | Verdict |
+| Property | Task (unit) | Final model | CV MAE ± SD | CV R² | Test MAE | Best simple baseline (MAE): CV / test | Gain over baseline: CV / test | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| Vickers hardness | `hv` (HV) | Extra Trees | 72.0 ± 14.0 | 0.70 | 69.1 | mean 163 | +57.6% | usable |
-| Yield strength | `ys` (MPa) | Extra Trees | 230 ± 30.5 | 0.69 | 182 | mean 415 | +56.1% | usable |
-| Tensile strength | `uts_t` (MPa) | GP | 223 ± 27.2 | 0.18 | 218 | mean 252 | +13.4% | indicative |
-| Elongation | `elong_t` (%) | LightGBM untuned | 16.8 ± 3.11 | 0.16 | 12.5 | mean 18.7 | +33.1% | indicative |
-| High-temperature yield strength | `ys_ht` (MPa) | Extra Trees (ratio) | 109 ± 19.4 | 0.78 | 136 | scaled room-temperature value 281 | +51.5% | usable* |
-| Young's modulus | `e_exp` (GPa) | Extra Trees (residual) | 23.2 ± 7.35 | 0.45 | — | rule of mixtures 35.8 (CV) | +35.2% (CV) | exploratory, CV only |
+| Vickers hardness | `hv` (HV) | Extra Trees | 78.5 ± 14.0 | 0.67 | 71.6 | mean 164 / mean 154 | +52.0% / +53.5% | usable |
+| Yield strength | `ys` (MPa) | Extra Trees | 227 ± 28.3 | 0.67 | 192 | mean 470 / mean 472 | +51.7% / +59.2% | usable |
+| Tensile strength | `uts_t` (MPa) | Extra Trees | 201 ± 32.3 | 0.13 | 262 | mean 242 / mean 308 | +16.9% / +15.0% | indicative |
+| Elongation | `elong_t` (%) | RF | 16.6 ± 2.88 | 0.03 | 16.0 | mean 20.3 / mean 22.1 | +18.3% / +27.5% | indicative |
+| High-temperature yield strength | `ys_ht` (MPa) | Extra Trees (ratio) | 125 ± 24.2 | 0.74 | 119 | scaled room-temperature value 302 / mean 233 | +58.7% / +49.2% | usable* |
+| Young's modulus | `e_exp` (GPa) | LightGBM untuned (residual) | 29.5 ± 15.6 | -0.31 | 31.6 | rule of mixtures 40.1 / rule of mixtures 35.7 | +26.5% / +11.5% | indicative |
 
-**Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`); the gain is how far the model's MAE falls below it.
+**Final model**: chosen by composition-grouped CV (5 repeats × 5 outer folds); the test set, an internal hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error (the mean; the scaled room-temperature value for `ys_ht`; the rule of mixtures for `e_exp`), chosen separately in CV and on the test set; the gain is how far the model's MAE falls below it.
 
-**Verdict**: CV only if one composition group holds over 40% of the test records; indicative if the gain is below 20% or the CV R² below 0.3; usable otherwise; added after the first results (logged in [docs/audit.md](docs/audit.md)).
+**Verdict** (spec 2.3; both parts fixed before the 2.3 run): the lower of the development and the test reading. Development: usable if the CV gain is at least 20%, indicative if above 0, otherwise not better than a simple baseline († the paired interval of the CV MAE difference holds 0). Test: CV only if one composition group holds over 40% of the test records (the development reading alone), indicative if the test gain is below 20% or the CV R² below 0.3, usable otherwise. Rules and record: [docs/audit.md](docs/audit.md).
 
-\* `ys_ht` needs a measured room-temperature value of the same alloy state. Test MAE below CV MAE (`hv`, `ys`, `uts_t`, `elong_t`): the final model is trained on all development records, and for `ys`, `uts_t`, `elong_t` the test set is easier for the mean too.
+\* `ys_ht` needs a measured room-temperature value of the same alloy state. Test MAE below CV MAE (`hv`, `ys`, `elong_t`, `ys_ht`): the final model is trained on all development records, and for `hv` the test set is easier for the mean too.
 
-_Generated from run `20261207T114830Z` (code `c5bdc1d`, config `default`, [spec_version](docs/development.md#spec_version) `2.2`), 2026-12-07; identifiers in [reports/summary.md](reports/summary.md)._
+_Generated from run `20261216T061419Z` (code `f87b529`, config `default`, [spec_version](docs/development.md#spec_version) `2.3`), 2026-12-16; identifiers in [reports/summary.md](reports/summary.md)._
 <!-- results:end -->
 
 `LightGBM untuned`: fixed settings (`modeling.lgbm_untuned` in `configs/default.yaml`); tuning with Optuna inside nested CV improved none of the six tasks by more than 2%, so the simpler version was kept ([details](reports/02_model_selection.md)).
@@ -86,7 +86,7 @@ CV MAE of each split divided by that of the composition-grouped CV used for sele
 
 ![Predicted vs measured for the 6 final models](figures/readme/fig2_parity.png)
 
-Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 1183 HV test point (predicted 478) is Al1Co1Cr1Ni1 (CAST, a single record, the hardest of the selection pool; measured by nanoindentation, not Vickers).
+Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What stands out: `hv`: the 905 HV test point (predicted 834) is Al1Cr1Fe1Mo1Ni1 (CAST, a single record).
 <!-- figures:end -->
 
 ### 3. Retrospective candidate selection (Finding 3)
@@ -113,15 +113,14 @@ Permutation importance on the 5 development folds (families first) and ALE direc
 
 | Task | Column families, largest first | Top columns and effect (possible reason where the direction is as expected) |
 |---|---|---|
-| `hv` | descriptors > element fractions > category fractions > processing | `d_vec` (peak near 6.26, non-monotonic; library direction not adopted); `d_dchi` (↑): ordered phases and intermetallics; `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST): cold work, fine grains, oxide dispersions |
-| `ys` | test conditions > element fractions > processing | `test_temperature` (↓, no library entry); `test_type` (C > T): marks the refractory BCC family, not the test method; `processing` (POWDER > WROUGHT > OTHER > ANNEAL > CAST): cold work, fine grains, precipitates |
-| `uts_t` | element fractions | `x_Ni` (↓, no library entry) |
-| `elong_t` | descriptors > category fractions > element fractions | `x_Fe` (peak near 0.55, no library entry) |
-| `ys_ht` | test conditions > descriptors > category fractions > processing | `d_homologous_t` (↓), `test_temperature` (↓): thermally activated glide; diffusion above about 0.5 Tm; `processing` (CAST > ANNEAL > OTHER > POWDER > WROUGHT): cold-worked and fine-grained states soften more |
-| `e_exp` | element fractions > processing > the reference value base_y | `processing` (WROUGHT > POWDER > CAST): texture and porosity |
+| `hv` | descriptors > element fractions > category fractions > processing | `d_vec` (peak near 6.15, non-monotonic; library direction not adopted); `d_dchi` (↑): ordered phases and intermetallics; `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST): cold work, fine grains, oxide dispersions |
+| `ys` | test conditions > descriptors > category fractions > processing | `d_homologous_t` (↓), `test_temperature` (↓): thermally activated glide; diffusion above about 0.5 Tm; `test_type` (C > T): marks the refractory BCC family, not the test method |
+| `uts_t` | none clears mean − SD > 0 | `d_smix` (peak near 1.49, no library entry) |
+| `elong_t` | category fractions > descriptors | `xcat_tm_3d` (↑, no library entry) |
+| `ys_ht` | test conditions > descriptors > category fractions | `test_temperature` (↓), `d_homologous_t` (↓): thermally activated glide; diffusion above about 0.5 Tm |
+| `e_exp` | element fractions | `x_Co` (↓, no library entry) |
 
 Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-check and caveats: [reports/03_evaluation.md](reports/03_evaluation.md).
-
 <!-- learned:end -->
 
 For `ys` the hypothesis library has no entry for test temperature (it has one for `ys_ht` only), an omission noticed after the results ([audit](docs/audit.md#next-protocol-version-23-not-applied-to-these-results)).
@@ -144,10 +143,10 @@ Two published models report lower errors with random splits: Berry et al. 2024 f
 <!-- literature:start -->
 | Study | Data | Validation | Reported | This project (composition-grouped CV) |
 |---|---|---|---|---|
-| [Berry et al. 2024](https://doi.org/10.1002/adem.202302064) | Gorsse et al. compilation, 370 alloys (missing hardness converted or set to the mean) | random 5-fold CV | random forest: MAE 66.1 HV, R² 0.74 | `hv`: CV MAE 72.0 ± 14.0 HV, R² 0.70 ± 0.09 |
-| [Giles et al. 2022](https://doi.org/10.1038/s41524-022-00926-0) | Couzinié et al. refractory alloys, 284 compression yield strengths | random 5-fold CV ×1,000, also used to choose descriptors and settings | random forest: MAE 118 MPa, R² 0.895 | `ys`: CV MAE 230 ± 30.5 MPa, R² 0.69 ± 0.06; compression records only: MAE 217 MPa (582 records) |
+| [Berry et al. 2024](https://doi.org/10.1002/adem.202302064) | Gorsse et al. compilation, 370 alloys (missing hardness converted or set to the mean) | random 5-fold CV | random forest: MAE 66.1 HV, R² 0.74 | `hv`: CV MAE 78.5 ± 14.0 HV, R² 0.67 ± 0.08 |
+| [Giles et al. 2022](https://doi.org/10.1038/s41524-022-00926-0) | Couzinié et al. refractory alloys, 284 compression yield strengths | random 5-fold CV ×1,000, also used to choose descriptors and settings | random forest: MAE 118 MPa, R² 0.895 | `ys`: CV MAE 227 ± 28.3 MPa, R² 0.67 ± 0.09; compression records only: MAE 224 MPa (578 records) |
 
-Data, scope and splits differ, so this is context, not a ranking. Here a random split gives `hv` ×1.00, `ys` ×0.79 of the grouped-CV error, so published random-split errors are optimistic for `ys` and close to fair for `hv`; holding out whole publications (grouping by publication alone) gives `hv` ×1.50, `ys` ×1.29.
+Data, scope and splits differ, so this is context, not a ranking. Here a random split gives `hv` ×0.96, `ys` ×0.76 of the grouped-CV error, so published random-split errors are optimistic for `ys` and close to fair for `hv`; holding out whole publications (grouping by publication alone) gives `hv` ×1.37, `ys` ×1.16.
 <!-- literature:end -->
 
 </details>
@@ -158,12 +157,12 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **Mostly an internal test:** the test set comes from the same database, and many test records share a publication with training records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)). Only hardness has an external test (Finding 4).
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
 <!-- joint_limitation:start -->
-- **One model per property:** the predictions for one alloy are made separately. On 53 development compositions the errors of yield strength and elongation move in opposite directions (Spearman ρ -0.54): multiplying the two probabilities puts the chance of both reaching their medians at 23.1%; 11.1% did. In 15 of 194 pairs the predicted yield strength is above the predicted tensile strength, which is physically impossible ([reports/08_joint.md](reports/08_joint.md)).
+- **One model per property:** the predictions for one alloy are made separately. On 67 development compositions the errors of yield strength and elongation move in opposite directions (Spearman ρ -0.61): multiplying the two probabilities puts the chance of both reaching their medians at 27.1%; 13.1% did. In 14 of 220 pairs the predicted yield strength is above the predicted tensile strength, which is physically impossible ([reports/08_joint.md](reports/08_joint.md)).
 <!-- joint_limitation:end -->
 - **Coverage flags are warnings, not error bars:** on the internal test sets they did not consistently go with larger errors ([reports/03_evaluation.md](reports/03_evaluation.md)); on the external data they did (Finding 4).
 <!-- limitations:start -->
-- **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only.
-- **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the best simple baseline (mean), CV R² 0.18; `elong_t` CV R² 0.16.
+- **Shared test list, drawn again:** every task uses one list of test composition groups, one group in five drawn from the record counts alone; alloys holding more than 8% of a task's records stay in development, so the most-studied alloys are not tested and the test scores describe less-studied ones. The list was drawn for spec 2.3 after the 2.2 results had been seen: 169 of its 192 test compositions (counted per task) were development data under 2.2, whose results shaped the rules and the feature hypotheses. The models are retrained, so nothing leaks directly, but it is not a new independent test. Only 14 (`yield_elongation`), 15 (`yield_tensile`) compositions have both properties of a joint pair on the test side, so the joint evaluation rests mainly on its development side. The list separates compositions only, so alloys of one publication can still sit on both sides (Finding 1).
+- **`uts_t`, `elong_t` and `e_exp` are indicative only:** `uts_t`: a CV gain of +16.9% over the best simple baseline (mean), a test gain of +15.0% over the best simple baseline (mean), CV R² 0.13; `elong_t`: a CV gain of +18.3% over the best simple baseline (mean), CV R² 0.03; `e_exp`: a test gain of +11.5% over the best simple baseline (physics baseline), CV R² -0.31.
 <!-- limitations:end -->
 <!-- external_limitation:start -->
 - **External validation, one laboratory:** 82 as-cast refractory alloys and their hardness only, from one laboratory (Detor et al. 2022), so the intervals reflect the sampling of alloys, not the spread between laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not redistributed.

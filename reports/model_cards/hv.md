@@ -1,8 +1,8 @@
 # Model card: `hv` (Vickers hardness (room temperature))
 
-- spec_version: `2.2` / config: `default` / run_id: `20261207T114830Z`
-- code_commit: `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-07T11:48:30+00:00
+- spec_version: `2.3` / config: `default` / run_id: `20261216T061419Z`
+- code_commit: `f87b529f27f142715851050c5d84bafbeba1e124` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-16T06:14:19+00:00
 
 ## 1. Target property and unit
 
@@ -16,27 +16,27 @@ Vickers hardness (room temperature). Target column `hv`, unit HV. Evaluation sco
 
 ## 3. Training records and groups
 
-Final fit on all 289 development records (228 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
+Final fit on all 298 development records (230 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
 
 ## 4. Test and CV scores
 
-- Test (76 records, 58 groups): R² 0.675, MAE 69.06 HV, RMSE 117.1 HV
-- CV MAE: 72.03 ± 13.97 HV (mean ± SD, 25 folds), worst-fold MAE 104.7 HV (`0-3`)
-- In the distribution of validation-fold MAE, the test MAE is `within_cv_range` (56% of folds at or below the test MAE).
+- Test (67 records, 56 groups): R² 0.727, MAE 71.59 HV, RMSE 98.58 HV
+- CV MAE: 78.55 ± 14.04 HV (mean ± SD, 25 folds), worst-fold MAE 110.8 HV (`0-2`)
+- In the distribution of validation-fold MAE, the test MAE is `within_cv_range` (32% of folds at or below the test MAE).
 
 ## 5. Improvement over the mean control and the floor
 
-- Test MAE: model 69.06, mean control 162.7 (HV)
-- Improvement over the floor (Mean): +57.6% (beats the floor: yes)
-- Test groups better than the floor: 46 / 58
-- Development (CV): +55.3% against the floor of 161 HV; share of folds better than the floor 1
+- Test MAE: model 71.59, mean control 154.1 (HV)
+- Improvement over the floor (Mean): +53.5% (beats the floor: yes)
+- Test groups better than the floor: 44 / 56
+- Development (CV): +52.0% against the floor of 163.7 HV; share of folds better than the floor 1
 
 ## 6. Domain of application
 
-- Main alloy systems (element sets of the development records): Al-Co-Cr-Fe-Ni (31 records), Al-Co-Cr-Fe-Mn-Ni (15 records), Al-Co-Cr-Fe-Mo-Ni (12 records), Hf-Nb-Ta-Ti-Zr (10 records), Co-Cr-Fe-Mn-Ni (9 records), Al-Co-Cr-Cu-Fe-Ni-V (9 records) and 90 more systems
-- Elements in the development records: 23
-- Untestable elements: 0
-- Unlearned elements: 2 (Nd, Zn)
+- Main alloy systems (element sets of the development records): Al-Co-Cr-Fe-Ni (25 records), Al-Co-Cr-Fe-Mo-Ni (15 records), Al-Co-Cr-Fe-Mn-Ni (15 records), Al-Co-Cr-Fe-Ni-Ti (10 records), Al-Cr-Cu-Fe-Ni (10 records), Hf-Nb-Ta-Ti-Zr (10 records) and 96 more systems
+- Elements in the development records: 25
+- Untestable elements: 2 (Sc, Y)
+- Unlearned elements: 1 (Nd)
 - Test temperature range: not an input (room temperature only)
 - Processing categories: ANNEAL, CAST, OTHER, POWDER, WROUGHT
 - Inputs outside the range get an input-coverage status (In-domain / Partial / Strong extrapolation): a risk indicator, not a confidence level.

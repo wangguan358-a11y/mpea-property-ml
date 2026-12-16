@@ -1,8 +1,8 @@
 # Model card: `uts_t` (Ultimate tensile strength (tensile tests only))
 
-- spec_version: `2.2` / config: `default` / run_id: `20261207T114830Z`
-- code_commit: `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- Created (UTC): 2026-12-07T11:48:30+00:00
+- spec_version: `2.3` / config: `default` / run_id: `20261216T061419Z`
+- code_commit: `f87b529f27f142715851050c5d84bafbeba1e124` / data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
+- Created (UTC): 2026-12-16T06:14:19+00:00
 
 ## 1. Target property and unit
 
@@ -10,35 +10,35 @@ Ultimate tensile strength (tensile tests only). Target column `uts`, unit MPa. E
 
 ## 2. Final model, mode and main parameters
 
-- Model: `GP`, mode: `direct`, feature version: `original`
-- Main parameters: `nu=2.5`, `ard=False`, `normalize_y=True`, `n_restarts_optimizer=3`, `noise_init=0.1`, `bounds={'constant': [0.001, 1000.0], 'length_scale': [0.01, 1000.0], 'noise': [1e-06, 10.0]}`
+- Model: `ExtraTrees`, mode: `direct`, feature version: `grouped`
+- Main parameters: `n_estimators=500`, `max_features=1.0`, `min_samples_leaf=1`, `bootstrap=False`
 - Selection status: `model_selected` (floor: Mean control)
 
 ## 3. Training records and groups
 
-Final fit on all 249 development records (78 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
+Final fit on all 241 development records (79 groups). Development-side evaluation: group CV with 5 sets × 5 folds.
 
 ## 4. Test and CV scores
 
-- Test (39 records, 20 groups): R² -0.295, MAE 218.4 MPa, RMSE 266.9 MPa
-- CV MAE: 222.9 ± 27.21 MPa (mean ± SD, 25 folds), worst-fold MAE 267.4 MPa (`2-4`)
-- In the distribution of validation-fold MAE, the test MAE is `within_cv_range` (44% of folds at or below the test MAE).
+- Test (47 records, 19 groups): R² 0.0774, MAE 262 MPa, RMSE 360 MPa
+- CV MAE: 201.3 ± 32.33 MPa (mean ± SD, 25 folds), worst-fold MAE 259.5 MPa (`0-4`)
+- In the distribution of validation-fold MAE, the test MAE is `worse_than_cv` (100% of folds at or below the test MAE).
 
 ## 5. Improvement over the mean control and the floor
 
-- Test MAE: model 218.4, mean control 252 (MPa)
-- Improvement over the floor (Mean): +13.4% (beats the floor: yes)
-- Test groups better than the floor: 12 / 20
-- Development (CV): +13.6% against the floor of 257.9 MPa; share of folds better than the floor 0.96
+- Test MAE: model 262, mean control 308.3 (MPa)
+- Improvement over the floor (Mean): +15.0% (beats the floor: yes)
+- Test groups better than the floor: 11 / 19
+- Development (CV): +16.9% against the floor of 242.4 MPa; share of folds better than the floor 0.92
 
 ## 6. Domain of application
 
-- Main alloy systems (element sets of the development records): Co-Cr-Fe-Mo-Ni (33 records), Co-Cr-Fe-Mn-Ni (26 records), Co-Cr-Fe-Ni (19 records), Al-Co-Cr-Fe-Ni-Ti (17 records), Hf-Nb-Ta-Ti-Zr (17 records), Al-Co-Cr-Cu-Fe-Ni (14 records) and 27 more systems
+- Main alloy systems (element sets of the development records): Co-Cr-Fe-Mo-Ni (39 records), Co-Cr-Fe-Mn-Ni (20 records), Hf-Nb-Ta-Ti-Zr (18 records), Al-Co-Cr-Fe-Ni-Ti (17 records), Al-Co-Cr-Fe-Ni (16 records), Al-Co-Cr-Cu-Fe-Ni (14 records) and 30 more systems
 - Elements in the development records: 17
-- Untestable elements: 1 (V)
-- Unlearned elements: 1 (Si)
-- Test temperature range: -268.8 to 900 °C
-- Processing categories: ANNEAL, CAST, WROUGHT
+- Untestable elements: 3 (C, Si, V)
+- Unlearned elements: 0
+- Test temperature range: -196 to 900 °C
+- Processing categories: ANNEAL, CAST, OTHER, WROUGHT
 - Inputs outside the range get an input-coverage status (In-domain / Partial / Strong extrapolation): a risk indicator, not a confidence level.
 
 ## 7. Main limitations
