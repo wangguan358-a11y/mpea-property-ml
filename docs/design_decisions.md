@@ -127,7 +127,7 @@ Written on 2026-12-16 into the code and this file, before the step was run on th
 
 ## Protocol 2.3
 
-Written on 2026-12-16 into the code and this file on the branch `spec-2.3`, before any 2.3 production run and with every 2.2 and EV1 result already seen (what was and was not seen: [audit.md](audit.md#protocol-23-implemented-not-yet-run-in-production)). `spec_version` is `2.3`, so every published number changes when the pipeline is run again. The 2.2 results stay at the tag `spec-2.2` (`ae0d1d9`), and `main` keeps 2.2 until the author merges the branch.
+Written on 2026-12-16 into the code and this file on the branch `spec-2.3`, before any 2.3 production run and with every 2.2 and EV1 result already seen (what was and was not seen: [audit.md](audit.md#protocol-23)). `spec_version` is `2.3`, so every published number changes when the pipeline is run again. The 2.2 results stay at the tag `spec-2.2` (`ae0d1d9`), and `main` keeps 2.2 until the author merges the branch.
 
 | Decision | Why |
 |---|---|

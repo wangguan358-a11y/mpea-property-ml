@@ -108,7 +108,7 @@ Numeric settings live in `configs/default.yaml` (production) and `configs/fast.y
 
 Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 to 5 in one go, except `reports/environment.json`, which records the Docker image of the committed results.
 
-**On GitHub Actions (spec 2.3).** The workflow `.github/workflows/production.yml` does steps 3 to 5 on a GitHub runner. It starts only when the label `production-run` is added to a pull request that targets `spec-2.3`, so `main` needs no workflow file. It checks out the head commit of that pull request, refuses unless the 2.3 rule commit (`3fb0dd1`) is an ancestor, and stops when the archived EV1 outputs change. It never commits: it uploads the README files, `reports/`, `figures/`, `notebooks/`, `runs/` (without model files) and the list of changed files as an artifact, and the results commit is made from that artifact.
+**On GitHub Actions (spec 2.3).** The workflow `.github/workflows/production.yml` does steps 3 to 5 on a GitHub runner. It starts only when the label `production-run` is added to a pull request that targets `spec-2.3`, so `main` needs no workflow file. It checks out the head commit of that pull request, refuses unless the 2.3 rule commit (`3fb0dd1`) is an ancestor, and stops when the archived EV1 outputs change. It never commits: it uploads the README files, `reports/`, `figures/`, `notebooks/`, `runs/` (without model files) and the list of changed files as an artifact, and the results commit is made from that artifact. The first run (Actions run 49725664457, results commit `5ca3cd1`) took 75 minutes, 70 of them in `run_all`.
 
 ### Environment of the committed results
 

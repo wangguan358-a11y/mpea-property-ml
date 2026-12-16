@@ -2,6 +2,8 @@
 
 The README presents the results in one reading per task. This file keeps the record behind that reading: the check written down before testing, every rule or reporting change added after results had been seen, and the commits that show the order. Numbers are not repeated here; they live in the generated reports ([06_posthoc.md](../reports/06_posthoc.md) for the post-hoc analyses, [05_bo.md](../reports/05_bo.md) for the candidate-selection simulation, [summary.md](../reports/summary.md) for both readings side by side).
 
+**Spec 2.2 and 2.3.** The sections from here to the data-quality list record spec 2.2, whose results stay at the tag `spec-2.2`. [Protocol 2.3](#protocol-23) records spec 2.3, whose results are committed on the branch `spec-2.3`.
+
 ## Fixed before testing
 
 - **Protocol:** composition-grouped hold-out (a fifth of the groups), nested composition-grouped CV for selection, the selection rules and the hypothesis library, all in `configs/default.yaml`, `src/mpeaml/` and [design_decisions.md](design_decisions.md) (`spec_version` 2.2).
@@ -90,9 +92,11 @@ The locked `hv` model is tested once, without retraining, on the hardness data o
 
 <a id="next-protocol-version-23-not-applied-to-these-results"></a>
 
-## Protocol 2.3: implemented, not yet run in production
+<a id="protocol-23-implemented-not-yet-run-in-production"></a>
 
-On the branch `spec-2.3`, which starts from `main` at `ae0d1d9` (tag `spec-2.2`). Every result, report, figure and README number in this repository still comes from spec 2.2; they change only when a production run of 2.3 is committed. The rules are in [design_decisions.md](design_decisions.md#protocol-23).
+## Protocol 2.3
+
+On the branch `spec-2.3`, which starts from `main` at `ae0d1d9` (tag `spec-2.2`). The rules were committed in `3fb0dd1` before any 2.3 run; the production run was made from a descendant of that commit, and its outputs were committed unchanged in `5ca3cd1`. The reports, figures, notebooks and generated README blocks on this branch come from that run; the text written by hand in the READMEs still quotes spec 2.2 until it is changed in a commit of its own. The rules are in [design_decisions.md](design_decisions.md#protocol-23).
 
 **The three items announced for 2.3** (the plan as written under 2.2 is kept below):
 
@@ -106,10 +110,13 @@ On the branch `spec-2.3`, which starts from `main` at `ae0d1d9` (tag `spec-2.2`)
 | Not seen | which alloys the new list holds; the score of any task on the new test set with the production config |
 | Checked when implemented (2026-12-16) | `python -m mpeaml.prepare` with the production config: per task the test groups, test records and the largest group's share of the test records, the development groups and records, the test groups that the 2.2 rule had in development, and the compositions of each joint pair on each side all equal appendix F.1 of the merged specification. Only counts were printed. `same_role_in_every_task` passed in all six tasks, and `prepare --tasks hv` wrote a `holdout.csv` with the same sha256. `train` and `evaluate` were not run with the production config |
 | Rule commit | `3fb0dd1`: code, tests, configs and the rules in design_decisions.md, with this section; a production run must be made from a descendant of it (`git merge-base --is-ancestor 3fb0dd1 <results commit>`) |
-| Production run | not yet; it runs only after the author's go-ahead, and the README text written by hand that quotes 2.2 numbers is proposed to the author before it is changed, in a commit of its own |
+| Production run | `f87b529`, a descendant of the rule commit, on GitHub Actions: the workflow `production` (run 49725664457), started by the author on 2026-12-16 by adding the label `production-run` to pull request #14. `run_all` with the production config in the Docker image took 70 minutes on a 4-core runner (evaluate run `20261216T061419Z`, bo `20261216T061759Z`, joint `20261216T063315Z`; external archived and skipped), then `report --update-readme`, the notebooks and `reports/environment.json` on the runner |
+| Results commit | `5ca3cd1`: README files, `reports/`, `figures/` and `notebooks/` copied unchanged from the run's artifact; `git merge-base --is-ancestor 3fb0dd1 5ca3cd1` succeeds |
+| Checked after the run | Records, groups and test counts in [01_data.md](../reports/01_data.md) equal appendix F.1. The archived EV1 outputs are unchanged (checked by the workflow; no diff). The candidate-selection simulation uses the same pool (226 compositions, 12 targets), and every strategy without a GP (random selection, both rules, the Extra Trees surrogate) gives the numbers of 2.2. The GP strategies differ slightly, as between machines before ([development.md](development.md#docker-optional)): the budget means are unchanged (9.37 and 8.43), while targets at 30 experiments (GP mean 5.47 against 5.50, GP + qLogNEI 5.37 against 5.30), the per-seed comparison of the two (18 / 6 / 6 against 19 / 5 / 6), the GP mean's seeds reaching the second-hardest alloy (86.7% against 83.3%), Extra Trees against the GP mean by seed (26 / 2 / 2 against 27 / 1 / 2) and the length scales moved. In the trial of appendix F.3 (`fast.yaml`) `e_exp` did not pass the baseline check; with the production config all six tasks passed it |
+| README text written by hand | still quotes spec 2.2; the new wording is proposed to the author before it is changed, in a commit of its own |
 | EV1 | archived, not run again: the `external` block and `docs/external_registration.json` are unchanged, and its report, figures and two README blocks stay as committed |
 
-The generated note under the split balance table of [06_posthoc.md](../reports/06_posthoc.md) (section 5) no longer promises a hold-out stratified by group size; it describes the shared list. The committed 2.2 report keeps the old sentence until the 2.3 run writes it again.
+The generated note under the split balance table of [06_posthoc.md](../reports/06_posthoc.md) (section 5) no longer promises a hold-out stratified by group size; it describes the shared list. The 2.3 run wrote it in `5ca3cd1`.
 
 ### The plan as written under 2.2
 
