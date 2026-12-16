@@ -89,9 +89,42 @@ def group_summary(group_ids: pd.Series) -> dict:
 @dataclass(frozen=True)
 class Holdout:
     scope: str                     # one of SCOPES
-    method: str | None             # random / time / manual; None without a test set
+    method: str | None             # random / time / manual / shared; None without a test set
     test_groups: tuple[int, ...]
     reason: str
+
+
+@dataclass(frozen=True)
+class SharedHoldout:
+    test_groups: frozenset[int]
+    dev_only: frozenset[int]       # groups that could dominate a task's test set
+    table: pd.DataFrame            # holdout.csv: one row per group
+
+
+def shared_holdout(counts: pd.DataFrame, split_cfg: Mapping) -> SharedHoldout:
+    """One list of test groups for every task, from the record counts alone (protocol 2.3).
+
+    `counts`: eligible records per group (index: group_id) and task (columns, config order).
+    1. A group with more than max_test_group_share * test_size of some task's records stays in development.
+    2. The other groups are sorted by the tasks they have (rarest task first), then by their largest share of
+       any task's records (descending), then by group_id.
+    3. Every run of 1 / test_size consecutive groups gives one test group. In an incomplete last run the draw
+       may fall outside the run, so every group has the same chance.
+    """
+    counts = counts.sort_index()
+    counts.index = counts.index.astype("int64").rename("group_id")
+    size = round(1 / split_cfg["test_size"])
+    share = (counts / counts.sum()).max(axis=1)
+    dev_only = share > split_cfg["max_test_group_share"] * split_cfg["test_size"]
+    has = counts > 0
+    rarest_first = has.sum().sort_values(kind="stable").index
+    keys = (~has[rarest_first]).assign(share=-share, tie=counts.index)
+    order = keys.loc[~dev_only].sort_values(list(keys.columns), kind="stable").index.to_numpy()
+    draws = np.random.default_rng(split_cfg["random_state"]).integers(size, size=math.ceil(len(order) / size))
+    test = {int(order[i * size + d]) for i, d in enumerate(draws) if i * size + d < len(order)}
+    role = pd.Series("dev", index=counts.index).mask(counts.index.isin(test), "test")
+    table = counts.add_prefix("n_").assign(role=role, dev_only=dev_only, largest_share=share)
+    return SharedHoldout(frozenset(test), frozenset(int(g) for g in counts.index[dev_only]), table.reset_index())
 
 
 def _n_test(test_size: float, n_groups: int) -> int:
@@ -99,17 +132,50 @@ def _n_test(test_size: float, n_groups: int) -> int:
     return math.ceil(test_size * n_groups)
 
 
-def holdout_split(frame: pd.DataFrame, split_cfg: Mapping) -> Holdout:
+def _shared_task_holdout(frame: pd.DataFrame, groups: list[int], shared: SharedHoldout, split_cfg: Mapping) -> Holdout:
+    """The task's part of the shared list (its eligible groups on the list), or exploratory CV when there is
+    no test group, fewer than MIN_DEV_GROUPS development groups remain, the test records outnumber the
+    development records or one group holds more than split.max_test_group_share of the test records."""
+    test = sorted(set(groups) & shared.test_groups)
+    n_dev = len(groups) - len(test)
+    fallback = "; group CV on all groups"
+    if not test:
+        return Holdout("exploratory_cv", None, (), "no group of the shared test list is eligible in this task" + fallback)
+    if n_dev < MIN_DEV_GROUPS:
+        return Holdout("exploratory_cv", None, (),
+                       f"the shared test list leaves {n_dev} development group(s) (< {MIN_DEV_GROUPS})" + fallback)
+    in_test = frame["group_id"].isin(test)
+    n_test, n_dev_records = int(in_test.sum()), int((~in_test).sum())
+    if n_test > n_dev_records:
+        return Holdout("exploratory_cv", None, (),
+                       f"the shared test list gives {n_test} test records, more than the {n_dev_records} development "
+                       "records" + fallback)
+    largest = int(frame.loc[in_test].groupby("group_id").size().max())
+    limit = split_cfg["max_test_group_share"]
+    if largest / n_test > limit:
+        return Holdout("exploratory_cv", None, (),
+                       f"one group holds {largest} of the {n_test} test records (more than {limit:.0%})" + fallback)
+    return Holdout("internal_holdout", "shared", tuple(test), "shared test list")
+
+
+def holdout_split(frame: pd.DataFrame, split_cfg: Mapping, shared: SharedHoldout | None = None) -> Holdout:
     """Test groups of one task.
 
     `frame` holds the task's eligible records with record_id and group_id (plus
-    split.date_col for a time hold-out). Manual test_group_ids are checked and never
-    replaced by another choice.
+    split.date_col for a time hold-out). With split.holdout "shared" the test groups are the task's
+    groups on the shared list (`shared`, from shared_holdout over every configured task); otherwise
+    ("per_task", the rule of protocol 2.2) one draw per task. Manual test_group_ids are checked and
+    never replaced by another choice.
     """
     groups = sorted(int(g) for g in frame["group_id"].unique())
     n = len(groups)
     if n < MIN_GROUPS:
         return Holdout("not_ready", None, (), f"{n} eligible group(s); at least {MIN_GROUPS} are needed")
+
+    if split_cfg.get("holdout", "per_task") == "shared":
+        if shared is None:
+            raise ValueError("split.holdout is 'shared': pass the shared hold-out of every configured task")
+        return _shared_task_holdout(frame, groups, shared, split_cfg)
 
     manual = [int(g) for g in split_cfg["test_group_ids"]]
     if manual:
@@ -327,17 +393,39 @@ def _row(check: str, method: str, status: str, detail: dict | None = None) -> di
     return {"check": check, "method": method, "status": status, "detail": detail}
 
 
+def same_role_check(dataset: pd.DataFrame, shared_roles: pd.Series | None) -> dict:
+    """same_role_in_every_task: with a shared hold-out, a task that has a test set gives each of its groups
+    the role of holdout.csv, so a group has one role in every task with a test set. Raises LeakageError."""
+    check = "same_role_in_every_task"
+    if shared_roles is None:
+        return _row(check, "assert", "not_applicable", {"reason": "split.holdout is not shared"})
+    if not dataset["role"].eq("test").any():
+        return _row(check, "assert", "not_applicable", {"reason": "no test set in this task"})
+    roles = dataset[["group_id", "role"]].drop_duplicates()
+    if roles["group_id"].duplicated().any():
+        _fail("a group has records with different roles in one task")
+    listed = roles["group_id"].map(shared_roles)
+    differ = roles.loc[listed.isna() | listed.ne(roles["role"]), "group_id"].tolist()
+    if differ:
+        _fail(f"groups whose role differs from holdout.csv: {differ[:10]}")
+    return _row(check, "assert", "passed", {"n_groups": int(len(roles)),
+                                             "n_test_groups": int(roles["role"].eq("test").sum())})
+
+
 def leakage_checks(
     dataset: pd.DataFrame,
     folds: pd.DataFrame,
     group_keys: Sequence[str],
     reference_pairs: pd.DataFrame | None = None,
     record_groups: pd.Series | None = None,
+    shared_roles: pd.Series | None = None,
 ) -> list[dict]:
     """Leakage check table. Asserted rows raise LeakageError; the others report.
 
     `dataset` needs record_id, group_id, role, cv_fold, doi, system_key and the group keys.
     `reference_pairs` (ys_ht) is checked with `record_groups` (record_id -> group_id of all records).
+    `shared_roles` (group_id -> 'dev' / 'test', the role column of holdout.csv) is given with a shared
+    hold-out: a task with a test set must give every group the role of the list.
     """
     ready = dataset["role"].notna().any()
     rows = []
@@ -367,6 +455,8 @@ def leakage_checks(
         if target.isna().any() or reference.isna().any() or (target != reference).any():
             _fail("a ys_ht target and its reference record are in different groups")
         rows.append(_row("reference_same_group", "assert", "passed", {"n_pairs": int(len(reference_pairs))}))
+
+    rows.append(same_role_check(dataset, shared_roles))
 
     dev = dataset.loc[dataset["role"].eq("dev")]
     test = dataset.loc[dataset["role"].eq("test")]

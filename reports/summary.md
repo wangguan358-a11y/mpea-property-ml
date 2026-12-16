@@ -1,29 +1,42 @@
 # Summary
 
-- [spec_version](../docs/development.md#spec_version): `2.2`
+- [spec_version](../docs/development.md#spec_version): `2.3`
 - Config: `default`
-- code_commit (code that made the results): `c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0`
+- code_commit (code that made the results): `f87b529f27f142715851050c5d84bafbeba1e124`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (evaluate): `20261207T114830Z`
-- Results created (UTC): 2026-12-07T11:48:30+00:00
-- Report created (UTC): 2026-12-09T13:18:32+00:00 (code_commit `981cb55b1fa2a7e46d9a568b38d119161c7f963a`)
+- run_id (evaluate): `20261216T061419Z`
+- Results created (UTC): 2026-12-16T06:14:19+00:00
+- Report created (UTC): 2026-12-16T06:34:31+00:00 (code_commit `f87b529f27f142715851050c5d84bafbeba1e124`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 ## All steps at a glance
 
 | task_id | evaluation_scope | records / groups | selected scheme | CV MAE ± SD | CV R² ± SD | CV improvement vs baseline | test MAE | test R² | baseline (test MAE) | test improvement vs baseline | CV Spearman ρ | test Spearman ρ | beats baseline (check fixed before testing) | Reading (post-hoc) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `hv` | `internal_holdout` | 365 / 286 | Extra Trees (direct, engineered) | 72.0 ± 14.0 | 0.70 ± 0.09 | +55.3% | 69.1 | 0.67 | Mean 163 | +57.6% | 0.86 ± 0.06 | 0.88 | yes | usable |
-| `ys` | `internal_holdout` | 1034 / 388 | Extra Trees (direct, original) | 230 ± 30.5 | 0.69 ± 0.06 | +52.6% | 182 | 0.76 | Mean 415 | +56.1% | 0.84 ± 0.04 | 0.87 | yes | usable |
-| `uts_t` | `internal_holdout` | 288 / 98 | GP (direct, original) | 223 ± 27.2 | 0.18 ± 0.15 | +13.6% | 218 | -0.29 | Mean 252 | +13.4% | 0.44 ± 0.15 | 0.38 | yes | indicative |
-| `elong_t` | `internal_holdout` | 284 / 83 | LightGBM untuned (direct, engineered) | 16.8 ± 3.11 | 0.16 ± 0.24 | +21.1% | 12.5 | 0.13 | Mean 18.7 | +33.1% | 0.56 ± 0.23 | 0.58 | yes | indicative |
-| `ys_ht` | `internal_holdout` | 285 / 83 | Extra Trees (ratio, grouped) | 109 ± 19.4 | 0.78 ± 0.09 | +85.7% | 136 | 0.70 | Base 690 | +80.3% | 0.89 ± 0.06 | 0.88 | yes | usable |
-| `e_exp` | `internal_holdout` | 109 / 50 | Extra Trees (delta, original) | 23.2 ± 7.35 | 0.45 ± 0.43 | +35.2% | 16.2 | -1.28 | Base 35.0 | +53.6% | 0.73 ± 0.17 | -0.05 | yes | CV only |
+| `hv` | `internal_holdout` | 365 / 286 | Extra Trees (direct, engineered) | 78.5 ± 14.0 | 0.67 ± 0.08 | +52.0% | 71.6 | 0.73 | Mean 154 | +53.5% | 0.85 ± 0.01 | 0.87 | yes | usable |
+| `ys` | `internal_holdout` | 1034 / 388 | Extra Trees (direct, grouped) | 227 ± 28.3 | 0.67 ± 0.09 | +51.7% | 192 | 0.77 | Mean 472 | +59.2% | 0.83 ± 0.04 | 0.87 | yes | usable |
+| `uts_t` | `internal_holdout` | 288 / 98 | Extra Trees (direct, grouped) | 201 ± 32.3 | 0.13 ± 0.28 | +16.9% | 262 | 0.08 | Mean 308 | +15.0% | 0.46 ± 0.27 | 0.44 | yes | indicative |
+| `elong_t` | `internal_holdout` | 284 / 83 | RF (direct, engineered) | 16.6 ± 2.88 | 0.03 ± 0.62 | +18.3% | 16.0 | 0.33 | Mean 22.1 | +27.5% | 0.34 ± 0.27 | 0.69 | yes | indicative |
+| `ys_ht` | `internal_holdout` | 285 / 83 | Extra Trees (ratio, grouped) | 125 ± 24.2 | 0.74 ± 0.10 | +83.3% | 119 | 0.72 | Base 757 | +84.3% | 0.88 ± 0.03 | 0.87 | yes | usable |
+| `e_exp` | `internal_holdout` | 109 / 50 | LightGBM untuned (delta, original) | 29.5 ± 15.6 | -0.31 ± 0.96 | +26.5% | 31.6 | 0.60 | Base 35.7 | +11.5% | 0.13 ± 0.36 | 0.74 | yes | indicative |
 
 _Records / groups: eligible records and their validation groups. Baseline: the floor control of selection (mean, or the reference value where the task has one); the README's strongest control can be stronger (`reports/06_posthoc.md`). Spearman ρ: descriptive, added after the first results (`reports/03_evaluation.md`). Units differ by task and are never averaged across tasks._
 
-- Test R² is negative for `uts_t` (-0.29), `e_exp` (-1.28): the squared error exceeds the spread of those test values, although the MAE beats the baseline.
-- Test MAE is below CV MAE for `hv`, `ys`, `uts_t`, `elong_t`: the final model is trained on all development records (each CV fit sees 4/5 of them), and for `ys`, `uts_t`, `elong_t` the test set is easier for the baseline too.
+- Test MAE is below CV MAE for `hv`, `ys`, `elong_t`, `ys_ht`: the final model is trained on all development records (each CV fit sees 4/5 of them), and for `hv` the test set is easier for the baseline too.
+
+## Verdict (spec 2.3)
+
+- Development verdict (fixed before the 2.3 run; `train`, before the test set is opened): the gain of the selected scheme's CV MAE over the strongest control in CV (the smallest CV MAE among the mean control, the base control and, for tasks with a room-temperature reference, the scaled reference, all on the selection partitions): at least 20% → usable, above 0 → indicative, otherwise → not better than a simple baseline. Paired interval: the per-record MAE difference (strongest control − model, averaged over the partitions), 2000 resamples of compositions, seed 42; when it holds 0 the verdict carries “the difference is not distinguishable from zero”.
+- Test-side Reading: the rule of `reports/06_posthoc.md` (added after the 2.2 results, fixed before the 2.3 run). README Verdict: the lower of the two; with no test reading (CV only), the development verdict.
+
+| task_id | strongest control (CV MAE) | CV MAE | CV gain | MAE difference, 95% paired interval | development verdict | test-side Reading | Verdict (README) |
+|---|---|---|---|---|---|---|---|
+| `hv` | mean 164 | 78.5 | +52.0% | 85.0 [69.7, 102] | usable | usable | usable |
+| `ys` | mean 470 | 227 | +51.7% | 243 [209, 281] | usable | usable | usable |
+| `uts_t` | mean 242 | 201 | +16.9% | 41.2 [17.5, 67.9] | indicative | indicative | indicative |
+| `elong_t` | mean 20.3 | 16.6 | +18.3% | 3.65 [1.29, 6.30] | indicative | indicative | indicative |
+| `ys_ht` | scaled reference 302 | 125 | +58.7% | 178 [139, 218] | usable | usable | usable |
+| `e_exp` | physics baseline 40.1 | 29.5 | +26.5% | 12.7 [2.89, 18.9] | usable | indicative | indicative |
 
 ## README figures
 
@@ -38,45 +51,37 @@ Box plots of the outer-fold MAE (models vs the floor) are in `02_model_selection
 
 ## Conclusions and limitations
 
-- 5 tasks read on the test set (`hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`), 1 exploratory (CV only: `e_exp`).
-- A model more than 2% better than the floor was selected for 6/6 tasks (`hv` Extra Trees (direct, engineered), CV MAE 72.0 HV against 161 for the Mean control, +55.3%, `ys` Extra Trees (direct, original), CV MAE 230 MPa against 484 for the Mean control, +52.6%, `uts_t` GP (direct, original), CV MAE 223 MPa against 258 for the Mean control, +13.6%, `elong_t` LightGBM untuned (direct, engineered), CV MAE 16.8 % against 21.3 for the Mean control, +21.1%, `ys_ht` Extra Trees (ratio, grouped), CV MAE 109 MPa against 766 for the Base control, +85.7%, `e_exp` Extra Trees (delta, original), CV MAE 23.2 GPa against 35.8 for the Base control, +35.2%). The selected scheme of `e_exp` reached a CV MAE of 23.2 GPa, better than the rule of mixtures (Base control) at 35.8 GPa. The selected scheme of `ys_ht` reached a CV MAE of 109 MPa, better than the Base control that uses the room-temperature value as it is at 766 MPa.
-- Effect of the split method (README figure 1): The CV MAE of random KFold (the counterexample) was 0.77–1.00× that of composition-grouped CV (`ys_ht` 0.77, `ys` 0.79, `uts_t` 0.83, `elong_t` 0.88, `e_exp` 1.00, `hv` 1.00). The further below 1, the more an ungrouped split flatters the score; how much depends on the task, and for some it is close to 1. The clearer finding is that alloys from publications the model has not seen are harder to predict: grouping by publication (doi) gives 0.97–1.52× (above 1 for 5/6 tasks); the strict version grouping by composition and publication (comp_key+doi) gives 1.03–1.60× (above 1 for 6/6 tasks). This is an approximation with the final parameters fixed and is not used for selection.
-- Beat the baseline (check fixed before testing): 6/6: `hv` Extra Trees (direct, engineered), `ys` Extra Trees (direct, original), `uts_t` GP (direct, original), `elong_t` LightGBM untuned (direct, engineered), `ys_ht` Extra Trees (ratio, grouped), `e_exp` Extra Trees (delta, original).
-- **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the best simple baseline (mean), CV R² 0.18; `elong_t` CV R² 0.16.
-- **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only.
+- 6 tasks read on the test set (`hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`).
+- A model more than 2% better than the floor was selected for 6/6 tasks (`hv` Extra Trees (direct, engineered), CV MAE 78.5 HV against 164 for the Mean control, +52.0%, `ys` Extra Trees (direct, grouped), CV MAE 227 MPa against 470 for the Mean control, +51.7%, `uts_t` Extra Trees (direct, grouped), CV MAE 201 MPa against 242 for the Mean control, +16.9%, `elong_t` RF (direct, engineered), CV MAE 16.6 % against 20.3 for the Mean control, +18.3%, `ys_ht` Extra Trees (ratio, grouped), CV MAE 125 MPa against 748 for the Base control, +83.3%, `e_exp` LightGBM untuned (delta, original), CV MAE 29.5 GPa against 40.1 for the Base control, +26.5%). The selected scheme of `e_exp` reached a CV MAE of 29.5 GPa, better than the rule of mixtures (Base control) at 40.1 GPa. The selected scheme of `ys_ht` reached a CV MAE of 125 MPa, better than the Base control that uses the room-temperature value as it is at 748 MPa.
+- Effect of the split method (README figure 1): The CV MAE of random KFold (the counterexample) was 0.34–0.96× that of composition-grouped CV (`e_exp` 0.34, `uts_t` 0.75, `ys` 0.76, `elong_t` 0.81, `ys_ht` 0.86, `hv` 0.96). The further below 1, the more an ungrouped split flatters the score; how much depends on the task, and for some it is close to 1. The clearer finding is that alloys from publications the model has not seen are harder to predict: grouping by publication (doi) gives 1.02–1.37× (above 1 for 6/6 tasks); the strict version grouping by composition and publication (comp_key+doi) gives 1.11–1.45× (above 1 for 6/6 tasks). This is an approximation with the final parameters fixed and is not used for selection.
+- Beat the baseline (check fixed before testing): 6/6: `hv` Extra Trees (direct, engineered), `ys` Extra Trees (direct, grouped), `uts_t` Extra Trees (direct, grouped), `elong_t` RF (direct, engineered), `ys_ht` Extra Trees (ratio, grouped), `e_exp` LightGBM untuned (delta, original).
+- **`uts_t`, `elong_t` and `e_exp` are indicative only:** `uts_t`: a CV gain of +16.9% over the best simple baseline (mean), a test gain of +15.0% over the best simple baseline (mean), CV R² 0.13; `elong_t`: a CV gain of +18.3% over the best simple baseline (mean), CV R² 0.03; `e_exp`: a test gain of +11.5% over the best simple baseline (rule of mixtures), CV R² -0.31.
 - Limits: the data are compiled from the literature, with systematic differences between publications and a bias in alloy families (mainly 3d transition-metal and refractory systems). The test set is an internal hold-out from the same data, not prospective validation. Development-side CV scores are not independent test scores.
 
 ## Candidate-selection simulation (retrospective)
 
 - Ranking candidates with a surrogate model beats random picking; counted by source publication, its lead over a one-line metallurgical rule is small. Retrospective simulation on cast-alloy hardness: 226 literature compositions, the top 12 as targets, 50 experiments, 30 seeds.
 - Targets found on average: always testing the GP's highest prediction 9.37, the highest-Al-first rule 6.40, random selection 2.80.
-- By source publication the lead over the Al rule shrinks to 1.1 or less (GP mean 6.17, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, the Al-first rule reached the second-hardest alloy (1084 HV, a single record) first, by experiment 15 (GP + qLogNEI by experiment 24); the hardest value (1183 HV) was measured by nanoindentation, not Vickers, so it is left out of this comparison.
+- By source publication the lead over the Al rule shrinks to 1.0 or less (GP mean 6.13, Al-first rule 5.10, of 8). Judged by the median of the 30 seeds' best values, the Al-first rule reached the second-hardest alloy (1084 HV, a single record) first, by experiment 15 (GP + qLogNEI by experiment 24); the hardest value (1183 HV) was measured by nanoindentation, not Vickers, so it is left out of this comparison.
 - qLogNEI's exploration added nothing over the plain ranking (8.43 targets), so this supports a small closed-loop test, not a claim that Bayesian optimization pays off.
 
 ## External validation (EV1)
 
-- Locked `hv` model on 39 compositions of one laboratory (main set P): MAE 204 HV (95% interval 152–258) against composition-grouped CV 72.0 HV (H1 `larger`) and the registered expectation 107 HV (H2 `above`).
-- Strongest trivial prediction: nearest alloy (gain +11.3%, 95% interval +3.8% to +19.7%), H3 `indicative`; H4 `ranks` (ρ 0.50); H5 `tracks_error`.
-- One laboratory, one alloy family, one property; 0 change(s) logged after registration. Details: `reports/07_external.md`.
+- Archived: EV1 tested the locked `hv` model of spec_version 2.2; it is not run again under the current protocol, because the external values have been seen ([07_external.md](07_external.md), kept as committed; [docs/design_decisions.md](../docs/design_decisions.md#protocol-23)).
 
-_This section: external run `20261211T010214Z` (code `bce2adeda834`), created 2026-12-11T01:02:14+00:00._
-
-| protocol | registration (sha256) | run_id (external) | locked model run_id | external file (sha256) |
-|---|---|---|---|---|
-| `ev1` | `52dc212525606f5b` | `20261211T010214Z` | `20261211T002805Z` | `a9f2b7aaf4b73055` |
 
 ## Joint evaluation (descriptive)
 
-- `yield_elongation` (ys & elong_t), 53 development compositions: residual ρ -0.54 [-0.68, -0.33]; both reached the medians 11.1%, product 23.1%, paired 17.3%; rank agreement 0.99.
-- `yield_tensile` (ys & uts_t), 57 development compositions: residual ρ 0.66 [0.48, 0.80]; both reached the medians 40.7%, product 31.9%, paired 40.3%; rank agreement 0.98; predicted ys > uts_t in 15 of 194.
+- `yield_elongation` (ys & elong_t), 67 development compositions: residual ρ -0.61 [-0.74, -0.39]; both reached the medians 13.1%, product 27.1%, paired 20.0%; rank agreement 0.96.
+- `yield_tensile` (ys & uts_t), 68 development compositions: residual ρ 0.72 [0.57, 0.83]; both reached the medians 42.3%, product 33.1%, paired 41.5%; rank agreement 1.00; predicted ys > uts_t in 14 of 220.
 - Descriptive only; nothing here selects or changes a model. Details: `reports/08_joint.md`.
 
-_This section: joint run `20261216T023058Z` from evaluate run `20261216T022451Z` (code `3e204d844db2`), created 2026-12-16T02:30:58+00:00._
+_This section: joint run `20261216T063315Z` from evaluate run `20261216T061419Z` (code `f87b529f27f1`), created 2026-12-16T06:33:15+00:00._
 
 
 ## Next steps
 
-- Details of each step: `reports/01_data.md`, `reports/02_model_selection.md`, `reports/03_evaluation.md`, `reports/04_prediction.md`, `reports/05_bo.md`, `reports/06_posthoc.md`.
+- Details of each step: `reports/01_data.md`, `reports/02_model_selection.md`, `reports/03_evaluation.md`, `reports/04_prediction.md`, `reports/05_bo.md`, `reports/06_posthoc.md`, `reports/07_external.md`, `reports/08_joint.md`.
 - The display notebooks (`notebooks/`) read the same results and show figures with explanations.
 
 ## Identifiers for checking
@@ -85,12 +90,12 @@ Each display notebook first checks this table against the files in `runs/` (`tas
 
 | task_id | task_fingerprint | run_id | config |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261207T114830Z` | `default` |
-| `ys` | `2d4e2a41dc62f62b05cd3ae00ea7e50e759a11aec1305a966ac0c8aa2735f1d1` | `20261207T114830Z` | `default` |
-| `uts_t` | `18087cd9b0d6ddf6ea892c282864920830977d464b54eada93f026b4b86e48e3` | `20261207T114830Z` | `default` |
-| `elong_t` | `516a90aeb3716b0b91140fb927323ad519f0c9bf0cf2bc9c85f92ce1258edcb1` | `20261207T114830Z` | `default` |
-| `ys_ht` | `81fa187b98be081c9120368db9182b7033cfa5826f6bae3d258c47dad5fbc61a` | `20261207T114830Z` | `default` |
-| `e_exp` | `4579842fe7702931d27ec6658892772f77e2b1c55070c7ac0856ca8f9753a395` | `20261207T114830Z` | `default` |
+| `hv` | `304b902cb9bc279556a7580892ae2f147abda932570502cca7e63fa21435f570` | `20261216T061419Z` | `default` |
+| `ys` | `1c5ce62f251cf0482e3eeb1a55795c11417a13dc77ddd225575a808d72fc9b51` | `20261216T061419Z` | `default` |
+| `uts_t` | `bf5861d0c9c46df34be06270b4515d6ebc37f4884cc65d21060465b1038150bc` | `20261216T061419Z` | `default` |
+| `elong_t` | `d5f84c4912ace30260cad16671bfe355531c37d137ea0c756154516eacb84d0f` | `20261216T061419Z` | `default` |
+| `ys_ht` | `5c003d20caa48ab2be50a83160f7c18795b86e328ece362604a7433bb53b6662` | `20261216T061419Z` | `default` |
+| `e_exp` | `3cabd3ad1d483a63023952c675cd22d889a4cae3267a9c02373a7156a57906a9` | `20261216T061419Z` | `default` |
 
 ## Identifiers for checking (BO)
 
@@ -98,6 +103,6 @@ Notebook 05 first checks this table against `run_id` and `task_fingerprint` of `
 
 | task_id | task_fingerprint | run_id (bo) | status |
 |---|---|---|---|
-| `hv` | `6b476f555c5420920478e1c6c429a3b5b7ebefb235eeca946d53eecdfec3ff99` | `20261207T115336Z` | `completed` |
+| `hv` | `304b902cb9bc279556a7580892ae2f147abda932570502cca7e63fa21435f570` | `20261216T061759Z` | `completed` |
 
 _Data source: Borg, C. K. H. et al. Expanded dataset of mechanical properties and observed phases of multi-principal element alloys. Scientific Data 7, 430 (2020). https://doi.org/10.1038/s41597-020-00768-9 (Apache-2.0)._

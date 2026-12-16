@@ -18,10 +18,13 @@ from mpeaml.splits import (
     make_groups,
     partition_key,
     repeated_group_folds,
+    same_role_check,
+    shared_holdout,
     split_invariants,
 )
 
 SPLIT = {"test_size": 0.2, "random_state": 42, "date_col": None, "test_group_ids": [], "max_folds": 5}
+SHARED = {**SPLIT, "holdout": "shared", "max_test_group_share": 0.4}
 
 
 def ids(n):
@@ -249,6 +252,107 @@ def test_reference_pairs_must_share_a_group(split_data):
     other = groups[groups != groups.iloc[0]].index[0]
     with pytest.raises(LeakageError, match="different groups"):
         leakage_checks(dataset, folds, ["comp_key"], pairs.assign(reference_record_id=other), groups)
+
+
+# ------------------------------------------------------ shared hold-out (2.3)
+
+
+def toy_counts(n_groups=40, seed=0):
+    """Records per group (rows) and task (columns): three tasks of different sizes, counts only."""
+    rng = np.random.default_rng(seed)
+    counts = pd.DataFrame({
+        "big": rng.integers(1, 6, n_groups),
+        "mid": rng.integers(0, 4, n_groups) * (rng.random(n_groups) < 0.6),
+        "rare": rng.integers(0, 3, n_groups) * (rng.random(n_groups) < 0.3),
+    }, index=pd.Index(range(n_groups), name="group_id"))
+    return counts
+
+
+def test_shared_holdout_is_reproducible_and_ignores_row_order():
+    counts = toy_counts()
+    first = shared_holdout(counts, SHARED)
+    assert shared_holdout(counts, SHARED).test_groups == first.test_groups
+    assert shared_holdout(counts.sample(frac=1.0, random_state=3), SHARED).test_groups == first.test_groups
+    assert shared_holdout(counts, {**SHARED, "random_state": 7}).test_groups != first.test_groups
+    table = first.table
+    assert list(table.columns) == ["group_id", "n_big", "n_mid", "n_rare", "role", "dev_only", "largest_share"]
+    assert table["group_id"].tolist() == sorted(counts.index)
+    assert set(table.loc[table["role"].eq("test"), "group_id"]) == first.test_groups
+
+
+def test_shared_holdout_draws_at_most_one_group_per_run_of_five():
+    counts = toy_counts(n_groups=53)
+    out = shared_holdout(counts, SHARED)
+    has = counts > 0
+    rarest = has.sum().sort_values(kind="stable").index
+    share = (counts / counts.sum()).max(axis=1)
+    keys = (~has[rarest]).assign(share=-share, tie=counts.index)
+    eligible = keys.loc[~counts.index.isin(out.dev_only)]
+    order = eligible.sort_values(list(keys.columns), kind="stable").index.tolist()
+    runs = [order[i:i + 5] for i in range(0, len(order), 5)]
+    assert all(len(out.test_groups & set(run)) <= 1 for run in runs)
+    assert sum(len(out.test_groups & set(run)) for run in runs[:-1]) == len(runs) - 1   # every full run gives one
+
+
+def test_groups_above_the_share_limit_stay_in_development():
+    counts = toy_counts()
+    counts.loc[5, "rare"] = 40                      # one group holds most of the rare task: above 0.4 x 0.2 = 8%
+    out = shared_holdout(counts, SHARED)
+    assert 5 in out.dev_only and 5 not in out.test_groups
+    limit = SHARED["max_test_group_share"] * SHARED["test_size"]
+    share = (counts / counts.sum()).max(axis=1)
+    assert out.dev_only == frozenset(int(g) for g in share.index[share > limit])
+    assert out.table.set_index("group_id").loc[5, "role"] == "dev"
+
+
+def test_every_group_has_the_same_chance():
+    """3,000 seeds on a small example: each group's share of draws is 0.2 ± 0.03, also in the incomplete last run."""
+    n = 53                                          # 10 full runs of five and an incomplete run of three
+    counts = pd.DataFrame({"big": [1 + i % 3 for i in range(n)], "mid": [1 - i % 2 for i in range(n)],
+                           "rare": [int(i % 4 == 0) for i in range(n)]}, index=pd.Index(range(n), name="group_id"))
+    assert shared_holdout(counts, SHARED).dev_only == frozenset()             # no group above 8% of a task
+    hits = pd.Series(0, index=counts.index)
+    for seed in range(3000):
+        hits[list(shared_holdout(counts, {**SHARED, "random_state": seed}).test_groups)] += 1
+    assert ((hits / 3000 - 0.2).abs() <= 0.03).all()
+
+
+def _shared_for(frame, test):
+    groups = sorted(frame["group_id"].unique())
+    counts = pd.DataFrame({"t": frame.groupby("group_id").size()}).reindex(groups, fill_value=0)
+    table = counts.add_prefix("n_").assign(role=["test" if g in test else "dev" for g in groups]).reset_index()
+    from mpeaml.splits import SharedHoldout
+    return SharedHoldout(frozenset(test), frozenset(), table)
+
+
+def test_shared_task_holdout_takes_the_listed_groups():
+    frame = grouped_records([2] * 10)
+    out = holdout_split(frame, SHARED, _shared_for(frame, {1, 4, 7, 99}))  # 99: on the list, not in this task
+    assert (out.scope, out.method, out.test_groups) == ("internal_holdout", "shared", (1, 4, 7))
+    with pytest.raises(ValueError, match="shared"):
+        holdout_split(frame, SHARED)                                          # the list must be passed
+
+
+@pytest.mark.parametrize("sizes, test, why", [
+    ([2, 2, 2, 2], set(), "no group of the shared test list"),                  # no test group
+    ([2, 2, 2, 2], {0, 1}, "leaves 2 development group(s)"),                   # fewer than 3 development groups
+    ([1, 1, 1, 6, 1], {3}, "more than the 4 development records"),              # test records outnumber development
+    ([3, 3, 3, 3, 5, 2, 2], {4, 5, 6}, "one group holds 5 of the 9 test records"),   # one group above 40%
+])
+def test_shared_task_holdout_falls_back_to_exploratory_cv(sizes, test, why):
+    frame = grouped_records(sizes)
+    out = holdout_split(frame, SHARED, _shared_for(frame, test))
+    assert out.scope == "exploratory_cv" and out.test_groups == () and why in out.reason
+
+
+def test_same_role_check_compares_every_group_with_the_list():
+    dataset = pd.DataFrame({"group_id": [0, 0, 1, 2], "role": ["dev", "dev", "test", "dev"]})
+    roles = pd.Series({0: "dev", 1: "test", 2: "dev", 3: "test"})
+    assert same_role_check(dataset, roles)["status"] == "passed"
+    assert same_role_check(dataset, None)["status"] == "not_applicable"
+    assert same_role_check(dataset.assign(role="dev"), roles)["status"] == "not_applicable"    # no test set
+    with pytest.raises(LeakageError, match="holdout.csv"):
+        same_role_check(dataset.assign(role=["dev", "dev", "dev", "test"]), roles)
 
 
 # ------------------------------------------------------------- real data

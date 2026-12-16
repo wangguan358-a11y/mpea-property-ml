@@ -108,6 +108,8 @@ Numeric settings live in `configs/default.yaml` (production) and `configs/fast.y
 
 Without Docker, `python -m mpeaml.run_all --notebooks` on the host does steps 3 to 5 in one go, except `reports/environment.json`, which records the Docker image of the committed results.
 
+**On GitHub Actions (spec 2.3).** The workflow `.github/workflows/production.yml` does steps 3 to 5 on a GitHub runner. It starts only when the label `production-run` is added to a pull request that targets `spec-2.3`, so `main` needs no workflow file. It checks out the head commit of that pull request, refuses unless the 2.3 rule commit (`3fb0dd1`) is an ancestor, and stops when the archived EV1 outputs change. It never commits: it uploads the README files, `reports/`, `figures/`, `notebooks/`, `runs/` (without model files) and the list of changed files as an artifact, and the results commit is made from that artifact. The first run (Actions run 49725664457, results commit `5ca3cd1`) took 75 minutes, 70 of them in `run_all`.
+
 ### Environment of the committed results
 
 The committed results (`5e08999`) were made in the Docker image of this repository (Linux x86_64, Python 3.14, the exact pins of `requirements-bo.txt` with torch `2.15.0+cpu`), run under Docker Desktop on Windows 11 (WSL2) with 16 CPUs; [reports/environment.json](../reports/environment.json) records the platform, the package versions, the torch build, the image ID and the code commit.
@@ -135,6 +137,8 @@ Results committed from `b6ed259` to `a357b5d` were made natively on Windows 11; 
 
 `spec_version` (in `configs/default.yaml` and `mpeaml.SPEC_VERSION`) is the version of the analysis protocol, not of the software: the rules for the splits, model selection and the baseline check written in [design_decisions.md](design_decisions.md). Every result file records it, and a step refuses results made under another version, so the reports never mix results produced by different rules. A change to those rules needs a new `spec_version`; the post-hoc additions of 2026-12-05 leave them unchanged, so the version stays the same.
 
+**2.2 and 2.3.** The committed results are spec 2.2, kept at the tag `spec-2.2` (`ae0d1d9`). Spec 2.3 (one shared test list for every task, the development verdict, EV1 archived; [design_decisions.md](design_decisions.md#protocol-23)) is developed on the branch `spec-2.3`, and `main` stays at 2.2 until the author merges it; until then, pull requests for 2.3 target `spec-2.3`. With `split.holdout: shared`, `prepare` writes `data/processed/holdout.csv` (one row per composition group: its eligible records per task, its role, whether it is held in development and its largest share), always drawn from every configured task and listed in `data/processed/data_manifest.json`; `split.holdout: per_task` restores the 2.2 rule. Print counts from it, not the alloys it lists, until the 2.3 results are committed.
+
 ### Changes after the first production run
 
 The settings of the BO simulation (`bo` in `configs/default.yaml`) were fixed before its first production run; any later change goes into `bo.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/05_bo.md`.
@@ -156,6 +160,8 @@ python -m mpeaml.report --update-readme
 ```
 
 `python -m mpeaml.report --external-only [--update-readme]` writes only the outputs of the external validation: `reports/07_external.md`, `figures/07_external/`, `figures/readme/fig4_external_validation.png`, the External validation section of `reports/summary.md` and the `external_finding` and `external_limitation` blocks of the READMEs; every other report, figure and block stays as committed. `--update-readme` refuses when the validation is registered but has no current result, or when that result was not made from a descendant of the registration commit. After the registration, every change of the `external` block goes into `external.change_log` with its date, reason and whether the results had been seen, and is listed in `reports/07_external.md`. `configs/fast.yaml` disables the step, so CI and the smoke test never download the file; the tests use synthetic files only.
+
+**Archived under 2.3.** `report.external_spec` names the spec whose model EV1 tested (2.2). When it differs from `spec_version`, the validation is archived: `run_all` skips the step, every mode of `python -m mpeaml.external` and `report --external-only` refuse with the reason, and `report` keeps `reports/07_external.md`, `figures/07_external/`, `figures/readme/fig4_external_validation.png` and the two README blocks as committed. Do not change the `external` block or `docs/external_registration.json` to make the step run again.
 
 The committed EV1 results were not computed in the Docker image of the main results: the locked model comes from a new `hv` run made on 2026-12-11 outside the image (evaluate run `20261211T002805Z`, Python 3.14.6, recorded in `docs/external_registration.json`), which reproduced the committed CV and test MAE (72.03 and 69.06 HV).
 

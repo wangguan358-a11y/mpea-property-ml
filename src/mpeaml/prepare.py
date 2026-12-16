@@ -6,6 +6,8 @@ and leakage checks for every task.
 Both sources give the same files: csv normalizes the fetched CSV, postgres reads the four
 tables loaded by `load_db` through db/queries/ and also writes sql_checks.json.
 data/processed/ always covers every configured task; runs/<task_id>/ only the selected ones.
+With split.holdout "shared" (protocol 2.3) the test groups come from one list drawn once from the
+record counts of every configured task (data/processed/holdout.csv), whatever --tasks selects.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ from .splits import (
     READY_SCOPES,
     STRICT_GROUP_KEYS,
     RepeatedFolds,
+    SharedHoldout,
     assign_roles,
     folds_table,
     group_summary,
@@ -50,6 +53,7 @@ from .splits import (
     make_groups,
     n_folds_for,
     repeated_group_folds,
+    shared_holdout,
 )
 from .tasks import (
     BASE_COLUMNS,
@@ -67,6 +71,7 @@ SOURCES = ("csv", "postgres")
 MANIFEST_FILE = "data_manifest.json"
 REFERENCE_PAIRS_FILE = "reference_pairs.csv"
 GROUPS_FILE = "groups.csv"
+HOLDOUT_FILE = "holdout.csv"
 QUALITY_FILE = "quality_report.json"
 SQL_CHECKS_FILE = "sql_checks.json"
 GROUPS_COLUMNS = ("record_id", "comp_key", "doi", "group_id", "group_id_strict")
@@ -173,6 +178,24 @@ def quality_report(
     }
 
 
+def group_counts(task_records: Mapping[str, TaskRecords], group_of: pd.Series) -> pd.DataFrame:
+    """Eligible records per group (rows: every group with an eligible record in some task, ascending)
+    and task (columns, in the order of `task_records`, i.e. config order). Counts only, no property value."""
+    columns = {task_id: tr.eligible["record_id"].map(group_of).astype("int64").value_counts()
+               for task_id, tr in task_records.items()}
+    counts = pd.DataFrame(columns).fillna(0).astype("int64").sort_index()
+    counts.index = counts.index.rename("group_id")
+    return counts
+
+
+def holdout_table(shared: SharedHoldout, groups: pd.DataFrame) -> pd.DataFrame:
+    """holdout.csv: the table of shared_holdout with the comp_key of each group (several joined by '; ')."""
+    keys = groups.groupby("group_id")["comp_key"].agg(lambda s: "; ".join(sorted(set(s))))
+    table = shared.table.copy()
+    table["comp_key"] = table["group_id"].map(keys)
+    return table
+
+
 def read_source(cfg: Mapping, source: str, engine=None) -> SourceData:
     """Verify the raw file and read the four tables from the CSV (normalized here) or PostgreSQL."""
     path = raw_path(cfg)
@@ -205,9 +228,11 @@ class TaskOutput:
 
 
 def build_task(
-    tr: TaskRecords, records: pd.DataFrame, tables: Mapping[str, pd.DataFrame], cfg: Mapping
+    tr: TaskRecords, records: pd.DataFrame, tables: Mapping[str, pd.DataFrame], cfg: Mapping,
+    shared: SharedHoldout | None = None,
 ) -> TaskOutput:
-    """Groups, hold-out, folds, features, element classes, coverage and leakage checks of one task."""
+    """Groups, hold-out, folds, features, element classes, coverage and leakage checks of one task.
+    `shared`: the shared hold-out of every configured task (needed when split.holdout is "shared")."""
     task, split = tr.task, cfg["split"]
     record_elements, element_dict = tables["record_elements"], tables["elements"]
     group_of = records.set_index("record_id")["group_id"]
@@ -217,7 +242,14 @@ def build_task(
         year = tables["source_references"].set_index("doi")["year"]
         eligible[split["date_col"]] = eligible["doi"].map(year)
 
-    holdout = holdout_split(eligible, split)
+    holdout = holdout_split(eligible, split, shared)
+    previous = None
+    if split["holdout"] == "shared" and holdout.test_groups:
+        # How many of the task's test groups the one-draw-per-task rule of protocol 2.2 would have kept in
+        # development (README limitation: the new test set is not new data). Counts only; nothing else uses it.
+        per_task = holdout_split(eligible, {**split, "holdout": "per_task"})
+        previous = {"n_test_groups": len(holdout.test_groups),
+                    "n_dev_under_per_task": len(set(holdout.test_groups) - set(per_task.test_groups))}
     eligible["role"] = assign_roles(eligible["group_id"], holdout)
     ready = holdout.scope in READY_SCOPES
     is_dev = eligible["role"].eq("dev")
@@ -264,9 +296,10 @@ def build_task(
         coverage.astype(object),
     ], axis=1).reset_index(drop=True)
 
+    shared_roles = None if shared is None else shared.table.set_index("group_id")["role"]
     checks = leakage_checks(
         dataset, fold_frame, split["group_keys"],
-        reference_pairs=tr.reference_pairs, record_groups=group_of,
+        reference_pairs=tr.reference_pairs, record_groups=group_of, shared_roles=shared_roles,
     )
     strict = make_groups(eligible, STRICT_GROUP_KEYS) if len(eligible) else pd.Series(dtype="int64")
     groups_info = {
@@ -279,6 +312,9 @@ def build_task(
         "evaluation_scope": holdout.scope,
         "method": holdout.method,
         "reason": holdout.reason,
+        "holdout": split["holdout"],
+        "max_test_group_share": split["max_test_group_share"],
+        "test_groups_vs_per_task": previous,
         "group_keys": list(split["group_keys"]),
         "test_size": split["test_size"],
         "random_state": split["random_state"],
@@ -379,6 +415,17 @@ def run(cfg: Mapping, source: str = "csv", task_ids: Iterable[str] | None = None
     written = [write_csv(tables_out[name], processed / TABLE_FILES[name]) for name in TABLE_FILES]
     written.append(write_csv(reference_table, processed / REFERENCE_PAIRS_FILE))
     written.append(write_csv(groups[list(GROUPS_COLUMNS)], processed / GROUPS_FILE))
+    shared = None
+    if cfg["split"]["holdout"] == "shared":
+        shared = shared_holdout(group_counts(task_records, records.set_index("record_id")["group_id"]), cfg["split"])
+        written.append(write_csv(holdout_table(shared, groups), processed / HOLDOUT_FILE))
+        log.info("shared test list over %d task(s): %d of %d groups in the test list, %d kept in development "
+                 "(more than %.0f%% of a task's records)", len(task_records), len(shared.test_groups),
+                 len(shared.table), len(shared.dev_only),
+                 100 * cfg["split"]["max_test_group_share"] * cfg["split"]["test_size"])
+    elif (processed / HOLDOUT_FILE).exists():
+        (processed / HOLDOUT_FILE).unlink()
+        log.info("removed %s of an earlier shared hold-out (split.holdout is per_task)", HOLDOUT_FILE)
     written.append(write_json(quality_report(data, records, groups, task_records, cfg), processed / QUALITY_FILE))
     if checks is not None:
         written.append(processed / SQL_CHECKS_FILE)
@@ -401,7 +448,7 @@ def run(cfg: Mapping, source: str = "csv", task_ids: Iterable[str] | None = None
     results = {}
     for task_id in task_ids:
         with timed(log, f"task {task_id}"):
-            out = build_task(task_records[task_id], records, data.tables, cfg)
+            out = build_task(task_records[task_id], records, data.tables, cfg, shared)
             results[task_id] = write_task(task_id, out, cfg, task_ids, provenance, manifest, data.tables["elements"])
             _log_task(task_id, results[task_id])
     ready = [t for t, r in results.items() if r["modeling_ready"]]

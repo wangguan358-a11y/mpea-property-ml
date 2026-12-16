@@ -26,7 +26,6 @@ from .bo import (
 )
 
 POSTHOC_DATE = "2026-12-05"
-CV_ONLY_ABOVE = 0.40          # largest composition group's share of the test records (Reading rule 2)
 MIN_CV_R2 = 0.3               # CV R² below this reads "indicative" (Reading rule 3)
 READINGS = {"not_shown": ("示さない", "not shown"), "cv_only": ("CV のみ", "CV only"),
             "indicative": ("参考", "indicative"), "usable": ("実用可", "usable")}
@@ -34,6 +33,12 @@ SCALED_NAME = ("比で補正した室温の値", "scaled reference")
 
 
 # ------------------------------------------------------------------ inputs
+
+
+def cv_only_above(cfg: Mapping) -> float:
+    """Reading rule 2: the largest composition group's share of the test records above which a task is read
+    "CV only". The same limit as the shared hold-out's fallback (split.max_test_group_share, 0.4)."""
+    return float(cfg["split"]["max_test_group_share"])
 
 
 def test_balance(t: TaskResult) -> dict | None:
@@ -84,16 +89,18 @@ def test_controls(results: Results, t: TaskResult) -> dict[str, float]:
 
 def reading(results: Results, t: TaskResult) -> dict:
     """Reading (post-hoc), in order: not_shown (the check was not passed), cv_only (largest test group
-    above CV_ONLY_ABOVE of the test records), indicative (test improvement on the strongest control
+    above split.max_test_group_share of the test records), indicative (test improvement on the strongest control
     below report.reference_only_below_pct, or CV R² below MIN_CV_R2), usable. key None: an input is
     missing (e.g. the scaled reference before `python -m mpeaml.posthoc`)."""
     if not t.evaluated or not t.evaluation["usable"]:
         return {"key": "not_shown"}
     balance = test_balance(t)
+    if balance is not None and not t.has_test:
+        return {"key": "cv_only", "balance": balance, "no_test": True}   # exploratory CV: no test set to read
     if balance is None or (needs_scaled_reference(t) and scaled_reference(results, t.task_id) is None):
         return {"key": None}
     out = {"balance": balance}
-    if balance["largest_share"] is not None and balance["largest_share"] > CV_ONLY_ABOVE:
+    if balance["largest_share"] is not None and balance["largest_share"] > cv_only_above(results.cfg):
         return {"key": "cv_only", **out}
     controls = test_controls(results, t)
     strongest = min(controls, key=controls.get)
@@ -111,6 +118,43 @@ def reading(results: Results, t: TaskResult) -> dict:
 def reading_text(results: Results, t: TaskResult) -> str:
     key = reading(results, t)["key"]
     return MISSING if key is None else L(*READINGS[key])
+
+
+# ------------------------------------------------------- verdict (2.3)
+
+VERDICT_ORDER = ("not_better", "indicative", "usable")       # lower first
+DEV_READINGS = {"not_better": ("単純予測に及ばない", "not better than a simple baseline"),
+                "indicative": READINGS["indicative"], "usable": READINGS["usable"]}
+
+
+def development_check(t: TaskResult) -> dict | None:
+    """The development verdict recorded by train (selection.json development_check; protocol 2.3)."""
+    return (t.selection or {}).get("development_check") if t.trained else None
+
+
+def verdict(results: Results, t: TaskResult) -> dict:
+    """The README Verdict (protocol 2.3): the lower of the development verdict and the test-side Reading,
+    both fixed before the 2.3 run. In order: not_shown (the check fixed before testing was not passed);
+    when the test set gives no reading (Reading "CV only", or no test set) the development verdict alone,
+    with cv_only set; otherwise the lower of the two (not_better < indicative < usable). `indistinguishable`:
+    the paired interval of the CV MAE difference holds 0. key None: an input is missing."""
+    r = reading(results, t) if t.evaluated else {"key": None}
+    dev = development_check(t)
+    out = {"reading": r, "dev": dev, "cv_only": False,
+           "indistinguishable": bool(dev is not None and dev.get("indistinguishable_from_zero"))}
+    if r["key"] == "not_shown":
+        return {**out, "key": "not_shown"}
+    if dev is None or r["key"] is None:
+        return {**out, "key": None}
+    if r["key"] == "cv_only":
+        return {**out, "key": dev["verdict"], "cv_only": True}
+    return {**out, "key": min(dev["verdict"], r["key"], key=VERDICT_ORDER.index)}
+
+
+def verdict_label(key: str | None) -> str:
+    if key is None:
+        return MISSING
+    return L(*(READINGS["not_shown"] if key == "not_shown" else DEV_READINGS[key]))
 
 
 # --------------------------------------------------------- README pieces
@@ -149,8 +193,82 @@ def test_below_cv_note(results: Results) -> str:
     return text
 
 
+def shared_holdout_limitation(results: Results) -> str:
+    """The README limitation on the shared hold-out (protocol 2.3): how the list is drawn, that the two most
+    studied alloys stay in development, that the list is not new data (with the recorded count of test groups
+    the 2.2 rule had in development) and which tasks fell back to exploratory CV, with the reason."""
+    split = results.cfg["split"]
+    cut = split["max_test_group_share"] * split["test_size"]
+    counts = [((t.info or {}).get("split") or {}).get("test_groups_vs_per_task") for t in results.evaluated]
+    counts = [c for c in counts if c]
+    n_test, n_prev = sum(c["n_test_groups"] for c in counts), sum(c["n_dev_under_per_task"] for c in counts)
+    text = L(f"- **共通のテストリスト：** 全タスクで同じテスト用の組成グループのリストを使う。記録数だけから 5 グループに 1 つを選び、"
+             f"あるタスクの記録の {cut:.0%} を超える合金は開発側に固定したので、よく研究された合金はテストに入らず、テストの成績は"
+             "研究の少ない合金についてのものである。リストは spec 2.2 の結果を見た後で 2.3 のために引き直した",
+             f"- **Shared test list, drawn again:** every task uses one list of test composition groups, one group in "
+             f"five drawn from the record counts alone; alloys holding more than {cut:.0%} of a task's records stay in "
+             "development, so the most-studied alloys are not tested and the test scores describe less-studied ones. "
+             "The list was drawn for spec 2.3 after the 2.2 results had been seen")
+    if n_test:
+        text += L(f"。テストの組成（タスクごとに数えて {n_test} 件）のうち {n_prev} 件は 2.2 では開発データで、規則と特徴量の仮説は"
+                  "その結果を見て決めた。モデルは学習し直すので直接のリークはないが、新しい独立なテストではない",
+                  f": {n_prev} of its {n_test} test compositions (counted per task) were development data under 2.2, "
+                  "whose results shaped the rules and the feature hypotheses. The models are retrained, so nothing leaks "
+                  "directly, but it is not a new independent test")
+    fallback = [t for t in results.evaluated if not t.has_test]
+    if fallback:
+        parts = L("、", "; ").join(L(f"`{t.task_id}`（{t.info['readiness_reason']}）",
+                                     f"`{t.task_id}` ({t.info['readiness_reason']})") for t in fallback)
+        text += L(f"。{parts} はテストセットを持たず CV だけで読む", f". {parts}: no test set, read from CV only")
+    pairs = joint_test_compositions(results)
+    if pairs:
+        items = [L(f"{n} 件（`{name}`）", f"{n} (`{name}`)") for name, n in pairs]
+        listed = L("と ".join(items), ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0])
+        text += L(f"。結合評価のペアの両方の物性がテスト側にある組成は {listed}だけなので、結合評価は主に開発側で読む",
+                  f". Only {listed} compositions have both properties of a joint pair on the test side, so the joint "
+                  "evaluation rests mainly on its development side")
+    text += L("。リストは組成だけで分けるので、同じ文献の合金が開発とテストの両側に入ることは変わらない（発見 1）",
+              ". The list separates compositions only, so alloys of one publication can still sit on both sides "
+              "(Finding 1)")
+    return text + L("。", ".")
+
+
+def joint_test_compositions(results: Results) -> list[tuple[str, int]]:
+    """(pair, compositions with records of both tasks in the test set) for every joint pair whose tasks are
+    prepared with a test set."""
+    out = []
+    for name, pair in ((results.cfg.get("joint") or {}).get("pairs") or {}).items():
+        tasks = [results.tasks.get(task_id) for task_id in pair["tasks"]]
+        if any(t is None or not t.prepared or not t.has_test for t in tasks):
+            continue
+        data = [t.dataset() for t in tasks]
+        if any(d is None for d in data):
+            continue
+        groups = set.intersection(*(set(d.loc[d["role"].eq("test"), "group_id"]) for d in data))
+        out.append((name, len(groups)))
+    return out
+
+
+def balance_note(results: Results) -> str:
+    """The note under the split balance table: how the hold-out of this spec_version is drawn."""
+    split = results.cfg["split"]
+    if split["holdout"] == "shared":
+        return ("Protocol 2.3 draws one list of test composition groups for every task (`data/processed/holdout.csv`), "
+                "one group in five from the record counts alone; a group holding more than "
+                f"{split['max_test_group_share'] * split['test_size']:.0%} of a task's records stays in development, "
+                "and a task whose test set one group would fill beyond "
+                f"{split['max_test_group_share']:.0%} falls back to group CV "
+                "([design_decisions.md](../docs/design_decisions.md#protocol-23)).")
+    return ("The hold-out takes a fifth of the composition groups, not of the records, drawn for each task (the rule of "
+            "protocol 2.2). With uneven group sizes one group can dominate a small test set; protocol 2.3 replaces "
+            "this draw with one shared test list (`split.holdout: shared`), and this run keeps the split as drawn.")
+
+
 def holdout_limitation(results: Results) -> str:
-    """The README limitation on the group hold-out, with the numbers of the tasks read "CV only"."""
+    """The README limitation on the group hold-out, with the numbers of the tasks read "CV only" (per-task
+    hold-out, protocol 2.2), or the shared test list of protocol 2.3."""
+    if results.cfg["split"]["holdout"] == "shared":
+        return shared_holdout_limitation(results)
     cv_only = [(t, reading(results, t)["balance"]) for t in results.evaluated
                if reading(results, t)["key"] == "cv_only"]
     head = L("- **グループ単位の保留：** 組成グループの 5 分の 1 をランダムにテストセットにした",
@@ -171,38 +289,54 @@ def holdout_limitation(results: Results) -> str:
     return head + body + L("。", ".")
 
 
+def _verdict_reasons(t: TaskResult, v: dict) -> tuple[str, str]:
+    """Why a task reads indicative or not better (English, Japanese), from both parts of the 2.3 verdict."""
+    r, dev = v["reading"], v["dev"]
+    en, ja = [], []
+    from .readme import control_short          # the names of the README results table
+
+    if dev is not None and dev["verdict"] != "usable":
+        name = control_short(t, dev["strongest"])
+        en.append(f"a CV gain of {pct(dev['improvement_pct'])} over the best simple baseline ({name})"
+                  + (", not distinguishable from zero" if v["indistinguishable"] else ""))
+        ja.append(f"最良の単純予測（{name}）に対する CV の改善が {pct(dev['improvement_pct'])}"
+                  + ("で、0 と区別できない" if v["indistinguishable"] else ""))
+    if r.get("key") == "indicative" and r.get("weak"):
+        name = control_short(t, r["strongest"])
+        en.append(f"a test gain of {pct(r['improvement'])} over the best simple baseline ({name})")
+        ja.append(f"最良の単純予測（{name}）に対するテストでの改善が {pct(r['improvement'])}")
+    if r.get("key") == "indicative" and r.get("low_r2"):
+        en.append(f"CV R² {dec(r['cv_r2'])}")
+        ja.append(f"CV の R² が {dec(r['cv_r2'])}")
+    return ", ".join(en), "、".join(ja)
+
+
 def indicative_limitation(results: Results) -> list[str]:
-    """One README limitation bullet for the tasks read "indicative", each with its reason from the rule."""
-    found = []
+    """README limitation bullets for the tasks whose Verdict (protocol 2.3) is indicative or not better than a
+    simple baseline, each with its reasons from both parts of the verdict."""
+    groups = {"indicative": [], "not_better": []}
     for t in results.evaluated:
-        r = reading(results, t)
-        if r["key"] != "indicative":
+        v = verdict(results, t)
+        if v["key"] in groups:
+            groups[v["key"]].append((f"`{t.task_id}`", *_verdict_reasons(t, v)))
+    heads = {"indicative": (("は参考扱い", "is indicative only"), ("は参考扱い", "are indicative only")),
+             "not_better": (("は単純予測に及ばない", "is not better than a simple baseline"),
+                            ("は単純予測に及ばない", "are not better than a simple baseline"))}
+    out = []
+    for key, found in groups.items():
+        if not found:
             continue
-        en = []
-        if r["weak"]:
-            en.append(f"only {pct(r['improvement'])} better than the best simple baseline "
-                      f"({control_name(t, r['strongest'])})")
-        if r["low_r2"]:
-            en.append(f"CV R² {dec(r['cv_r2'])}")
-        weak_ja = f"最良の単純予測（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \
-            if r["weak"] else ""
-        if r["weak"] and r["low_r2"]:
-            ja = f"{weak_ja}り、CV の R² も {dec(r['cv_r2'])} と低い"
-        elif r["weak"]:
-            ja = f"{weak_ja}る"
-        else:
-            ja = f"CV の R² が {dec(r['cv_r2'])} と低い"
-        found.append((f"`{t.task_id}`", ", ".join(en), ja))
-    if not found:
-        return []
-    if len(found) == 1:
-        name, en, ja = found[0]
-        return [L(f"- **{name} は参考扱い：** {ja}。", f"- **{name} is indicative only:** {en}.")]
-    names_en = ", ".join(n for n, _, _ in found[:-1]) + " and " + found[-1][0]
-    space = lambda text: " " if text[:1].isascii() else ""   # noqa: E731 (a space before Latin text: 「は CV」)
-    return [L(f"- **{'、'.join(n for n, _, _ in found)} は参考扱い：** "
-              + "。".join(f"{n} は{space(ja)}{ja}" for n, _, ja in found) + "。",
-              f"- **{names_en} are indicative only:** " + "; ".join(f"{n} {en}" for n, en, _ in found) + ".")]
+        (ja_one, en_one), (ja_many, en_many) = heads[key]
+        if len(found) == 1:
+            name, en, ja = found[0]
+            out.append(L(f"- **{name} {ja_one}：** {ja}。", f"- **{name} {en_one}:** {en}."))
+            continue
+        names_en = ", ".join(n for n, _, _ in found[:-1]) + " and " + found[-1][0]
+        space = lambda text: " " if text[:1].isascii() else ""   # noqa: E731 (a space before Latin text: 「は CV」)
+        out.append(L(f"- **{'、'.join(n for n, _, _ in found)} {ja_many}：** "
+                     + "。".join(f"{n} は{space(ja)}{ja}" for n, _, ja in found) + "。",
+                     f"- **{names_en} {en_many}:** " + "; ".join(f"{n}: {en}" for n, en, _ in found) + "."))
+    return out
 
 
 def best_direct(t: TaskResult) -> dict | None:
@@ -311,8 +445,8 @@ def posthoc_report(results: Results, figures: Mapping[str, Sequence[str]], creat
     lines += section("1. Reading of the results (post-hoc)", [
         bullets([
             "Did not pass the baseline check (fixed before testing) → **not shown**.",
-            f"The largest composition group of the test set holds more than {CV_ONLY_ABOVE:.0%} of the test records "
-            "→ **CV only**.",
+            f"The largest composition group of the test set holds more than {cv_only_above(results.cfg):.0%} of the "
+            "test records (`split.max_test_group_share`) → **CV only**.",
             f"The test MAE improves on the strongest control by less than {threshold:g}% "
             f"(`report.reference_only_below_pct`), or the CV R² is below {MIN_CV_R2:g} → **indicative**.",
             "Otherwise → **usable**.",
@@ -381,9 +515,7 @@ def posthoc_report(results: Results, figures: Mapping[str, Sequence[str]], creat
         ])
     lines += section("5. Split balance (diagnostic)", [
         md_table(balance_rows(results), BALANCE_COLUMNS), "",
-        ("The hold-out takes a fifth of the composition groups, not of the records, by one rule for every task. With "
-         "uneven group sizes one group can dominate a small test set. A later protocol version will draw the hold-out "
-         "stratified by group size; this version keeps the split as drawn."),
+        balance_note(results),
     ])
     if not bo_unavailable(results) and results.bo.record.get("publications"):
         rec = results.bo.record

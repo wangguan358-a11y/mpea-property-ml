@@ -1,12 +1,12 @@
 # Joint evaluation (descriptive)
 
-- [spec_version](../docs/development.md#spec_version): `2.2`
+- [spec_version](../docs/development.md#spec_version): `2.3`
 - Config: `default`
-- code_commit (code that made the results): `3e204d844db24c6ab6c05aff25f9f02d9fd7badb`
+- code_commit (code that made the results): `f87b529f27f142715851050c5d84bafbeba1e124`
 - data_commit: `d31e2510cccc3fb9e79d43ad62652f64ef8c2c5e`
-- run_id (joint): `20261216T023058Z`
-- Results created (UTC): 2026-12-16T02:30:58+00:00
-- Report created (UTC): 2026-12-16T03:04:45+00:00 (code_commit `3e204d844db24c6ab6c05aff25f9f02d9fd7badb`)
+- run_id (joint): `20261216T063315Z`
+- Results created (UTC): 2026-12-16T06:33:15+00:00
+- Report created (UTC): 2026-12-16T06:34:31+00:00 (code_commit `f87b529f27f142715851050c5d84bafbeba1e124`)
 - Tasks: `hv`, `ys`, `uts_t`, `elong_t`, `ys_ht`, `e_exp`
 
 - Rules: [design_decisions.md](../docs/design_decisions.md#joint-evaluation-descriptive)
@@ -15,16 +15,16 @@
 
 Every property has its own model. This report reads the saved predictions of two properties for the same records together and measures what the separate models miss; it fits no model, and nothing here selects or changes a result.
 
-_Read from evaluate run `20261216T022451Z` (`runs/all_targets/predictions.csv`, sha256 `65200a09669c5374`); joint run `20261216T023058Z`._
+_Read from evaluate run `20261216T061419Z` (`runs/all_targets/predictions.csv`, sha256 `be48541775da08e0`); joint run `20261216T063315Z`._
 
 ## Table 1 Counts and rank correlations
 
 | pair | side | records / compositions | ρ measured | ρ predicted | ρ residual (95% interval) | predicted first > second (measured) |
 |---|---|---|---|---|---|---|
-| `yield_elongation` | development | 198 / 53 | -0.61 | -0.08 | -0.54 [-0.68, -0.33] | — |
-| `yield_elongation` | test | 4 / 3 | — | — | — | — |
-| `yield_tensile` | development | 194 / 57 | 0.78 | 0.41 | 0.66 [0.48, 0.80] | 15 (0) |
-| `yield_tensile` | test | 2 / 2 | — | — | — | — |
+| `yield_elongation` | development | 222 / 67 | -0.61 | -0.39 | -0.61 [-0.74, -0.39] | — |
+| `yield_elongation` | test | 44 / 14 | -0.58 | -0.58 | -0.66 [-0.86, -0.38] | — |
+| `yield_tensile` | development | 220 / 68 | 0.83 | 0.68 | 0.72 [0.57, 0.83] | 14 (0) |
+| `yield_tensile` | test | 41 / 15 | 0.73 | 0.89 | 0.54 [0.19, 0.88] | 3 (0) |
 
 _Pairs: the same record predicted in both tasks with the same source (both development OOF, or both test). ρ: Spearman. Interval: bootstrap percentile over compositions. The last column only for ordered pairs._
 
@@ -32,10 +32,10 @@ _Pairs: the same record predicted in both tasks with the same source (both devel
 
 | pair | side | limits (medians) | both reached: measured | product (difference, pp) | paired (difference, pp) | Brier product / paired | rank agreement |
 |---|---|---|---|---|---|---|---|
-| `yield_elongation` | development | 460 MPa / 38.9 % | 11.1% | 23.1% (+12.0 [+6.5, +18.2]) | 17.3% (+6.2 [+0.5, +12.8]) | 0.107 / 0.099 | 0.99 |
-| `yield_elongation` | test | 460 MPa / 38.9 % | — | — | — | — | — |
-| `yield_tensile` | development | 484 MPa / 804 MPa | 40.7% | 31.9% (-8.8 [-18.5, +1.1]) | 40.3% (-0.4 [-10.5, +9.5]) | 0.219 / 0.213 | 0.98 |
-| `yield_tensile` | test | 484 MPa / 804 MPa | — | — | — | — | — |
+| `yield_elongation` | development | 484 MPa / 31.9 % | 13.1% | 27.1% (+14.1 [+7.7, +19.5]) | 20.0% (+6.9 [+0.4, +12.4]) | 0.124 / 0.112 | 0.96 |
+| `yield_elongation` | test | 484 MPa / 31.9 % | 25.0% | 33.6% (+8.6 [-6.0, +24.8]) | 27.0% (+2.0 [-12.2, +17.0]) | 0.153 / 0.141 | 0.99 |
+| `yield_tensile` | development | 490 MPa / 808 MPa | 42.3% | 33.1% (-9.2 [-17.4, +0.5]) | 41.5% (-0.7 [-8.9, +9.1]) | 0.210 / 0.201 | 1.00 |
+| `yield_tensile` | test | 490 MPa / 808 MPa | 46.3% | 32.1% (-14.2 [-33.0, +1.4]) | 41.6% (-4.7 [-23.5, +10.9]) | 0.210 / 0.194 | 0.99 |
 
 _Product: the two single-property chances multiplied (errors treated as independent). Paired: the share of development residual pairs, other compositions only, that reach both limits at once. Differences in percentage points against the measured share, with 95% intervals. Brier: mean squared difference between the probability and the measured 0 or 1 (smaller is better). Rank agreement: Spearman ρ of the two probabilities._
 
@@ -46,11 +46,10 @@ _Product: the two single-property chances multiplied (errors treated as independ
 
 ## Conclusions
 
-- `yield_elongation`: on 53 development compositions the errors of `ys` and `elong_t` move in opposite directions (residual ρ -0.54, 95% interval [-0.68, -0.33]). Multiplying the two probabilities gives 23.1% for both reaching the medians (+12.0 pp against the measured 11.1%); the paired calculation gives 17.3% (+6.2 pp).
-- `yield_tensile`: on 57 development compositions the errors of `ys` and `uts_t` move together (residual ρ 0.66, 95% interval [0.48, 0.80]). Multiplying the two probabilities gives 31.9% for both reaching the medians (-8.8 pp against the measured 40.7%); the paired calculation gives 40.3% (-0.4 pp).
-- Rank agreement of the two calculations: `yield_elongation` 0.99; `yield_tensile` 0.98.
-- `yield_tensile`: in 15 of 194 paired development records the predicted `ys` is above the predicted `uts_t`, which is physically impossible (measured: 0).
-- Counts only, fewer than 10 compositions: `yield_elongation` test (3 compositions), `yield_tensile` test (2 compositions).
+- `yield_elongation`: on 67 development compositions the errors of `ys` and `elong_t` move in opposite directions (residual ρ -0.61, 95% interval [-0.74, -0.39]). Multiplying the two probabilities gives 27.1% for both reaching the medians (+14.1 pp against the measured 13.1%); the paired calculation gives 20.0% (+6.9 pp).
+- `yield_tensile`: on 68 development compositions the errors of `ys` and `uts_t` move together (residual ρ 0.72, 95% interval [0.57, 0.83]). Multiplying the two probabilities gives 33.1% for both reaching the medians (-9.2 pp against the measured 42.3%); the paired calculation gives 41.5% (-0.7 pp).
+- Rank agreement of the two calculations: `yield_elongation` 0.96; `yield_tensile` 1.00.
+- `yield_tensile`: in 14 of 220 paired development records the predicted `ys` is above the predicted `uts_t`, which is physically impossible (measured: 0).
 
 ## Changes after the first production run (`joint.change_log`)
 

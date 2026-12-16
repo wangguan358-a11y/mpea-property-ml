@@ -18,7 +18,9 @@ from .evaluation import conclusions_evaluation, cv_rho_text, rank_stats, rho_tex
 from .bo import summary_bo_lines
 from .external import summary_external_section
 from .joint import summary_joint_section
-from .posthoc import holdout_limitation, indicative_limitation, reading, reading_text
+from .posthoc import (
+    control_name, DEV_READINGS, holdout_limitation, indicative_limitation, reading, reading_text, READINGS, verdict,
+)
 
 
 def summary_rows(results: Results) -> list[dict]:
@@ -52,6 +54,59 @@ SUMMARY_COLUMNS = (
     ("test_improvement", "test improvement vs baseline"), ("cv_rho", "CV Spearman ρ"), ("test_rho", "test Spearman ρ"),
     ("usable", "beats baseline (check fixed before testing)"), ("reading", "Reading (post-hoc)"),
 )
+
+
+VERDICT_SECTION = "Verdict (spec 2.3)"
+VERDICT_COLUMNS = (
+    ("task_id", "task_id"), ("strongest", "strongest control (CV MAE)"), ("cv", "CV MAE"),
+    ("gain", "CV gain"), ("difference", "MAE difference, 95% paired interval"), ("dev", "development verdict"),
+    ("reading", "test-side Reading"), ("verdict", "Verdict (README)"),
+)
+
+
+def verdict_rows(results: Results) -> list[dict]:
+    """Per task: the development verdict (selection.json development_check), the test-side Reading and the
+    README Verdict, the lower of the two."""
+    rows = []
+    for t in results.trained:
+        v = verdict(results, t)
+        dev, r = v["dev"], v["reading"]
+        if dev is None:
+            rows.append({"task_id": code(t.task_id), "dev": MISSING, "verdict": MISSING})
+            continue
+        low, high = dev["difference_ci"]
+        key = v["key"]
+        rows.append({
+            "task_id": code(t.task_id),
+            "strongest": f"{control_name(t, dev['strongest'])} {num(dev['strongest_cv_mae'])}",
+            "cv": num(dev["cv_mae"]), "gain": pct(dev["improvement_pct"]),
+            "difference": f"{num(dev['difference_mean'])} [{num(low)}, {num(high)}]"
+            + (" (holds 0)" if v["indistinguishable"] else ""),
+            "dev": DEV_READINGS[dev["verdict"]][1],
+            "reading": MISSING if r.get("key") is None else READINGS[r["key"]][1],
+            "verdict": MISSING if key is None else (READINGS["not_shown"][1] if key == "not_shown" else DEV_READINGS[key][1])
+            + (" (CV only)" if v["cv_only"] and key != "not_shown" else ""),
+        })
+    return rows
+
+
+def verdict_section(results: Results) -> list[str]:
+    effect = results.cfg["modeling"]["dev_check"]["min_effect_pct"]
+    boot = results.cfg["modeling"]["dev_check"]["bootstrap"]
+    return section(VERDICT_SECTION, [
+        bullets([
+            (f"Development verdict (fixed before the 2.3 run; `train`, before the test set is opened): the gain of the "
+             f"selected scheme's CV MAE over the strongest control in CV (the smallest CV MAE among the mean control, "
+             f"the base control and, for tasks with a room-temperature reference, the scaled reference, all on the "
+             f"selection partitions): at least {effect:g}% → usable, above 0 → indicative, otherwise → not better than a "
+             f"simple baseline. Paired interval: the per-record MAE difference (strongest control − model, averaged over "
+             f"the partitions), {boot['n']} resamples of compositions, seed {boot['seed']}; when it holds 0 the verdict "
+             "carries “the difference is not distinguishable from zero”."),
+            ("Test-side Reading: the rule of `reports/06_posthoc.md` (added after the 2.2 results, fixed before the "
+             "2.3 run). README Verdict: the lower of the two; with no test reading (CV only), the development verdict."),
+        ]), "",
+        md_table(verdict_rows(results), VERDICT_COLUMNS),
+    ])
 
 
 def reading_overview(results: Results) -> str | None:
@@ -133,6 +188,8 @@ def summary_report(results: Results, figures: Mapping[str, Sequence[str]], creat
           "(`reports/03_evaluation.md`). Units differ by task and are never averaged across tasks._"),
         *(["", *(f"- {fact}" for fact in table_facts(results))] if table_facts(results) else []),
     ])
+    if results.trained:
+        lines += verdict_section(results)
     selection_report = report_file("02_model_selection")
     lines += section("README figures", figure_links(figures, (
         ("readme_split", "Figure 1 How the split method changes the estimate (ratio to composition-grouped CV)"),

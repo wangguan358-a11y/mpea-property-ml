@@ -240,6 +240,7 @@ def test_prepare_gives_identical_files_for_both_sources(db_tables, cfg, tmp_path
     )
     assert "data/processed/records.csv" in compared and "runs/ys_ht/dataset.csv" in compared
     assert "data/processed/groups.csv" in compared and "runs/ys_ht/folds.csv" in compared
+    assert "data/processed/holdout.csv" in compared          # the shared test list (protocol 2.3)
     for name in compared:
         assert sha256_file(csv_root / name) == sha256_file(pg_root / name), name
     # rows, columns, values and grouping: the task fingerprints (dataset + folds + feature groups +

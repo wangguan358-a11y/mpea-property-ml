@@ -209,8 +209,16 @@ def _write_external(root, frame: pd.DataFrame, name: str = "synthetic.csv") -> t
     return rel, ex.md5_file(path), sha256_file(path)
 
 
+def _current(cfg: dict | None = None) -> dict:
+    """The config with EV1 current (report.external_spec = SPEC_VERSION): these tests check the rules of the
+    validation itself; the shipped config archives it (protocol 2.3, test_archived_* below)."""
+    cfg = copy.deepcopy(cfg or resolve_config())
+    cfg["report"]["external_spec"] = SPEC_VERSION
+    return resolve_config(cfg)
+
+
 def _config(rel: str, md5: str, sha256: str | None, **changes) -> dict:
-    cfg = copy.deepcopy(resolve_config())
+    cfg = copy.deepcopy(_current())
     ext = cfg["external"]
     ext["source"].update(raw_file=rel, md5=md5, sha256=sha256)
     ext["columns"] = {"elements": {el: el for el in FAMILY}, "hardness": HARDNESS}
@@ -697,6 +705,55 @@ def test_run_all_skips_the_external_step_unless_enabled_selected_and_registered(
     assert run_all._main(args) == 0 and "external" not in planned[-1]
 
 
+def test_archived_validation_is_skipped_refused_and_left_as_committed(locked, monkeypatch):
+    """Protocol 2.3: EV1 tested the model of spec 2.2 (report.external_spec). Under another spec_version it is
+    archived: run_all skips it, every mode of the CLI and register / evaluate refuse, report --external-only
+    refuses, and the README update neither checks it nor rewrites its two blocks."""
+    from mpeaml.reporting import load_results, readme_blocks, readme_language, summary_external_section
+    from mpeaml.reporting.external import external_state
+
+    ex.register(locked.cfg)                               # registered while current, as EV1 was under 2.2
+    archived = copy.deepcopy(locked.cfg)
+    archived["report"]["external_spec"] = "2.2" if SPEC_VERSION != "2.2" else "2.1"
+    archived = resolve_config(archived)
+    assert ex.archived_reason(locked.cfg) is None and "archived" in ex.archived_reason(archived)
+    assert ex.skip_reason(archived, ["hv"]).startswith("archived")
+    with pytest.raises(ex.GuardError, match="archived"):
+        ex.evaluate(archived)
+    monkeypatch.setattr(ex, "resolve_config", lambda source: archived)
+    for argv in ([], ["--inspect"], ["--register"]):
+        assert ex.main(argv) == 1
+    planned = []
+    monkeypatch.setattr(run_all, "run_steps", lambda steps, root: planned.append([s.name for s in steps]) or 0)
+    monkeypatch.setattr(run_all, "resolve_config", lambda source: archived)
+    args = SimpleNamespace(config=None, tasks=None, log_level="INFO", source="csv", notebooks=False)
+    assert run_all._main(args) == 0 and "external" not in planned[-1]
+    with pytest.raises(report.ReadmeBlockError, match="archived"):
+        report.run_external(archived, ["hv"], check_git=False)
+    results = load_results(archived, ["hv"])
+    assert external_state(results) == "archived" and report.external_update_problems(locked.root, results) == []
+    import mpeaml.reporting.readme as readme
+    for name in ("readme_block", "readme_bo_finding", "readme_figures_block", "readme_learned_block",
+                 "readme_literature_block", "readme_limitations_block"):
+        monkeypatch.setattr(readme, name, lambda *args, **kwargs: "stub")   # the toy model has no full selection
+    with readme_language("en"):
+        blocks = readme_blocks(results, {}, "2026-12-16T00:00:00+00:00", None)
+    assert "external_finding" not in blocks and "external_limitation" not in blocks and "results" in blocks
+    section = "\n".join(summary_external_section(results))
+    assert "Archived: EV1 tested the locked `hv` model of spec_version 2.2" in section and "07_external.md" in section
+
+
+def test_archived_figures_survive_the_figure_cleanup(tmp_path):
+    out = report.FigureWriter(tmp_path)
+    for rel in ("07_external/parity.png", "readme/fig4_external_validation.png", "readme/fig2_parity.png",
+                "01_data/a1.png"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"x")
+    assert out.clear(keep=out.external_files()) == 2
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.png")) == [
+        "07_external/parity.png", "readme/fig4_external_validation.png"]
+
+
 # ------------------------------------------------------------------ results
 
 
@@ -873,7 +930,7 @@ def test_external_report_figures_summary_section_and_readme_blocks(locked):
 def test_reports_say_when_the_external_validation_is_disabled_or_not_registered(root):
     from mpeaml.reporting import external_report, load_results, readme_external_finding, summary_external_section
 
-    cfg = resolve_config()
+    cfg = _current()
     results = load_results(cfg, ["hv"])
     assert "Not registered yet" in external_report(results, {}, "2026-12-11T00:00:00+00:00", None)
     assert readme_external_finding(results) == ""

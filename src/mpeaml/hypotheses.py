@@ -103,6 +103,10 @@ LIBRARY: tuple[Hypothesis, ...] = (
                en="Cantor-type FCC alloys have a low annealed yield strength (about 200–400 MPa)"),
     Hypothesis("ys-processing", "ys", ("processing",), "order", order=_WORKED,
                en="cold work, fine grains and precipitates raise the yield strength"),
+    # Added in protocol 2.3 (audit.md, 2.3 item 2): the entry ys_ht had and ys lacked, noticed after the 2.2 results.
+    Hypothesis("ys-temperature", "ys", ("d_homologous_t", "test_temperature"), "direction", expect="-",
+               en="a higher homologous temperature helps thermally activated dislocation motion, and above about "
+                  "0.5–0.6 Tm diffusion, recovery and grain-boundary sliding set in"),
     # ------------------------------------------------------------- uts_t
     Hypothesis("uts-mnco", "uts_t", ("x_Mn", "x_Co"), "direction", expect="+", refs=("li2016",),
                en="low stacking-fault energy allows twinning (TWIP) or transformation (TRIP) and more work hardening, "
@@ -161,6 +165,7 @@ SHORT = {
     "ys-al": "BCC/B2 formation and B2 ordering",
     "ys-fcc": "low annealed yield strength of Cantor-type FCC",
     "ys-processing": "cold work, fine grains, precipitates",
+    "ys-temperature": "thermally activated glide; diffusion above about 0.5 Tm",
     "uts-mnco": "low stacking-fault energy: TWIP / TRIP hardening",
     "uts-alti": "BCC/B2 second phases, L1₂ precipitates",
     "uts-processing": "cold work vs recrystallisation",
@@ -193,6 +198,7 @@ SHORT_JA = {
     "ys-al": "BCC/B2 の形成と B2 規則化",
     "ys-fcc": "焼なまし Cantor 系 FCC の低い耐力",
     "ys-processing": "冷間加工、細粒、析出",
+    "ys-temperature": "熱活性化によるすべり。約 0.5 Tm を超えると拡散",
     "uts-mnco": "低い積層欠陥エネルギー：TWIP / TRIP による加工硬化",
     "uts-alti": "BCC/B2 の第二相、L1₂ の析出",
     "uts-processing": "冷間加工と再結晶",

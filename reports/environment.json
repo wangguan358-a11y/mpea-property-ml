@@ -1,7 +1,7 @@
 {
-  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.41",
   "machine": "x86_64",
-  "python": "3.14.10",
+  "python": "3.14.11",
   "python_implementation": "CPython",
   "packages": {
     "numpy": "2.5.5",
@@ -18,6 +18,6 @@
     "botorch": "0.18.1",
     "gpytorch": "1.15.2"
   },
-  "docker_image_id": "sha256:5e6e6bf0b9f15412595f141189edf4ea570921fb46219f4369547db5a32285bf",
-  "code_commit": "c5bdc1d530ddead6ade1fb117ff49b6aeeb88bb0"
+  "docker_image_id": "sha256:a96188d09208625b499c3f8189b0fcdea4dc0ad1b407997a0ada40b7e10ff3c1",
+  "code_commit": "f87b529f27f142715851050c5d84bafbeba1e124"
 }

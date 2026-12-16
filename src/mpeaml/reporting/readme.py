@@ -18,9 +18,10 @@ from .header import unique
 from .selection import split_ratios
 from .evaluation import importance_ready
 from .bo import CHECK_SOURCES, readme_bo_finding
-from .external import readme_external_finding, readme_external_limitation
+from .external import external_state, readme_external_finding, readme_external_limitation
 from .joint import readme_joint_limitation
-from .posthoc import CV_ONLY_ABOVE, holdout_limitation, indicative_limitation, MIN_CV_R2, reading, READINGS
+from .posthoc import (cv_only_above, holdout_limitation, indicative_limitation, MIN_CV_R2, reading, READINGS,
+                      verdict, verdict_label)
 
 
 PROPERTY_NAMES = {   # first column of the results table: (Japanese, English); other tasks show their id
@@ -60,7 +61,6 @@ CONTROL_SHORT = {"mean": ("平均値", "mean"), "scaled": ("比で補正した�
 BASE_SHORT = {"physics_rom_e": ("混合則", "rule of mixtures"), "reference_rt": ("室温の値", "room-temperature value")}
 BASE_LONG = {"physics_rom_e": ("混合則のヤング率", "the rule-of-mixtures modulus"),
              "reference_rt": ("同じ合金状態の室温の耐力", "the room-temperature yield strength")}
-README_READINGS = {"cv_only": ("探索的、CV のみ", "exploratory, CV only")}
 
 
 def short_model_text(t: TaskResult) -> str:
@@ -88,8 +88,9 @@ def needs_reference_input(t: TaskResult) -> bool:
 
 
 def readme_rows(results: Results) -> list[dict]:
-    """One row per task: CV, test MAE, the strongest control and the gain over it, and the Reading. A task
-    read "CV only" shows the CV gain over its control and no test MAE."""
+    """One row per task: CV, test MAE, the best simple baseline in CV and on the test set with the gain over
+    each, and the Verdict (protocol 2.3: the lower of the development verdict and the test-side Reading). A
+    task with no test reading shows the CV side only."""
     rows = []
     for t in results.selected():
         s, e = t.selection, t.evaluation
@@ -100,24 +101,28 @@ def readme_rows(results: Results) -> list[dict]:
             status = L("モデル化しない", "not ready") if t.prepared and not t.ready else L("未学習", "not trained")
             rows.append({"property": prop, "task": task, "model": status})
             continue
-        r = reading(results, t) if t.evaluated else {"key": None}
-        key = r["key"]
+        v = verdict(results, t)
+        r, dev, key = v["reading"], v["dev"], v["key"]
+        label = verdict_label(key)
+        if v["cv_only"] and key not in (None, "not_shown"):
+            label += L("（CV のみ）", " (CV only)")
+        if v["indistinguishable"] and key not in (None, "not_shown"):
+            label += "†"
         row = {
             "property": prop, "task": task,
             "model": short_model_text(t),
             "cv": pm(s["cv_metrics"]["mae_mean"], s["cv_metrics"]["mae_std"]),
             "cv_r2": dec(s["cv_metrics"].get("r2_mean")),
-            "test": num(l1.get("test_mae")) if t.has_test and key != "cv_only" else MISSING,
-            "control": MISSING, "gain": MISSING,
-            "reading": MISSING if key is None else L(*README_READINGS.get(key, READINGS[key])),
+            "test": num(l1.get("test_mae")) if t.has_test and r.get("key") != "cv_only" else MISSING,
+            "control": MISSING, "gain": MISSING, "reading": label,
         }
-        if key == "cv_only" or (t.evaluated and not t.has_test):
-            row["control"] = (f"{control_short(t, 'base' if t.floor_control == 'Base' else 'mean')} "
-                              f"{num(s['floor_mae'])} (CV)")
-            row["gain"] = f"{pct(s['improvement_vs_floor_pct'])} (CV)"
-        elif "strongest" in r:
-            row["control"] = f"{control_short(t, r['strongest'])} {num(r['strongest_mae'])}"
-            row["gain"] = pct(r["improvement"])
+        cv_side = (f"{control_short(t, dev['strongest'])} {num(dev['strongest_cv_mae'])}", pct(dev["improvement_pct"])) \
+            if dev is not None else (MISSING, MISSING)
+        if "strongest" in r:
+            row["control"] = f"{cv_side[0]} / {control_short(t, r['strongest'])} {num(r['strongest_mae'])}"
+            row["gain"] = f"{cv_side[1]} / {pct(r['improvement'])}"
+        else:
+            row["control"], row["gain"] = f"{cv_side[0]} (CV)", f"{cv_side[1]} (CV)"
         if key in ("usable", "indicative") and needs_reference_input(t):
             row["reading"] += "*"
         rows.append(row)
@@ -127,8 +132,9 @@ def readme_rows(results: Results) -> list[dict]:
 README_COLUMNS = (
     ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
-    ("test", ("テスト MAE", "Test MAE")), ("control", ("最良の単純予測（MAE）", "Best simple baseline (MAE)")),
-    ("gain", ("最良の単純予測に対する改善（テスト）", "Gain over baseline (test)")),
+    ("test", ("テスト MAE", "Test MAE")),
+    ("control", ("最良の単純予測（MAE）：CV / テスト", "Best simple baseline (MAE): CV / test")),
+    ("gain", ("最良の単純予測に対する改善：CV / テスト", "Gain over baseline: CV / test")),
     ("reading", ("判定", "Verdict")),
 )
 
@@ -171,23 +177,33 @@ def _below_cv_note(results: Results) -> str | None:
 
 def readme_table_notes(results: Results) -> list[str]:
     """The footnote of the results table: how the final model, the best simple baseline (the strongest
-    control) and the Verdict (the Reading) are defined, that the Verdict was added after the first results,
-    and one sentence on test MAE below CV MAE (details in reports/summary.md). That the check fixed before
-    testing could not tell the tasks apart is said in the hand-written "How this was built and checked"."""
+    control) and the Verdict (protocol 2.3: the lower of the development verdict and the test-side Reading)
+    are defined, and one sentence on test MAE below CV MAE (details in reports/summary.md). That the check
+    fixed before testing could not tell the tasks apart is said in the hand-written "How this was built and
+    checked"."""
     cfg_report = results.cfg["report"]
     passed = [t for t in results.evaluated if t.evaluation["usable"]]
     below, r2 = cfg_report["reference_only_below_pct"], MIN_CV_R2
+    effect = results.cfg["modeling"]["dev_check"]["min_effect_pct"]
+    limit = cv_only_above(results.cfg)
     lines = [
         L(f"**最終モデル**：テストセットを開く前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部の保留評価）は"
-          f"一度だけ使った。**最良の単純予測**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。",
+          f"一度だけ使った。**最良の単純予測**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。CV と"
+          "テストで別々に選ぶ。",
           f"**Final model**: chosen by composition-grouped CV ({_fold_counts(results)}); the test set, an internal "
           f"hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error "
-          f"({_controls_text(results)}); the gain is how far the model's MAE falls below it."),
-        L(f"**判定**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
-          f"{r2:g} 未満なら参考、それ以外は実用可。最初の結果の後に追加した（[docs/audit.md](docs/audit.md) に記録、英語）。",
-          f"**Verdict**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
-          f"if the gain is below {below:g}% or the CV R² below {r2:g}; usable otherwise; added after the first results "
-          f"(logged in [docs/audit.md](docs/audit.md))."),
+          f"({_controls_text(results)}), chosen separately in CV and on the test set; the gain is how far the "
+          "model's MAE falls below it."),
+        L(f"**判定**（spec 2.3、どちらも 2.3 の実行前に固定）：開発側とテスト側のうち低いほう。開発側は CV の改善が {effect:g}% "
+          f"以上で実用可、0 より大きければ参考、それ以外は単純予測に及ばない（† CV MAE の差の対応のある区間が 0 を含む）。テスト側は "
+          f"1 つの組成グループがテストの {limit:.0%} を超えれば CV のみ（開発側だけで判定）、改善が {below:g}% 未満か CV の R² が "
+          f"{r2:g} 未満なら参考、それ以外は実用可。規則と記録は [docs/audit.md](docs/audit.md)（英語）。",
+          f"**Verdict** (spec 2.3; both parts fixed before the 2.3 run): the lower of the development and the test "
+          f"reading. Development: usable if the CV gain is at least {effect:g}%, indicative if above 0, otherwise not "
+          f"better than a simple baseline († the paired interval of the CV MAE difference holds 0). Test: CV only if "
+          f"one composition group holds over {limit:.0%} of the test records (the development reading alone), "
+          f"indicative if the test gain is below {below:g}% or the CV R² below {r2:g}, usable otherwise. Rules and "
+          "record: [docs/audit.md](docs/audit.md)."),
     ]
     third = []
     starred = [t for t in passed if needs_reference_input(t)]
@@ -488,18 +504,21 @@ def readme_limitations_block(results: Results) -> str:
 def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], created_at: str,
                   report_commit: str | None) -> dict[str, str]:
     """Every generated block of the README in the current README language (joint_limitation only with a
-    current joint result)."""
-    return {
+    current joint result; external_finding and external_limitation not when the external validation is
+    archived, so the blocks of the validation that was run are left as they are)."""
+    current = external_state(results) != "archived"
+    blocks = {
         "results": readme_block(results, created_at, report_commit),
         "bo_finding": readme_bo_finding(results),
-        "external_finding": readme_external_finding(results),
+        "external_finding": readme_external_finding(results) if current else None,
         "figures": readme_figures_block(results, figures),
         "learned": readme_learned_block(results),
         "literature": readme_literature_block(results),
         "limitations": readme_limitations_block(results),
-        "external_limitation": readme_external_limitation(results),
+        "external_limitation": readme_external_limitation(results) if current else None,
         **joint_block(results),
     }
+    return {name: text for name, text in blocks.items() if text is not None}
 
 
 def joint_block(results: Results) -> dict[str, str]:

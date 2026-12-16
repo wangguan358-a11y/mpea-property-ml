@@ -61,7 +61,9 @@ def leaves(tree, prefix=""):
 
 def test_default_config_resolves(default_cfg):
     assert default_cfg["config_name"] == "default"
-    assert default_cfg["spec_version"] == "2.2"
+    assert default_cfg["spec_version"] == "2.3"
+    assert default_cfg["split"]["holdout"] == "shared" and default_cfg["split"]["max_test_group_share"] == 0.4
+    assert default_cfg["report"]["external_spec"] == "2.2"           # EV1 tested the 2.2 model: archived under 2.3
     assert list(default_cfg["tasks"]) == ["hv", "ys", "uts_t", "elong_t", "ys_ht", "e_exp"]
     assert default_cfg["tasks"]["ys_ht"]["base"] == "reference_rt"
     assert default_cfg["tasks"]["e_exp"]["base"] == "physics_rom_e"
@@ -186,6 +188,19 @@ def test_missing_keys_are_reported(default_cfg):
     assert "modeling.optuna.seed: missing key" in errors
 
 
+def test_per_task_holdout_keeps_the_rules_of_2_2(default_cfg):
+    """split.holdout: per_task allows a time hold-out, manual test groups and any test_size, as in 2.2."""
+    cfg = resolve_config(edited(default_cfg, {"split.holdout": "per_task", "split.date_col": "year",
+                                              "split.test_size": 0.3}))
+    assert cfg["split"]["date_col"] == "year"
+    resolve_config(edited(default_cfg, {"split.holdout": "per_task", "split.test_group_ids": [1, 2]}))
+
+
+@pytest.mark.parametrize("size", [0.2, 0.25, 0.1, 1 / 3])
+def test_shared_holdout_accepts_whole_reciprocals_with_a_float_tolerance(default_cfg, size):
+    assert resolve_config(edited(default_cfg, {"split.test_size": size}))["split"]["test_size"] == size
+
+
 def test_every_problem_is_reported_at_once(default_cfg):
     cfg = edited(default_cfg, {
         "split.test_size": 2.0,
@@ -228,6 +243,16 @@ def test_every_problem_is_reported_at_once(default_cfg):
     ({"tasks.ys.base": "physics_rom_e"}, "tasks.ys.base"),
     # ranges
     ({"split.test_size": 1.5}, "split.test_size"),
+    # shared hold-out (protocol 2.3)
+    ({"split.holdout": "per_alloy"}, "split.holdout"),
+    ({"split.max_test_group_share": 0}, "split.max_test_group_share"),
+    ({"split.max_test_group_share": 1.5}, "split.max_test_group_share"),
+    ({"split.date_col": "year"}, "split.date_col"),                       # per_task only
+    ({"split.test_group_ids": [1, 2]}, "split.test_group_ids"),           # per_task only
+    ({"split.test_size": 0.3}, "split.test_size"),                        # 1 / test_size must be whole
+    ({"report.external_spec": "2"}, "report.external_spec"),
+    ({"modeling.dev_check.min_effect_pct": 0}, "modeling.dev_check.min_effect_pct"),
+    ({"modeling.dev_check.bootstrap": {"n": 10, "seed": 42, "level": 0.95}}, "modeling.dev_check.bootstrap.n"),
     ({"split.test_size": 0}, "split.test_size"),
     ({"split.max_folds": 1}, "split.max_folds"),
     ({"split.cv_repeats": 0}, "split.cv_repeats"),

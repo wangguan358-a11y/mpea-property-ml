@@ -44,6 +44,7 @@ from .diagnostics import (
     tuning_effect,
     within_key_reference,
 )
+from .devcheck import development_check
 from .features import frequent_composition_columns, is_composition_column
 from .fileio import (
     check_manifest,
@@ -374,6 +375,7 @@ def train_task(data: TaskData, cfg: Mapping, plan: Mapping | None = None) -> Tra
     mono_df, mono_summary = monotone_comparison(data, results, cfg, progress)
     top_share = top_group_error_share(locked, data)
     within = within_key_reference(data, locked.mae)
+    dev_check = development_check(data, results, locked, cfg)
     progress.log("stage F: diagnostics done")
 
     tables = {
@@ -442,6 +444,7 @@ def train_task(data: TaskData, cfg: Mapping, plan: Mapping | None = None) -> Tra
         "beats_floor_reps": selection["beats_floor_reps"],
         "floor_mae": selection["floor_mae"],
         "improvement_vs_floor_pct": selection["improvement_vs_floor_pct"],
+        "development_check": dev_check,       # protocol 2.3: verdict against the strongest trivial prediction in CV
         "top_group_error_share": top_share["share"],
         "within_key_sd_ref": within,
         "cv_stability": stab["cv_stability"],
@@ -475,6 +478,10 @@ def train_task(data: TaskData, cfg: Mapping, plan: Mapping | None = None) -> Tra
     log.info("[%s] locked %s: CV MAE %.4g ± %.3g vs floor %s %.4g (%s)", data.task_id, final.locked.scheme_id,
              locked.mae, locked.metrics["mae_std"] or 0.0, selection["floor_control"], selection["floor_mae"],
              selection["status"])
+    log.info("[%s] development verdict: %s (gain %s%% over the strongest control %s, CV MAE %.4g; paired interval of "
+             "the MAE difference [%.4g, %.4g])", data.task_id, dev_check["verdict"],
+             "n/a" if dev_check["improvement_pct"] is None else f"{dev_check['improvement_pct']:.1f}",
+             dev_check["strongest"], dev_check["strongest_cv_mae"], *dev_check["difference_ci"])
     return TrainOutput(
         task_id=data.task_id, selection=selection_record, development=development, final_model=final_model,
         fold_models=_fold_models(final), tables=tables, final_oof=np.asarray(final.final_run["oof"], dtype=float),
