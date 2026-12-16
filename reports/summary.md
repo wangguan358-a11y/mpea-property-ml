@@ -65,6 +65,15 @@ _This section: external run `20261211T010214Z` (code `bce2adeda834`), created 20
 |---|---|---|---|---|
 | `ev1` | `52dc212525606f5b` | `20261211T010214Z` | `20261211T002805Z` | `a9f2b7aaf4b73055` |
 
+## Joint evaluation (descriptive)
+
+- `yield_elongation` (ys & elong_t), 53 development compositions: residual ρ -0.54 [-0.68, -0.33]; both reached the medians 11.1%, product 23.1%, paired 17.3%; rank agreement 0.99.
+- `yield_tensile` (ys & uts_t), 57 development compositions: residual ρ 0.66 [0.48, 0.80]; both reached the medians 40.7%, product 31.9%, paired 40.3%; rank agreement 0.98; predicted ys > uts_t in 15 of 194.
+- Descriptive only; nothing here selects or changes a model. Details: `reports/08_joint.md`.
+
+_This section: joint run `20261216T023058Z` from evaluate run `20261216T022451Z` (code `3e204d844db2`), created 2026-12-16T02:30:58+00:00._
+
+
 ## Next steps
 
 - Details of each step: `reports/01_data.md`, `reports/02_model_selection.md`, `reports/03_evaluation.md`, `reports/04_prediction.md`, `reports/05_bo.md`, `reports/06_posthoc.md`.
