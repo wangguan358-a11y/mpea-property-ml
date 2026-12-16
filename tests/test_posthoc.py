@@ -109,6 +109,18 @@ def test_indicative_limitation_names_both_reasons():
     assert ja == "- **`both` は参考扱い：** 最良の単純予測（平均値）に対するテストでの改善が +19.0%、CV の R² が 0.29。"
 
 
+def test_indicative_limitation_names_the_baseline_as_the_results_table_does():
+    """The base control is named as in the README results table (the rule of mixtures for e_exp)."""
+    rom = _task("rom", test_mae=50.0, base_mae=55.0, rule="physics_rom_e", dev=_dev("usable", 30.0, strongest="base"))
+    results = _results({"rom": rom})
+    with readme_language("en"):
+        (en,) = indicative_limitation(results)
+    with readme_language("ja"):
+        (ja,) = indicative_limitation(results)
+    assert en == "- **`rom` is indicative only:** a test gain of +9.1% over the best simple baseline (rule of mixtures)."
+    assert ja == "- **`rom` は参考扱い：** 最良の単純予測（混合則）に対するテストでの改善が +9.1%。"
+
+
 def test_indicative_limitation_of_several_tasks_spaces_latin_text():
     """Each task gets its own sentence; a sentence that starts with Latin text has a space after は."""
     results = _results({"weak": _task("weak", test_mae=81.0), "low_r2": _task("low_r2", cv_r2=0.29)})
@@ -180,6 +192,17 @@ def test_shared_holdout_limitation_says_the_list_is_not_new_data():
     assert en.endswith("can still sit on both sides (Finding 1).")
     assert ja.startswith("- **共通のテストリスト：**") and "3 件）のうち 2 件" in ja and "新しい独立なテストではない。" in ja
     assert ja.endswith("両側に入ることは変わらない（発見 1）。")
+
+
+def test_shared_holdout_limitation_counts_the_joint_pairs_on_the_test_side():
+    tasks = {task_id: _task(task_id) for task_id in ("ys", "uts_t", "elong_t")}    # test groups 5, 6, 7 in each
+    results = _results(tasks)
+    with readme_language("en"):
+        en = holdout_limitation(results)
+    with readme_language("ja"):
+        ja = holdout_limitation(results)
+    assert "Only 3 (`yield_elongation`) and 3 (`yield_tensile`) compositions have both properties" in en
+    assert "組成は 3 件（`yield_elongation`）と 3 件（`yield_tensile`）だけなので" in ja
 
 
 # ---------------------------------------------------------- scaled reference

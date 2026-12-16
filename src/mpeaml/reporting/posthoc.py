@@ -222,8 +222,9 @@ def shared_holdout_limitation(results: Results) -> str:
         text += L(f"。{parts} はテストセットを持たず CV だけで読む", f". {parts}: no test set, read from CV only")
     pairs = joint_test_compositions(results)
     if pairs:
-        listed = L("、", ", ").join(L(f"{n}（`{name}`）", f"{n} (`{name}`)") for name, n in pairs)
-        text += L(f"。結合評価のペアの両方の物性がテスト側にある組成は {listed} だけなので、結合評価は主に開発側で読む",
+        items = [L(f"{n} 件（`{name}`）", f"{n} (`{name}`)") for name, n in pairs]
+        listed = L("と ".join(items), ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0])
+        text += L(f"。結合評価のペアの両方の物性がテスト側にある組成は {listed}だけなので、結合評価は主に開発側で読む",
                   f". Only {listed} compositions have both properties of a joint pair on the test side, so the joint "
                   "evaluation rests mainly on its development side")
     text += L("。リストは組成だけで分けるので、同じ文献の合金が開発とテストの両側に入ることは変わらない（発見 1）",
@@ -292,14 +293,16 @@ def _verdict_reasons(t: TaskResult, v: dict) -> tuple[str, str]:
     """Why a task reads indicative or not better (English, Japanese), from both parts of the 2.3 verdict."""
     r, dev = v["reading"], v["dev"]
     en, ja = [], []
+    from .readme import control_short          # the names of the README results table
+
     if dev is not None and dev["verdict"] != "usable":
-        name = control_name(t, dev["strongest"])
+        name = control_short(t, dev["strongest"])
         en.append(f"a CV gain of {pct(dev['improvement_pct'])} over the best simple baseline ({name})"
                   + (", not distinguishable from zero" if v["indistinguishable"] else ""))
         ja.append(f"最良の単純予測（{name}）に対する CV の改善が {pct(dev['improvement_pct'])}"
                   + ("で、0 と区別できない" if v["indistinguishable"] else ""))
     if r.get("key") == "indicative" and r.get("weak"):
-        name = control_name(t, r["strongest"])
+        name = control_short(t, r["strongest"])
         en.append(f"a test gain of {pct(r['improvement'])} over the best simple baseline ({name})")
         ja.append(f"最良の単純予測（{name}）に対するテストでの改善が {pct(r['improvement'])}")
     if r.get("key") == "indicative" and r.get("low_r2"):

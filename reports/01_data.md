@@ -40,7 +40,7 @@ One list of test groups for every task (`data/processed/holdout.csv`), drawn fro
 - The new test set is not new data: most of its compositions were development data under 2.2 (last column), and the rules and feature hypotheses were written after those results had been seen. The models are retrained, so nothing leaks directly, but it is not a fresh independent test.
 - The most-studied alloys no longer enter the test set, so the test scores describe less-studied alloys.
 - Few compositions have both properties of a joint pair on the test side, so the joint evaluation's test side has wide intervals; its development side stays the main evidence.
-- The list separates compositions only: alloys of one publication can still sit on both sides (test records from development publications, table above).
+- The list separates compositions only: alloys of one publication can still sit on both sides (test records from development publications: table below).
 
 ## Data quality and leakage checks
 

@@ -145,7 +145,7 @@ def shared_section(results: Results) -> list[str]:
             ("Few compositions have both properties of a joint pair on the test side, so the joint evaluation's test "
              "side has wide intervals; its development side stays the main evidence."),
             ("The list separates compositions only: alloys of one publication can still sit on both sides "
-             "(test records from development publications, table above)."),
+             "(test records from development publications: table below)."),
         ]),
     ])
 
