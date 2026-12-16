@@ -179,3 +179,11 @@ external:                                   # external validation EV1 (docs/desi
   min_effect_pct: 20.0                      # the same 20% as report.reference_only_below_pct
   bootstrap: {n: 2000, seed: 42, level: 0.95}
   change_log: []                            # every change after registration, as in bo.change_log
+
+joint:                                     # descriptive: what separate models miss when two properties are read together
+  pairs:
+    yield_elongation: {tasks: [ys, elong_t], ordered: false}
+    yield_tensile: {tasks: [ys, uts_t], ordered: true}      # ordered: the first can never exceed the second
+  min_groups: 10                           # fewer compositions on a side: counts only
+  bootstrap: {n: 2000, seed: 42, level: 0.95}
+  change_log: []                           # every change after the first production run, as in bo.change_log

@@ -4,7 +4,8 @@
 
 fetch -> (load_db, with --source postgres) -> prepare -> train -> evaluate -> predict (the
 example input, --no-log) -> bo -> posthoc (analyses added after the first results; they read the results
-and feed nothing back) -> external (the registered external validation of the locked model) -> report
+and feed nothing back) -> joint (two properties read together from the saved predictions; descriptive)
+-> external (the registered external validation of the locked model) -> report
 -> notebooks (with --notebooks). The bo step
 needs the optional bo dependencies; without them it is skipped with the install command, and
 the results then lack BO, so they must not be committed. The external step runs only when
@@ -90,6 +91,7 @@ def plan(source: str, config: str | None, tasks: list[str] | None, log_level: st
                                 f"predictions/{EXAMPLE_PREDICTIONS}", "--no-log", *common)),
         *([Step("bo", _module("bo", *common))] if with_bo else []),
         Step("posthoc", _module("posthoc", *common)),
+        Step("joint", _module("joint", *common)),
         *([Step("external", _module("external", *common))] if with_external else []),
         Step("report", _module("report", *(["--update-readme"] if update_readme else []), *common)),
     ]

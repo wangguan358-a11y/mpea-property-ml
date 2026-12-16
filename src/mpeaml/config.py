@@ -487,6 +487,13 @@ _SCHEMA = _Struct(
         bootstrap=_Struct(n=_Int(100), seed=_SEED, level=_Float(0, 1, lo_open=True, hi_open=True)),
         change_log=_List(_Struct(date=_Date(), change=_Str(), reason=_Str(), seen_results=_Bool()), unique=False),
     ),
+    joint=_Struct(                                                     # joint evaluation (descriptive only)
+        pairs=_Map(_Struct(tasks=_List(_Str(pattern=_IDENT), min_len=2), ordered=_Bool()),
+                   keys=_Str(pattern=_IDENT), min_len=1),
+        min_groups=_Int(2),
+        bootstrap=_Struct(n=_Int(100), seed=_SEED, level=_Float(0, 1, lo_open=True, hi_open=True)),
+        change_log=_List(_Struct(date=_Date(), change=_Str(), reason=_Str(), seen_results=_Bool()), unique=False),
+    ),
 )
 
 
@@ -591,6 +598,30 @@ def _cross_check(cfg: dict, errors: list[str]) -> None:
 
     _check_bo(_dict(cfg.get("bo")), tasks, data, errors)
     _check_external(_dict(cfg.get("external")), tasks, data, errors)
+    _check_joint(_dict(cfg.get("joint")), tasks, errors)
+
+
+def _check_joint(joint: dict, tasks: dict, errors: list[str]) -> None:
+    """Cross-key rules of the joint block: each pair names two different configured tasks, and an
+    ordered pair (the first can never exceed the second) needs the same unit for both."""
+    for name, pair in _dict(joint.get("pairs")).items():
+        if not isinstance(pair, dict) or not isinstance(pair.get("tasks"), list):
+            continue
+        where = f"joint.pairs.{name}.tasks"
+        ids = pair["tasks"]
+        if len(ids) != 2:
+            errors.append(f"{where}: needs exactly two tasks, got {len(ids)}")
+            continue
+        unknown = [t for t in ids if isinstance(t, str) and t not in tasks]
+        for task_id in unknown:
+            errors.append(f"{where}: {_unknown('task', task_id, tasks)}")
+        if unknown:
+            continue
+        if pair.get("ordered") is True:
+            units = [_dict(tasks[t]).get("unit") for t in ids]
+            if units[0] != units[1]:
+                errors.append(f"joint.pairs.{name}.ordered: the two tasks have different units ({units[0]}, {units[1]}); "
+                              "an order is only defined in one unit")
 
 
 CATEGORICAL_CONDITIONS = ("test_type",)

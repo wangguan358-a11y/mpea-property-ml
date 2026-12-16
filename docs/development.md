@@ -28,7 +28,7 @@ python -m mpeaml.run_all --notebooks                                # CSV mode (
 python -m mpeaml.run_all --config configs/fast.yaml --tasks e_exp   # smoke test only; never commit its results
 ```
 
-`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → posthoc → external → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`. The `external` step (the external validation of the locked `hv` model) runs only when it is enabled and registered ([External validation (EV1)](#external-validation-ev1)); otherwise `run_all` skips it and logs why.
+`run_all` runs `fetch → (load_db) → prepare → train → evaluate → predict → bo → posthoc → joint → external → report → notebooks`, prints the time of each step and, on a failure, the commands to resume from the failed step. It updates the generated blocks of the README only with `configs/default.yaml`. The `external` step (the external validation of the locked `hv` model) runs only when it is enabled and registered ([External validation (EV1)](#external-validation-ev1)); otherwise `run_all` skips it and logs why.
 
 Every `run_all` writes into the checkout: the git-ignored `data/`, `runs/`, `models/` and `predictions/`, and the committed `reports/` and `figures/` (and `notebooks/` with `--notebooks`). A run with `configs/fast.yaml` therefore replaces the committed reports and figures with its own, and the runs of a production run that the README may later be regenerated from. For a trial run use `pytest -m slow`, which runs the same steps in a temporary folder, or Docker (`docker-out/`). `git checkout -- . && git clean -fd reports figures` restores the committed files; the git-ignored folders are not restored.
 
@@ -157,6 +157,17 @@ python -m mpeaml.report --update-readme
 
 The committed EV1 results were not computed in the Docker image of the main results: the locked model comes from a new `hv` run made on 2026-12-11 outside the image (evaluate run `20261211T002805Z`, Python 3.14.6, recorded in `docs/external_registration.json`), which reproduced the committed CV and test MAE (72.03 and 69.06 HV).
 
+### Joint evaluation
+
+`python -m mpeaml.joint` reads yield strength together with elongation and with tensile strength from the saved predictions, without fitting anything ([design_decisions.md](design_decisions.md#joint-evaluation-descriptive)); `run_all` runs it after `posthoc`. It reads only `runs/deliverables.json` and `runs/all_targets/predictions.csv` and writes `runs/joint/` (git-ignored). **Both files must come from one `evaluate` run of every task**: `evaluate --tasks ...` rewrites them with the selected tasks only, so after a partial re-run (for example the `hv` run of 2026-12-11 for the external validation) they hold that task alone. Re-run a partial `evaluate` in another folder (`docker-out/`), never in the `runs/` of the committed results. Without both tasks of a pair in the table, the pair is skipped with the reason; the step re-runs nothing. Before running it on the committed results, check that the table holds all six tasks from one `evaluate` run, and, if it does not, run the production config again in Docker and confirm that every task's CV MAE and test MAE equal `reports/summary.md`.
+
+```bash
+python -m mpeaml.joint                                # runs/joint/joint.json and joint_pairs.csv
+python -m mpeaml.report --joint-only --update-readme  # reports/08_joint.md, figures/08_joint/, its summary.md section, the joint_limitation block
+```
+
+`report --joint-only` writes only those outputs; the external validation is not touched, so its state is not checked (the other refusals of `--update-readme` apply). Until there is a current joint result, the `joint_limitation` block keeps its hand-written text. After the first production run every change of the `joint` block goes into `joint.change_log`.
+
 ## Tests and CI
 
 ```bash
@@ -175,7 +186,7 @@ python -m mpeaml.predict --input examples/new_alloys.csv            # appends to
 python -m mpeaml.predict --input my_alloys.csv --output out.csv --no-log
 ```
 
-The input has the columns `alloy_id, formula, processing, test_type, test_temperature, rt_ys`; lines starting with `#` are comments. Only models that passed the baseline check in `evaluate` are used, and every prediction carries an input-coverage status (In-domain / Partial / Strong extrapolation), which is a risk indicator, not a confidence level. `rt_ys` (room-temperature yield strength of the same alloy state) is used by `ys_ht` only. **The `rt_ys` value in `examples/new_alloys.csv` is an illustrative example value, not a measured value.**
+The input has the columns `alloy_id, formula, processing, test_type, test_temperature, rt_ys`; lines starting with `#` are comments. When the predicted yield strength of an alloy is above its predicted tensile strength, both rows carry a `contradiction` warning. Only models that passed the baseline check in `evaluate` are used, and every prediction carries an input-coverage status (In-domain / Partial / Strong extrapolation), which is a risk indicator, not a confidence level. `rt_ys` (room-temperature yield strength of the same alloy state) is used by `ys_ht` only. **The `rt_ys` value in `examples/new_alloys.csv` is an illustrative example value, not a measured value.**
 
 ## Pinned requirements
 
@@ -234,4 +245,4 @@ figures/        generated figures (figures/readme/ holds the README figures)
 .github/        workflows/ci.yml
 ```
 
-Created at run time and never committed: `data/` (including the external file in `data/external/`), `runs/` (including `runs/bo/` and `runs/external/`), `models/`, `predictions/`, `docker-out/` (outputs of Docker runs).
+Created at run time and never committed: `data/` (including the external file in `data/external/`), `runs/` (including `runs/bo/`, `runs/joint/` and `runs/external/`), `models/`, `predictions/`, `docker-out/` (outputs of Docker runs).

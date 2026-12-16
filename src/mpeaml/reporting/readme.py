@@ -19,6 +19,7 @@ from .selection import split_ratios
 from .evaluation import importance_ready
 from .bo import CHECK_SOURCES, readme_bo_finding
 from .external import readme_external_finding, readme_external_limitation
+from .joint import readme_joint_limitation
 from .posthoc import CV_ONLY_ABOVE, holdout_limitation, indicative_limitation, MIN_CV_R2, reading, READINGS
 
 
@@ -486,7 +487,8 @@ def readme_limitations_block(results: Results) -> str:
 
 def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], created_at: str,
                   report_commit: str | None) -> dict[str, str]:
-    """Every generated block of the README in the current README language."""
+    """Every generated block of the README in the current README language (joint_limitation only with a
+    current joint result)."""
     return {
         "results": readme_block(results, created_at, report_commit),
         "bo_finding": readme_bo_finding(results),
@@ -496,7 +498,15 @@ def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], create
         "literature": readme_literature_block(results),
         "limitations": readme_limitations_block(results),
         "external_limitation": readme_external_limitation(results),
+        **joint_block(results),
     }
+
+
+def joint_block(results: Results) -> dict[str, str]:
+    """{"joint_limitation": text} when there is a current joint result; empty otherwise, so the block (which
+    holds the hand-written limitation until the first joint run) is left as it is."""
+    text = readme_joint_limitation(results)
+    return {} if text is None else {"joint_limitation": text}
 
 
 def write_report(path: str | Path, text: str) -> Path:

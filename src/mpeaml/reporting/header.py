@@ -44,6 +44,12 @@ def provenance(results: Results, step: str) -> dict:
         commits = unique([record.get("code_commit")])
         created = unique([record.get("created_at")])
         run_id = record.get("run_id")
+    elif step == "joint":
+        record = (results.joint.record if results.joint else None) or {}
+        config = unique([record.get("config_name") if record else results.cfg["config_name"]])
+        commits = unique([record.get("code_commit")])
+        created = unique([record.get("created_at")])
+        run_id = record.get("run_id")
     elif step == "bo":
         record = (results.bo.record if results.bo else None) or {}
         # without a BO record the report itself is the only output: show the config it was made with
@@ -80,7 +86,7 @@ def header(results: Results, title: str, step: str, created_at: str, report_comm
         f"- data_commit: `{p['data_commit']}`",
     ]
     if step not in ("data", "selection"):
-        which = step if step in ("bo", "posthoc", "external") else "evaluate"
+        which = step if step in ("bo", "posthoc", "external", "joint") else "evaluate"
         lines.append(f"- run_id ({which}): {code(p['run_id'])}")
     created = ", ".join(p["created"]) or unrecorded
     report_code = code(report_commit) if report_commit else unrecorded
@@ -102,6 +108,8 @@ def header(results: Results, title: str, step: str, created_at: str, report_comm
         stale += [f"post-hoc: {s}" for s in results.posthoc_stale]
     if step == "external" and results.external is not None:
         stale += [f"external: {s}" for s in results.external.stale]
+    if step == "joint" and results.joint is not None:
+        stale += [f"joint: {s}" for s in results.joint.stale]
     if stale:
         lines += ["> Files from older runs were not read: " + "; ".join(stale), ""]
     return lines

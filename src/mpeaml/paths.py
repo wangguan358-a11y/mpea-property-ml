@@ -70,6 +70,11 @@ def external_dir() -> Path:
     return ROOT / "runs" / "external"
 
 
+def joint_dir() -> Path:
+    """runs/joint/ (joint evaluation of two properties; descriptive only)."""
+    return ROOT / "runs" / "joint"
+
+
 def log_dir() -> Path:
     return ROOT / "runs" / "logs"
 
