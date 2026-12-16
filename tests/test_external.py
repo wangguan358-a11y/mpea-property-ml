@@ -683,7 +683,8 @@ def test_run_all_skips_the_external_step_unless_enabled_selected_and_registered(
     assert ex.skip_reason(cfg, ["hv"]) is None
     steps = [s.name for s in run_all.plan("csv", None, None, "INFO", update_readme=False, run_notebooks=False,
                                           root=locked.root)]
-    assert steps[steps.index("posthoc") + 1] == "external" and steps[steps.index("external") + 1] == "report"
+    assert steps[steps.index("posthoc") + 1] == "joint" and steps[steps.index("joint") + 1] == "external"
+    assert steps[steps.index("external") + 1] == "report"
     assert "external" not in [s.name for s in run_all.plan("csv", None, None, "INFO", update_readme=False,
                                                            run_notebooks=False, root=locked.root,
                                                            with_external=False)]

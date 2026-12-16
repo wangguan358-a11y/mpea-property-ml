@@ -1,12 +1,14 @@
 """Step reports, all figures and the README blocks.
 
-    python -m mpeaml.report [--update-readme] [--external-only] [--predictions CSV] [--config FILE] [--tasks TASK ...]
+    python -m mpeaml.report [--update-readme] [--external-only | --joint-only] [--predictions CSV] [--config FILE]
+                            [--tasks TASK ...]
 
-Reads the results of prepare / train / evaluate / predict / bo / posthoc / external, draws every figure
-into figures/, writes reports/01_data.md ... 07_external.md and summary.md
+Reads the results of prepare / train / evaluate / predict / bo / posthoc / joint / external, draws every
+figure into figures/, writes reports/01_data.md ... 08_joint.md and summary.md
 (English) and renders the model cards from the recorded results (reports/model_cards/). With
 --update-readme only the generated blocks (results, bo_finding, external_finding, literature, figures,
-learned, limitations, external_limitation) of README.md (English) and README-日本語.md (Japanese) are
+learned, limitations, external_limitation and, with a current joint result, joint_limitation) of README.md
+(English) and README-日本語.md (Japanese) are
 rewritten, and only when the results and the working tree are committed: it stops with an error when
 code_commit is unrecorded or the git working tree has uncommitted changes. It also stops when the
 external validation is registered but has no current result, or when that result was not made after
@@ -17,6 +19,11 @@ figures (figures/07_external/ and figures/readme/fig4_external_validation.png), 
 section of reports/summary.md (replaced in place) and, with --update-readme, the external_finding and
 external_limitation blocks of the READMEs; every other report, figure and block is left as it is. It
 needs only the runs/ and models/ of the locked task.
+
+--joint-only writes the outputs of the joint evaluation alone: reports/08_joint.md, figures/08_joint/,
+the Joint evaluation section of reports/summary.md (replaced in place) and, with --update-readme, the
+joint_limitation block of the READMEs. It does not touch the external validation, so it does not check
+its state; the other refusals of --update-readme apply.
 
 No new analysis or metric is computed; the only file read besides CSV / JSON is development.joblib,
 for the trial table of the final LightGBM tuning (figures of the tuning process).
@@ -53,6 +60,11 @@ from .reporting import (
     external_figure_inputs,
     external_report,
     external_state,
+    JOINT_FIGURE_DIR,
+    JOINT_SECTION,
+    joint_figure_inputs,
+    joint_report,
+    joint_state,
     final_oof_panels,
     group_mae_panels,
     importance_panels,
@@ -70,6 +82,7 @@ from .reporting import (
     readme_commit,
     readme_external_finding,
     readme_external_limitation,
+    readme_joint_limitation,
     readme_physics_inputs,
     readme_split_tables,
     readme_language,
@@ -79,6 +92,7 @@ from .reporting import (
     shap_panels,
     split_panels,
     summary_external_section,
+    summary_joint_section,
     summary_report,
     task_frames,
     tensile_records,
@@ -90,13 +104,15 @@ from .tuning import TUNED_PARAMS
 
 log = logging.getLogger("mpeaml.report")  # not __name__: it is "__main__" under `python -m`
 
-FIGURE_DIRS = ("01_data", "02_model_selection", "03_evaluation", "04_prediction", "05_bo", "07_external", "readme")
+FIGURE_DIRS = ("01_data", "02_model_selection", "03_evaluation", "04_prediction", "05_bo", "07_external", "08_joint",
+               "readme")
 # Figures linked from the README (figures/readme/), numbered in README order; the physics-baseline figure of
 # e_exp is in figures/03_evaluation/.
 README_FIGURES = {"readme_split": "fig1_split_sensitivity", "readme_parity": "fig2_parity",
                   "readme_selection": "fig3_selection_simulation", "readme_external": "fig4_external_validation"}
 EXTERNAL_FIGURE_DIR = "07_external"
 EXTERNAL_README_BLOCKS = ("external_finding", "external_limitation")
+JOINT_README_BLOCK = "joint_limitation"
 
 
 class FigureWriter:
@@ -236,6 +252,14 @@ def external_figures(results: Results, out: FigureWriter) -> None:
     out.put("readme_external", "readme", README_FIGURES["readme_external"], plots.fig_external_validation(**inputs))
 
 
+def joint_figures(results: Results, out: FigureWriter) -> None:
+    """figures/08_joint/residual_pairs.png, when there is a current joint result."""
+    panels = joint_figure_inputs(results)
+    if panels is None:
+        return
+    out.put("joint_residuals", JOINT_FIGURE_DIR, "residual_pairs", plots.fig_joint_residuals(panels))
+
+
 def readme_figures(results: Results, out: FigureWriter) -> None:
     if results.trained:
         out.put("readme_split", "readme", README_FIGURES["readme_split"],
@@ -269,6 +293,7 @@ def make_figures(results: Results) -> dict[str, list[str]]:
     with timed(log, "figures 05_bo"):
         bo_figures(results, out)
     external_figures(results, out)
+    joint_figures(results, out)
     log.info("wrote %d figure file(s) to figures/", sum(len(v) for v in out.written.values()))
     return out.written
 
@@ -380,11 +405,12 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_readme: b
     for problem in results.posthoc_stale:
         log.warning("posthoc results not used: %s", problem)
     log_external(results)
+    log_joint(results)
     figures = make_figures(results)
     builders = {
         "01_data": data_report, "02_model_selection": model_selection_report, "03_evaluation": evaluation_report,
         "04_prediction": prediction_report, "05_bo": bo_report, "06_posthoc": posthoc_report,
-        "07_external": external_report, "summary": summary_report,
+        "07_external": external_report, "08_joint": joint_report, "summary": summary_report,
     }
     assert tuple(builders) == REPORT_STEMS
     reports = [write_report(paths.reports_dir() / report_file(stem), build(results, figures, created, commit))
@@ -401,6 +427,15 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_readme: b
             log.info("%s blocks %s", name, "updated" if updated else "unchanged")
             changed = changed or updated
     return {"figures": figures, "reports": reports, "model_cards": cards, "readme_changed": changed}
+
+
+def log_joint(results: Results) -> None:
+    state = joint_state(results)
+    log.info("joint evaluation: %s", state.replace("_", " "))
+    for problem in results.joint.stale if results.joint is not None else []:
+        log.warning("joint results not used: %s", problem)
+    if state != "current":
+        log.info("the README joint_limitation block is left as it is (no current joint result)")
 
 
 def log_external(results: Results) -> None:
@@ -455,6 +490,50 @@ def run_external(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_
     return {"figures": out.written, "reports": reports, "readme_changed": changed}
 
 
+def run_joint(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_readme: bool = False,
+              check_git: bool = True) -> dict:
+    """The outputs of the joint evaluation alone (--joint-only): reports/08_joint.md, figures/08_joint/, the
+    Joint evaluation section of reports/summary.md and, with update_readme, the joint_limitation block of the
+    READMEs (only with a current joint result). Other reports, figures and blocks are not touched. The external
+    validation is not touched either, so its state is not checked; readme_update_problems (with check_git)
+    still applies."""
+    task_ids = select_tasks(cfg, task_ids)
+    results = load_results(cfg, task_ids)
+    created, commit = now_iso(), code_commit(paths.ROOT)
+    if update_readme:
+        problems = readme_update_problems(paths.ROOT, results, commit) if check_git else []
+        if problems:
+            raise ReadmeBlockError("--update-readme refused: " + "; ".join(problems))
+    log_joint(results)
+    out = FigureWriter(paths.figures_dir())
+    for png in (out.root / JOINT_FIGURE_DIR).glob("*.png"):
+        png.unlink()
+    joint_figures(results, out)
+    reports = [write_report(paths.reports_dir() / report_file("08_joint"),
+                            joint_report(results, out.written, created, commit))]
+    summary = paths.reports_dir() / report_file("summary")
+    if summary.is_file():
+        text = summary.read_text(encoding="utf-8")
+        reports.append(write_report(summary, replace_section(text, JOINT_SECTION, summary_joint_section(results))))
+    else:
+        log.warning("%s is missing: its Joint evaluation section is not written (run the full report)",
+                    paths.rel_to_root(summary))
+    log.info("wrote %s and %d joint figure file(s)", ", ".join(paths.rel_to_root(p) for p in reports),
+             sum(len(v) for v in out.written.values()))
+    changed = None
+    if update_readme:
+        changed = False
+        for lang, name in README_FILES.items():
+            with readme_language(lang):
+                text = readme_joint_limitation(results)
+            if text is None:
+                continue
+            updated = update_readme_blocks(paths.ROOT / name, {JOINT_README_BLOCK: text})
+            log.info("%s joint block %s", name, "updated" if updated else "unchanged")
+            changed = changed or updated
+    return {"figures": out.written, "reports": reports, "readme_changed": changed}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = base_parser("report", "Step reports, figures and the README blocks.")
     parser.add_argument("--update-readme", action="store_true",
@@ -463,10 +542,15 @@ def main(argv: list[str] | None = None) -> int:
                              "unrecorded or the git working tree has uncommitted changes")
     parser.add_argument("--predictions", default=None,
                         help="predict output to summarize (default: predictions/example_predictions.csv)")
-    parser.add_argument("--external-only", action="store_true",
-                        help="write only the outputs of the external validation: reports/07_external.md, its "
-                             "figures, the External validation section of reports/summary.md and, with "
-                             "--update-readme, the external_finding and external_limitation README blocks")
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--external-only", action="store_true",
+                      help="write only the outputs of the external validation: reports/07_external.md, its "
+                           "figures, the External validation section of reports/summary.md and, with "
+                           "--update-readme, the external_finding and external_limitation README blocks")
+    only.add_argument("--joint-only", action="store_true",
+                      help="write only the outputs of the joint evaluation: reports/08_joint.md, figures/08_joint/, "
+                           "the Joint evaluation section of reports/summary.md and, with --update-readme, the "
+                           "joint_limitation README block")
     args = parser.parse_args(argv)
     setup_logging("report", args.log_level)
     try:
@@ -486,6 +570,8 @@ def _main(args) -> int:
         with timed(log, "report"):
             if args.external_only:
                 run_external(cfg, task_ids, update_readme=args.update_readme)
+            elif args.joint_only:
+                run_joint(cfg, task_ids, update_readme=args.update_readme)
             else:
                 run(cfg, task_ids, update_readme=args.update_readme, predictions=args.predictions)
     except ReadmeBlockError as exc:

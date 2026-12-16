@@ -295,6 +295,44 @@ def row_warnings(details: Mapping, fractions: Mapping[str, float], features: pd.
     return out
 
 
+TARGET_NAMES = {"ys": "yield strength", "uts": "tensile strength", "elongation": "elongation", "hv": "hardness",
+                "e_exp": "Young's modulus"}
+
+
+def contradiction_text(name_a: str, value_a: float, name_b: str, value_b: float, unit: str) -> str:
+    return (f"contradiction: predicted {name_a} {value_a:.0f} {unit} is above predicted {name_b} {value_b:.0f} {unit}; "
+            "do not use the two together")
+
+
+def add_contradictions(table: pd.DataFrame, cfg: Mapping) -> int:
+    """Warn on both rows when an alloy's prediction of the first task of an ordered joint pair (joint.pairs with
+    ordered: true, e.g. ys and uts_t) is above that of the second, which is physically impossible. Only alloys
+    predicted in both tasks are compared (uts_t predicts tensile tests only, so compression rows never are).
+    Changes `table` in place; returns the number of alloys warned about."""
+    flagged = set()
+    table["warnings"] = table["warnings"].astype(object)
+    done = table["status"].eq(STATUS_PREDICTED)
+    for pair in cfg["joint"]["pairs"].values():
+        if not pair["ordered"]:
+            continue
+        task_a, task_b = pair["tasks"]
+        a = table.loc[done & table["task_id"].eq(task_a)].set_index("record_id")
+        b = table.loc[done & table["task_id"].eq(task_b)].set_index("record_id")
+        for record_id in a.index.intersection(b.index):
+            value_a, value_b = float(a.at[record_id, "predicted"]), float(b.at[record_id, "predicted"])
+            if value_a <= value_b:
+                continue
+            text = contradiction_text(TARGET_NAMES.get(cfg["tasks"][task_a]["target"], task_a), value_a,
+                                      TARGET_NAMES.get(cfg["tasks"][task_b]["target"], task_b), value_b,
+                                      cfg["tasks"][task_a]["unit"])
+            rows = table.index[table["record_id"].eq(record_id) & table["task_id"].isin((task_a, task_b))]
+            for i in rows:
+                old = table.at[i, "warnings"]
+                table.at[i, "warnings"] = text if old is None or pd.isna(old) or old == "" else f"{old}; {text}"
+            flagged.add(record_id)
+    return len(flagged)
+
+
 def predict_task(task_id: str, bundle: Mapping, alloys: pd.DataFrame, cfg: Mapping) -> pd.DataFrame:
     """Predictions of one task for every alloy (empty prediction and a reason where not possible).
 
@@ -408,6 +446,9 @@ def run(cfg: Mapping, input_path: str | Path, task_ids: Iterable[str] | None = N
                  merged.loc[done, "coverage_status"].value_counts().to_dict())
 
     table = pd.concat(parts, ignore_index=True)
+    flagged = add_contradictions(table, cfg)
+    if flagged:
+        log.warning("%d alloy(s) with contradictory predictions (see the warnings column)", flagged)
     order = {rid: i for i, rid in enumerate(alloys["record_id"])}
     table = table.sort_values(by="record_id", key=lambda s: s.map(order), kind="mergesort").reset_index(drop=True)
     table["prediction_id"] = [f"p{stamp}-{i + 1:04d}" for i in range(len(table))]

@@ -45,6 +45,9 @@ old learned
 <!-- learned:end -->
 
 - hand-written limitation
+<!-- joint_limitation:start -->
+- old joint limitation
+<!-- joint_limitation:end -->
 <!-- limitations:start -->
 old limitation
 <!-- limitations:end -->
@@ -60,7 +63,7 @@ Text after the block.
 def pipeline(tmp_path_factory):
     """Run the steps once with ROOT in a temporary folder (the repository's data/, runs/,
     models/, predictions/, reports/ and figures/ are not touched)."""
-    from mpeaml import evaluate, paths, predict, prepare, report, train
+    from mpeaml import evaluate, joint, paths, predict, prepare, report, train
     from mpeaml.config import resolve_config
     from mpeaml.fetch import raw_path
 
@@ -83,10 +86,11 @@ def pipeline(tmp_path_factory):
         output = root / "predictions" / "example_predictions.csv"
         first = predict.run(cfg, example, [TASK], output=output, write_log=True)
         second = predict.run(cfg, example, [TASK], write_log=True)
+        joint_record = joint.run(cfg, [TASK])                   # no pair has both tasks: every pair skipped
         # the temporary ROOT is not a git repository: the git checks of --update-readme are tested separately
         reported = report.run(cfg, [TASK], update_readme=True, predictions=output, check_git=False)
         yield {"root": root, "cfg": cfg, "prepared": prepared, "trained": trained, "deliverables": deliverables,
-               "first": first, "second": second, "report": reported, "example": example}
+               "first": first, "second": second, "report": reported, "example": example, "joint": joint_record}
 
 
 def test_train_passes_the_pre_save_checks(pipeline):
@@ -206,6 +210,9 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert "<!-- external_finding:start -->\n<!-- external_finding:end -->" in after          # fast: disabled
     assert "<!-- external_limitation:start -->\n<!-- external_limitation:end -->" in after
     assert (paths.reports_dir() / "07_external.md").read_text(encoding="utf-8").count("disabled in this config") == 1
+    assert all(p["skipped"] for p in pipeline["joint"]["pairs"].values())          # e_exp only: no joint pair
+    assert "<!-- joint_limitation:start -->\n- old joint limitation\n<!-- joint_limitation:end -->" in after
+    assert "Skipped pairs" in (paths.reports_dir() / "08_joint.md").read_text(encoding="utf-8")
     assert "old literature" not in after and "https://doi.org/" in after         # literature block
     assert "figures/readme/fig2_parity.png" in after and "figures/readme/fig1_split_sensitivity.png" in after
     assert (paths.figures_dir() / "readme" / "fig2_parity.png").is_file()

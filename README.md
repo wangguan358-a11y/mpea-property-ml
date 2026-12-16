@@ -157,7 +157,9 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **Literature data:** lab-to-lab differences; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate.
 - **Mostly an internal test:** the test set comes from the same database, and many test records share a publication with training records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)). Only hardness has an external test (Finding 4).
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
+<!-- joint_limitation:start -->
 - **One model per property:** the predictions for one alloy are not checked against each other; for as-cast Al0.3CoCrFeNi the example gives a yield strength of 184 MPa but a tensile strength of 842 MPa, close to the mean of the training records ([reports/04_prediction.md](reports/04_prediction.md)).
+<!-- joint_limitation:end -->
 - **Coverage flags are warnings, not error bars:** on the internal test sets they did not consistently go with larger errors ([reports/03_evaluation.md](reports/03_evaluation.md)); on the external data they did (Finding 4).
 <!-- limitations:start -->
 - **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only.

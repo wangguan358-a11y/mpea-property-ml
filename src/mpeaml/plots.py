@@ -1465,3 +1465,31 @@ def fig_external_validation(alloys: pd.DataFrame | None, main: Sequence[str], ma
     ax.set_title("(b) Model vs trivial predictions", fontsize=9)
     fig.suptitle(f"External validation (EV1): one independent laboratory, main set {' + '.join(main)}", fontsize=10)
     return fig
+
+
+def fig_joint_residuals(panels: Sequence[Mapping]) -> Figure:
+    """figures/08_joint/residual_pairs.png: one panel per joint pair, the residual (actual - predicted) of the
+    first task (yield strength) against that of the second, reference lines at 0; development OOF filled,
+    test hollow. Each panel: pair, tasks, units, rows (rows of joint_pairs.csv)."""
+    panels = list(panels)
+    fig, axes = grid(max(len(panels), 1), max(len(panels), 1), panel=(4.4, 4.0))
+    if not panels:
+        empty_panel(axes[0], "no joint pair evaluated")
+        return fig
+    for ax, p in zip(axes, panels, strict=False):
+        rows = p["rows"]
+        dev, test = rows.loc[rows["side"].eq("development")], rows.loc[rows["side"].eq("test")]
+        ax.axhline(0, color=GREY, lw=0.8, zorder=1)
+        ax.axvline(0, color=GREY, lw=0.8, zorder=1)
+        ax.scatter(dev["residual_a"], dev["residual_b"], s=14, color=MODEL_COLOR, alpha=0.7, lw=0, zorder=3,
+                   label=f"development OOF (n={len(dev)})")
+        if len(test):
+            ax.scatter(test["residual_a"], test["residual_b"], s=18, facecolors="none", edgecolors=LOCKED_COLOR,
+                       lw=0.9, zorder=4, label=f"test (n={len(test)})")
+        a, b = p["tasks"]
+        ua, ub = p["units"]
+        ax.set_xlabel(f"residual of {a} ({ua})", fontsize=8)
+        ax.set_ylabel(f"residual of {b} ({ub})", fontsize=8)
+        ax.set_title(f"{p['pair']}: {a} vs {b}", fontsize=9)
+        ax.legend(fontsize=7, loc="best", frameon=False)
+    return fig

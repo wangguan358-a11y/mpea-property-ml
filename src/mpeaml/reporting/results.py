@@ -16,6 +16,10 @@ from ..external import (
     folder as external_folder, REGISTRATION_FILE, registration_path, RESULT_FILE as EXTERNAL_RESULT_FILE,
     ROWS_FILE as EXTERNAL_ROWS_FILE,
 )
+from ..joint import (
+    block_sha256 as joint_block_sha256, folder as joint_folder, PAIRS_FILE as JOINT_PAIRS_FILE,
+    predictions_path as joint_predictions_path, RESULT_FILE as JOINT_RESULT_FILE,
+)
 from ..posthoc import folder as posthoc_folder, RESULT_FILE as POSTHOC_FILE
 from ..fileio import read_csv, read_json, sha256_file
 from .text import EXAMPLE_PREDICTIONS
@@ -244,6 +248,65 @@ def load_external(cfg: Mapping, deliverables: Mapping | None) -> ExternalResult:
 
 
 @dataclass
+class JointResult:
+    """runs/joint/joint.json and joint_pairs.csv (joint evaluation, descriptive). The record is shown only
+    when it was made under the current spec_version and joint block (change_log included), from the current
+    runs/all_targets/predictions.csv and evaluate run, and its table is unchanged; otherwise the reasons are
+    in `stale`."""
+
+    record: dict | None = None
+    stale: list[str] = field(default_factory=list)
+    _pairs: pd.DataFrame | None = field(default=None, repr=False)
+
+    @property
+    def current(self) -> bool:
+        return self.record is not None and not self.stale
+
+    def pairs(self) -> pd.DataFrame | None:
+        """joint_pairs.csv of the current record; None otherwise."""
+        if not self.current:
+            return None
+        if self._pairs is None:
+            self._pairs = _read_table(joint_folder() / JOINT_PAIRS_FILE)
+        return self._pairs
+
+    def pair(self, name: str) -> dict | None:
+        """The record of one evaluated (not skipped) pair of the current record; None otherwise."""
+        if not self.current:
+            return None
+        entry = (self.record.get("pairs") or {}).get(name)
+        return entry if entry and not entry.get("skipped") else None
+
+
+def load_joint(cfg: Mapping, deliverables: Mapping | None) -> JointResult:
+    """joint.json, stale when its spec_version, the sha256 of the joint block (as load_bo checks the bo
+    block) or the sha256 of runs/all_targets/predictions.csv differ from the current ones, when it was made
+    from another evaluate run than deliverables.json names, or when joint_pairs.csv changed."""
+    result = JointResult()
+    record = _read_json(joint_folder() / JOINT_RESULT_FILE)
+    if record is None:
+        return result
+    result.record = record
+    stale = result.stale
+    if record.get("spec_version") != SPEC_VERSION:
+        stale.append(f"joint.json spec_version {record.get('spec_version')} is not {SPEC_VERSION}")
+    if record.get("config_sha256") != joint_block_sha256(cfg["joint"]):
+        stale.append(f"joint.json was made with another joint block ({record.get('config_name')}); re-run "
+                     "`python -m mpeaml.joint` with this config")
+    table = joint_predictions_path()
+    if not table.is_file() or record.get("predictions_sha256") != sha256_file(table):
+        stale.append("joint.json was made from another runs/all_targets/predictions.csv; re-run `python -m mpeaml.joint`")
+    if record.get("evaluate_run_id") != (deliverables or {}).get("run_id"):
+        stale.append(f"joint.json was made from evaluate run {record.get('evaluate_run_id')}, not the run in "
+                     "deliverables.json")
+    for name, entry in (record.get("files") or {}).items():
+        path = joint_folder() / name
+        if not path.is_file() or sha256_file(path) != entry.get("sha256"):
+            stale.append(f"{name} differs from the sha256 in joint.json")
+    return result
+
+
+@dataclass
 class Results:
     """Everything the reports and notebooks read, for the selected tasks."""
 
@@ -260,6 +323,7 @@ class Results:
     posthoc: dict | None = None                           # runs/posthoc/posthoc.json when it matches the tasks
     posthoc_stale: list[str] = field(default_factory=list)
     external: ExternalResult | None = None                # registration and runs/external/external.json
+    joint: JointResult | None = None                      # runs/joint/joint.json
     _cache: dict = field(default_factory=dict, repr=False)
 
     def selected(self, predicate=None) -> list[TaskResult]:
@@ -376,6 +440,7 @@ def load_results(cfg: Mapping, task_ids: Iterable[str] | None = None, prediction
                           (str(path) if path.is_file() else None)),
         bo=load_bo(cfg), posthoc=posthoc, posthoc_stale=posthoc_stale,
         external=load_external(cfg, deliverables),
+        joint=load_joint(cfg, deliverables),
     )
 
 
