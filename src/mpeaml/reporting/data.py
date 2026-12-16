@@ -79,6 +79,77 @@ LEAKAGE_COLUMNS = (
 )
 
 
+SHARED_SECTION = "Shared test list (spec 2.3)"
+SHARED_COLUMNS = (
+    ("task_id", "task_id"), ("scope", "evaluation_scope"), ("test_groups", "test groups"),
+    ("test_records", "test records"), ("largest", "largest group / test records"),
+    ("previous", "test groups in development under the 2.2 rule"),
+)
+PAIR_COLUMNS = (("pair", "joint pair"), ("dev", "both in development: compositions (paired records)"),
+                ("test", "both in the test set: compositions (paired records)"))
+
+
+def shared_rows(results: Results) -> list[dict]:
+    rows = []
+    for t in results.selected(lambda t: t.prepared):
+        split, b = t.info["split"], test_balance(t) or {}
+        previous = split.get("test_groups_vs_per_task")
+        rows.append({
+            "task_id": code(t.task_id), "scope": code(t.scope), "test_groups": integer(split["n_test_groups"]),
+            "test_records": integer(split["n_test_records"]), "largest": share(b.get("largest_share")),
+            "previous": f"{previous['n_dev_under_per_task']} / {previous['n_test_groups']}" if previous else MISSING,
+        })
+    return rows
+
+
+def pair_rows(results: Results) -> list[dict]:
+    """For each joint pair: compositions with records in both tasks on the same side, and the records
+    predicted in both (same record_id and side), from the prepared datasets."""
+    rows = []
+    for name, pair in results.cfg["joint"]["pairs"].items():
+        tasks = [results.tasks.get(task_id) for task_id in pair["tasks"]]
+        if any(t is None or not t.prepared or t.dataset() is None for t in tasks):
+            continue
+        data = [t.dataset() for t in tasks]
+        row = {"pair": f"`{name}` ({' + '.join(code(t.task_id) for t in tasks)})"}
+        for role in ("dev", "test"):
+            parts = [d.loc[d["role"].eq(role)] for d in data]
+            groups = set.intersection(*(set(p["group_id"]) for p in parts))
+            records = set.intersection(*(set(p["record_id"]) for p in parts))
+            row[role] = f"{len(groups)} ({len(records)})"
+        rows.append(row)
+    return rows
+
+
+def shared_section(results: Results) -> list[str]:
+    """The shared test list of protocol 2.3 (only with split.holdout: shared)."""
+    split = results.cfg["split"]
+    if split["holdout"] != "shared":
+        return []
+    cut = split["max_test_group_share"] * split["test_size"]
+    return section(SHARED_SECTION, [
+        (f"One list of test groups for every task (`data/processed/holdout.csv`), drawn from the record counts of every "
+         f"configured task, never from a property value: groups holding more than {cut:.0%} of a task's records stay in "
+         f"development; the others, sorted by the tasks they have (rarest first), their largest share and their id, "
+         f"give one test group in every {round(1 / split['test_size'])} (seed {split['random_state']}). A task falls "
+         f"back to exploratory CV when it has no test group, fewer than 3 development groups, more test than development "
+         f"records, or one group above {split['max_test_group_share']:.0%} of its test records."),
+        "",
+        md_table(shared_rows(results), SHARED_COLUMNS), "",
+        md_table(pair_rows(results), PAIR_COLUMNS), "",
+        bullets([
+            ("The new test set is not new data: most of its compositions were development data under 2.2 (last "
+             "column), and the rules and feature hypotheses were written after those results had been seen. The "
+             "models are retrained, so nothing leaks directly, but it is not a fresh independent test."),
+            ("The most-studied alloys no longer enter the test set, so the test scores describe less-studied alloys."),
+            ("Few compositions have both properties of a joint pair on the test side, so the joint evaluation's test "
+             "side has wide intervals; its development side stays the main evidence."),
+            ("The list separates compositions only: alloys of one publication can still sit on both sides "
+             "(test records from development publications, table above)."),
+        ]),
+    ])
+
+
 def data_quality_lines(results: Results) -> list[str]:
     q = results.quality
     if q is None:
@@ -176,6 +247,7 @@ def data_report(results: Results, figures: Mapping[str, Sequence[str]], created_
     lines = header(results, "01 Data overview and preprocessing", "data", created_at,
                    report_commit)
     lines += section("Task status", md_table(task_status_rows(results), TASK_STATUS_COLUMNS))
+    lines += shared_section(results)
     lines += section("Data quality and leakage checks", [
         bullets(data_quality_lines(results)), "", md_table(leakage_rows(results), LEAKAGE_COLUMNS),
     ])

@@ -149,7 +149,9 @@ def _task(task_id, improvement, usable=True, cv_r2=0.6):
         task_id, task_id, "MPa",
         info={"base_rule": None, "evaluation_scope": "internal_holdout"},
         selection={"floor_control": "Mean", "improvement_vs_floor_pct": improvement,
-                   "cv_metrics": {"mae_mean": 1.0, "r2_mean": cv_r2}, "floor_mae": 2.0},
+                   "cv_metrics": {"mae_mean": 1.0, "r2_mean": cv_r2}, "floor_mae": 2.0,
+                   "development_check": {"verdict": "usable", "improvement_pct": 50.0, "strongest": "mean",
+                                         "strongest_cv_mae": 2.0, "indistinguishable_from_zero": False}},
         evaluation={"status": "evaluated", "usable": usable, "test": {"beats_floor": usable},
                     "layer1": {"mae_improvement_vs_floor_pct": improvement, "test_mae": 100.0, "floor_mae_test": 120.0,
                                "mean_mae_test": 100.0 / (1 - improvement / 100)}},
@@ -157,8 +159,9 @@ def _task(task_id, improvement, usable=True, cv_r2=0.6):
 
 
 def test_indicative_limitation_follows_the_reading(monkeypatch):
-    """The README and summary note on weak tasks comes from the Reading: a small gain over the strongest
-    control or a low CV R², never from a separate rule; the check itself is untouched."""
+    """The README and summary note on weak tasks comes from the Verdict (with a usable development verdict, the
+    Reading): a small gain over the strongest control or a low CV R², never from a separate rule; the check
+    itself is untouched."""
     from mpeaml.reporting import posthoc
 
     cfg = resolve_config()
@@ -172,8 +175,8 @@ def test_indicative_limitation_follows_the_reading(monkeypatch):
                                                                            "indicative"]
     (line,) = posthoc.indicative_limitation(results)
     assert line.startswith("- **`a` and `d` are indicative only:**")
-    assert f"`a` only +{threshold - 5:.1f}% better than the best simple baseline (mean)" in line
-    assert f"`d` CV R² {posthoc.MIN_CV_R2 - 0.1:.2f}" in line
+    assert f"`a`: a test gain of +{threshold - 5:.1f}% over the best simple baseline (mean)" in line
+    assert f"`d`: CV R² {posthoc.MIN_CV_R2 - 0.1:.2f}" in line
     assert tasks["a"].evaluation["usable"] is True        # the reading never touches the check
 
 

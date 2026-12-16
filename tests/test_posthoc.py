@@ -1,5 +1,6 @@
 """Post-hoc additions (2026-12-05): the Reading rule in its order, the scaled reference with the
-ratio from the training folds only, and the split balance diagnostics. Toy inputs only."""
+ratio from the training folds only, and the split balance diagnostics; the README Verdict of protocol 2.3
+(the lower of the development verdict and the Reading). Toy inputs only."""
 
 import numpy as np
 import pandas as pd
@@ -9,8 +10,8 @@ from mpeaml.config import resolve_config
 from mpeaml.posthoc import scaled_reference
 from mpeaml.reporting import Results, TaskResult, readme_language, reading, task_status_rows
 from mpeaml.reporting import test_balance as split_balance                    # not collected as a test
-from mpeaml.reporting.posthoc import (CV_ONLY_ABOVE, MIN_CV_R2, holdout_limitation, indicative_limitation,
-                                      reading_text)
+from mpeaml.reporting.posthoc import (MIN_CV_R2, cv_only_above, holdout_limitation, indicative_limitation,
+                                      reading_text, verdict)
 
 
 def _dataset(dev_groups, test_groups):
@@ -25,15 +26,22 @@ def _dataset(dev_groups, test_groups):
     return pd.DataFrame(rows)
 
 
+def _dev(verdict="usable", gain=40.0, strongest="mean", holds_zero=False):
+    """selection.json development_check (protocol 2.3) with the fields the reports read."""
+    return {"verdict": verdict, "improvement_pct": gain, "strongest": strongest, "strongest_cv_mae": 100.0,
+            "cv_mae": 100.0 * (1 - gain / 100), "difference_mean": gain, "difference_ci": [-1.0 if holds_zero else 1.0, 2.0],
+            "indistinguishable_from_zero": holds_zero}
+
+
 def _task(task_id, *, usable=True, test_groups=(2, 2, 2), test_mae=50.0, mean_mae=100.0, base_mae=None, cv_r2=0.8,
-          rule=None):
+          rule=None, dev=None):
     data = _dataset([3, 3, 3, 3], list(test_groups))
     return TaskResult(
         task_id, task_id, "MPa",
         info={"base_rule": {"rule": rule} if rule else None, "evaluation_scope": "internal_holdout",
               "dataset_file": "unused"},
         selection={"floor_control": "Mean", "cv_metrics": {"mae_mean": 60.0, "mae_std": 5.0, "r2_mean": cv_r2},
-                   "floor_mae": 100.0, "n_folds": 5, "n_reps": 5},
+                   "floor_mae": 100.0, "n_folds": 5, "n_reps": 5, "development_check": dev or _dev()},
         evaluation={"status": "evaluated", "usable": usable, "test": {"beats_floor": usable},
                     "layer1": {"test_mae": test_mae, "mean_mae_test": mean_mae, "base_mae_test": base_mae,
                                "floor_mae_test": mean_mae if base_mae is None else base_mae}},
@@ -41,9 +49,15 @@ def _task(task_id, *, usable=True, test_groups=(2, 2, 2), test_mae=50.0, mean_ma
     )
 
 
-def _results(tasks, posthoc=None):
-    return Results(cfg=resolve_config(), task_ids=list(tasks), tasks=tasks, quality=None, manifest=None,
+def _results(tasks, posthoc=None, cfg=None):
+    return Results(cfg=cfg or resolve_config(), task_ids=list(tasks), tasks=tasks, quality=None, manifest=None,
                    sql_checks=None, deliverables=None, predictions=None, predictions_file=None, posthoc=posthoc)
+
+
+def _per_task_cfg():
+    cfg = resolve_config()
+    cfg["split"]["holdout"] = "per_task"
+    return resolve_config(cfg)
 
 
 # ------------------------------------------------------------------ Reading
@@ -51,7 +65,7 @@ def _results(tasks, posthoc=None):
 
 def test_reading_rule_order():
     threshold = resolve_config()["report"]["reference_only_below_pct"]
-    assert threshold == 20 and CV_ONLY_ABOVE == 0.40 and MIN_CV_R2 == 0.3
+    assert threshold == 20 and cv_only_above(resolve_config()) == 0.40 and MIN_CV_R2 == 0.3
     tasks = {
         # 1: not passing the check wins over everything else
         "fail": _task("fail", usable=False, test_groups=(9, 1)),
@@ -91,8 +105,8 @@ def test_indicative_limitation_names_both_reasons():
         (en,) = indicative_limitation(results)
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
-    assert en == "- **`both` is indicative only:** only +19.0% better than the best simple baseline (mean), CV R² 0.29."
-    assert ja == "- **`both` は参考扱い：** 最良の単純予測（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
+    assert en == "- **`both` is indicative only:** a test gain of +19.0% over the best simple baseline (mean), CV R² 0.29."
+    assert ja == "- **`both` は参考扱い：** 最良の単純予測（平均値）に対するテストでの改善が +19.0%、CV の R² が 0.29。"
 
 
 def test_indicative_limitation_of_several_tasks_spaces_latin_text():
@@ -102,20 +116,47 @@ def test_indicative_limitation_of_several_tasks_spaces_latin_text():
         (en,) = indicative_limitation(results)
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
-    assert en == ("- **`weak` and `low_r2` are indicative only:** `weak` only +19.0% better than the best simple "
-                  "baseline (mean); `low_r2` CV R² 0.29.")
-    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最良の単純予測（平均値）に対する改善が +19.0% にとどまる。"
-                  "`low_r2` は CV の R² が 0.29 と低い。")
+    assert en == ("- **`weak` and `low_r2` are indicative only:** `weak`: a test gain of +19.0% over the best simple "
+                  "baseline (mean); `low_r2`: CV R² 0.29.")
+    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最良の単純予測（平均値）に対するテストでの改善が +19.0%。"
+                  "`low_r2` は CV の R² が 0.29。")
 
+
+def test_verdict_is_the_lower_of_development_and_test():
+    """Protocol 2.3: the README Verdict is the lower of the development verdict and the Reading; with no test
+    reading (CV only) the development verdict alone; not shown stays not shown."""
+    tasks = {
+        "both_usable": _task("both_usable", test_mae=79.0),
+        "dev_lower": _task("dev_lower", test_mae=10.0, dev=_dev("indicative", 12.0)),
+        "test_lower": _task("test_lower", test_mae=81.0, dev=_dev("usable", 35.0)),
+        "not_better": _task("not_better", test_mae=10.0, dev=_dev("not_better", -3.0, holds_zero=True)),
+        "cv_only": _task("cv_only", test_groups=(5, 2, 2), dev=_dev("indicative", 8.0)),
+        "fail": _task("fail", usable=False, dev=_dev("usable", 50.0)),
+    }
+    results = _results(tasks)
+    got = {name: verdict(results, t) for name, t in tasks.items()}
+    assert {k: v["key"] for k, v in got.items()} == {
+        "both_usable": "usable", "dev_lower": "indicative", "test_lower": "indicative", "not_better": "not_better",
+        "cv_only": "indicative", "fail": "not_shown"}
+    assert got["cv_only"]["cv_only"] and not got["dev_lower"]["cv_only"]
+    assert got["not_better"]["indistinguishable"] and not got["both_usable"]["indistinguishable"]
+    with readme_language("en"):
+        lines = indicative_limitation(results)
+    assert any(line.startswith("- **`not_better` is not better than a simple baseline:** a CV gain of -3.0%")
+               and "not distinguishable from zero" in line for line in lines)
+    no_dev = _task("no_dev")
+    no_dev.selection.pop("development_check")
+    assert verdict(_results({"no_dev": no_dev}), no_dev)["key"] is None        # trained before 2.3: no verdict
 
 
 def test_holdout_limitation_describes_the_split_without_a_protocol_version():
-    """The README limitation on the group hold-out describes the split as drawn; the next protocol version is
-    named in docs/audit.md, not in the README (presentation change of 2026-12-13)."""
-    results = _results({"dominant": _task("dominant", test_groups=(5, 2, 2)), "even": _task("even")})
+    """Per-task hold-out (the rule of 2.2): the README limitation describes the split as drawn; the next protocol
+    version is named in docs/audit.md, not in the README (presentation change of 2026-12-13)."""
+    cfg = _per_task_cfg()
+    results = _results({"dominant": _task("dominant", test_groups=(5, 2, 2)), "even": _task("even")}, cfg=cfg)
     with readme_language("en"):
         en = holdout_limitation(results)
-        plain = holdout_limitation(_results({"even": _task("even")}))
+        plain = holdout_limitation(_results({"even": _task("even")}, cfg=cfg))
     with readme_language("ja"):
         ja = holdout_limitation(results)
     assert en.startswith("- **Group hold-out:** a random fifth of the composition groups form the test set; in "
@@ -123,6 +164,23 @@ def test_holdout_limitation_describes_the_split_without_a_protocol_version():
     assert en.endswith("so `dominant` is read from CV only.") and "protocol" not in en
     assert plain == "- **Group hold-out:** a random fifth of the composition groups form the test set."
     assert ja.endswith("`dominant` は CV だけで読む。") and "2.3" not in ja
+
+
+def test_shared_holdout_limitation_says_the_list_is_not_new_data():
+    even = _task("even")
+    even.info["split"] = {"test_groups_vs_per_task": {"n_test_groups": 3, "n_dev_under_per_task": 2}}
+    results = _results({"even": even})
+    with readme_language("en"):
+        en = holdout_limitation(results)
+    with readme_language("ja"):
+        ja = holdout_limitation(results)
+    assert en.startswith("- **Shared test list, drawn again:** every task uses one list of test composition groups")
+    assert "more than 8% of a task's records" in en and "2 of its 3 test compositions" in en
+    assert "but it is not a new independent test. The list separates compositions only" in en
+    assert en.endswith("can still sit on both sides (Finding 1).")
+    assert ja.startswith("- **共通のテストリスト：**") and "3 件）のうち 2 件" in ja and "新しい独立なテストではない。" in ja
+    assert ja.endswith("両側に入ることは変わらない（発見 1）。")
+
 
 # ---------------------------------------------------------- scaled reference
 

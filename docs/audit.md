@@ -88,7 +88,30 @@ The locked `hv` model is tested once, without retraining, on the hardness data o
 
 `git merge-base --is-ancestor <registration commit> <results commit>` confirms the order, and `python -m mpeaml.report --update-readme` refuses an external result that was not made from a descendant of the registration commit. Every change of the `external` block after the registration goes into `external.change_log`, which [07_external.md](../reports/07_external.md) lists; none was made, and no setting, set rule or verdict wording changed after the results were seen.
 
-## Next protocol version (2.3), not applied to these results
+<a id="next-protocol-version-23-not-applied-to-these-results"></a>
+
+## Protocol 2.3: implemented, not yet run in production
+
+On the branch `spec-2.3`, which starts from `main` at `ae0d1d9` (tag `spec-2.2`). Every result, report, figure and README number in this repository still comes from spec 2.2; they change only when a production run of 2.3 is committed. The rules are in [design_decisions.md](design_decisions.md#protocol-23).
+
+**The three items announced for 2.3** (the plan as written under 2.2 is kept below):
+
+1. Turning a hold-out into exploratory CV is implemented as the fallback of the shared test list. The shared list itself is a new rule that this plan did not announce: one list of test groups for every task, drawn from the record counts. With it the fallback should not trigger, because the groups that could fill a test set stay in development.
+2. The hypothesis entry is added as `ys-temperature`, as written.
+3. The comparison with the strongest trivial prediction is written as a concrete rule, the development verdict `dev_check_v1` (approved by the author on 2026-12-16): in `train`, before the test set is opened, the CV MAE gain of the locked scheme over the strongest trivial prediction gives `usable` at 20% or more, `indicative` between 0 and 20% and `not_better` at 0 or less; when the paired interval of the MAE difference holds 0, the verdict says that the difference is not distinguishable from zero, as H3 of the external validation does. The baseline check fixed before testing, the selection rules and the `predict` gate stay as they are. The README Verdict is the lower of the development verdict and the test-side Reading (the author's choice, 2026-12-16).
+
+| | |
+|---|---|
+| Seen when the specification was written (appendix F.3 of the merged specification) | every result of 2.2 and EV1; the trial of the joint evaluation; the 2.2 development-side scores of three multi-output approaches; count simulations of two drawing rules over 1,000 seeds each, and the counts of seed 42 only after the rule was fixed (the rule did not change afterwards); a trial of the shared list on a copy of the repository with the end-to-end test (`fast.yaml`, `e_exp` only), which evaluated once on its new test set, so it is known that `e_exp` did not pass the baseline check in that shortened setting |
+| Not seen | which alloys the new list holds; the score of any task on the new test set with the production config |
+| Checked when implemented (2026-12-16) | `python -m mpeaml.prepare` with the production config: per task the test groups, test records and the largest group's share of the test records, the development groups and records, the test groups that the 2.2 rule had in development, and the compositions of each joint pair on each side all equal appendix F.1 of the merged specification. Only counts were printed. `same_role_in_every_task` passed in all six tasks, and `prepare --tasks hv` wrote a `holdout.csv` with the same sha256. `train` and `evaluate` were not run with the production config |
+| Rule commit | recorded in the next commit |
+| Production run | not yet; it runs only after the author's go-ahead, and the README text written by hand that quotes 2.2 numbers is proposed to the author before it is changed, in a commit of its own |
+| EV1 | archived, not run again: the `external` block and `docs/external_registration.json` are unchanged, and its report, figures and two README blocks stay as committed |
+
+The generated note under the split balance table of [06_posthoc.md](../reports/06_posthoc.md) (section 5) no longer promises a hold-out stratified by group size; it describes the shared list. The committed 2.2 report keeps the old sentence until the 2.3 run writes it again.
+
+### The plan as written under 2.2
 
 Changing the split of `e_exp` now would be choosing a split after seeing its results, so the split stays as drawn. Version 2.3 will:
 

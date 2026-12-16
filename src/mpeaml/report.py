@@ -42,7 +42,7 @@ from . import paths, plots
 from .cli import base_parser, close_logging, setup_logging, timed
 from .config import ConfigError, resolve_config, select_tasks
 from .export import model_card
-from .external import is_ancestor, REGISTRATION_FILE, registration_commit
+from .external import archived_reason, is_ancestor, REGISTRATION_FILE, registration_commit
 from .fileio import CODE_COMMIT_ENV, code_commit, git_code_commit, now_iso, read_joblib, working_tree_changes
 from .importance import FAMILY_LABELS
 from .models import is_control
@@ -122,14 +122,22 @@ class FigureWriter:
         self.root = root
         self.written: dict[str, list[str]] = {}
 
-    def clear(self) -> int:
-        """Remove the PNGs of the managed folders (regenerated in full on every run)."""
+    def clear(self, keep: Iterable[Path] = ()) -> int:
+        """Remove the PNGs of the managed folders (regenerated in full on every run), except `keep`."""
+        keep = {Path(k).resolve() for k in keep}
         removed = 0
         for folder in FIGURE_DIRS:
             for png in (self.root / folder).glob("*.png"):
+                if png.resolve() in keep:
+                    continue
                 png.unlink()
                 removed += 1
         return removed
+
+    def external_files(self) -> list[Path]:
+        """The figures of the external validation: figures/07_external/ and the README figure of Finding 4."""
+        return [*sorted((self.root / EXTERNAL_FIGURE_DIR).glob("*.png")),
+                self.root / "readme" / f"{README_FIGURES['readme_external']}.png"]
 
     def put(self, key: str, folder: str, name: str, figs) -> None:
         figs = [figs] if not isinstance(figs, list) else figs
@@ -274,9 +282,12 @@ def readme_figures(results: Results, out: FigureWriter) -> None:
 def make_figures(results: Results) -> dict[str, list[str]]:
     """Every figure; returns ROOT-relative paths by figure key."""
     out = FigureWriter(paths.figures_dir())
-    removed = out.clear()
+    archived = external_state(results) == "archived"
+    removed = out.clear(keep=out.external_files() if archived else ())
     if removed:
         log.info("removed %d figure(s) of the previous report run (regenerated in full)", removed)
+    if archived:
+        log.info("the figures of the archived external validation are kept as they are")
     per_page = int(results.cfg["report"]["tasks_per_page"])
     palette = results.palette()
     with timed(log, "figures 01_data"):
@@ -356,7 +367,7 @@ def external_update_problems(root: Path, results: Results, check_git: bool = Tru
     code_commit is unrecorded, dirty or not a descendant of the commit that added the registration
     (git log --diff-filter=A, git merge-base --is-ancestor). Empty when not registered or disabled."""
     state = external_state(results)
-    if state in ("disabled", "not_registered"):
+    if state in ("archived", "disabled", "not_registered"):
         return []
     if state != "current":
         why = "; ".join(results.external.stale) or "`python -m mpeaml.external` has not run since the registration"
@@ -413,6 +424,8 @@ def run(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_readme: b
         "07_external": external_report, "08_joint": joint_report, "summary": summary_report,
     }
     assert tuple(builders) == REPORT_STEMS
+    if external_state(results) == "archived":
+        del builders["07_external"]          # the committed report of the archived validation is kept as it is
     reports = [write_report(paths.reports_dir() / report_file(stem), build(results, figures, created, commit))
                for stem, build in builders.items()]
     cards = write_model_cards(results)
@@ -453,6 +466,10 @@ def run_external(cfg: Mapping, task_ids: Iterable[str] | None = None, *, update_
     and external_limitation blocks of the READMEs. Other reports, figures and blocks are not touched, so
     this needs only the runs/ and models/ of the locked task. The refusals of run() apply."""
     task_ids = select_tasks(cfg, task_ids)
+    archived = archived_reason(cfg)
+    if archived:
+        raise ReadmeBlockError(f"--external-only refused: the external validation is {archived}; its committed "
+                               "report, figures and README blocks are kept as they are")
     results = load_results(cfg, task_ids)
     created, commit = now_iso(), code_commit(paths.ROOT)
     if update_readme:

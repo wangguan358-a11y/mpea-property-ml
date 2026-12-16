@@ -37,6 +37,7 @@ DESCRIPTORS = ("d_smix", "d_delta", "d_vec", "d_dchi", "d_tm", "d_e_rom")
 REFERENCE_KEYS = ("doi", "comp_key", "processing", "test_type")
 GROUP_KEYS = ("comp_key", "doi")
 DATE_COLUMNS = ("year",)
+HOLDOUT_MODES = ("shared", "per_task")   # split.holdout: one test list for every task (2.3) / one draw per task (2.2)
 MONOTONE_COLUMNS = (
     "test_temperature", "d_homologous_t", *DESCRIPTORS, *(f"xcat_{c}" for c in ELEMENT_CATEGORIES),
 )
@@ -399,6 +400,8 @@ _SCHEMA = _Struct(
     descriptors=_List(_Str(choices=DESCRIPTORS)),
     split=_Struct(
         group_keys=_List(_Str(choices=GROUP_KEYS), min_len=1),
+        holdout=_Str(choices=HOLDOUT_MODES),
+        max_test_group_share=_Float(0, 1, lo_open=True),
         date_col=_Nullable(_Str(choices=DATE_COLUMNS)),
         test_size=_Float(0, 1, lo_open=True, hi_open=True),
         random_state=_SEED,
@@ -420,6 +423,8 @@ _SCHEMA = _Struct(
         bound_tol=_Float(0, 0.5, hi_open=True),
         param_stable_spread=_Float(0, 1),
         split_sensitivity=_Bool(),
+        dev_check=_Struct(min_effect_pct=_Float(0, 100, lo_open=True),                # development verdict (2.3)
+                          bootstrap=_Struct(n=_Int(100), seed=_SEED, level=_Float(0, 1, lo_open=True, hi_open=True))),
         rf_params=_MODEL_PARAMS,
         et_params=_MODEL_PARAMS,
         lgbm_untuned=_MODEL_PARAMS,
@@ -448,7 +453,8 @@ _SCHEMA = _Struct(
         importance=_Struct(n_repeats=_Int(1), top_n=_Int(1), ale_bins=_Int(2)),   # descriptive only
     ),
     report=_Struct(tasks_per_page=_Int(1), highlight_systems=_Int(1),
-                   reference_only_below_pct=_Float(0, 100)),                     # descriptive only
+                   reference_only_below_pct=_Float(0, 100),                      # descriptive only
+                   external_spec=_Str(pattern=r"\d+\.\d+")),                    # spec_version of the external validation
     bo=_Struct(
         task=_Str(pattern=_IDENT),
         fixed=_Map(_Str(), keys=_Str(choices=BO_FIXED_KEYS)),
@@ -561,6 +567,16 @@ def _cross_check(cfg: dict, errors: list[str]) -> None:
         missing = [c for c in ELEMENT_CATEGORIES if c not in categories]
         if missing:
             errors.append(f"elements.categories: missing {', '.join(missing)} (categories are fixed by rule)")
+
+    if split.get("holdout") == "shared":
+        if split.get("date_col") in DATE_COLUMNS:          # an invalid value is already reported
+            errors.append("split.date_col: must be null with split.holdout: shared (per_task only)")
+        if isinstance(split.get("test_group_ids"), list) and any(_is_int(g) for g in split["test_group_ids"]):
+            errors.append("split.test_group_ids: must be empty with split.holdout: shared (per_task only)")
+        size = split.get("test_size")
+        if type(size) is float and 0 < size < 1 and abs(1 / size - round(1 / size)) >= 1e-9:
+            errors.append(f"split.test_size: 1 / test_size must be a whole number with split.holdout: shared "
+                          f"(one group in 1 / test_size), got {size}")
 
     repeats, cv_repeats = modeling.get("repeats"), split.get("cv_repeats")
     if _is_int(repeats) and _is_int(cv_repeats) and repeats > cv_repeats:

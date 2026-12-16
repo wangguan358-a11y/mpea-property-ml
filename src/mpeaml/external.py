@@ -19,6 +19,12 @@ order, each committed on its own:
 
 The model is never refitted, tuned or reselected here, and nothing written here is read by prepare,
 train, evaluate, bo or posthoc.
+
+Archived (protocol 2.3): EV1 tested the model of spec_version `report.external_spec` (2.2). When the
+current spec_version differs, the validation is archived: every mode of this module refuses, run_all
+skips the step and `report` keeps the committed EV1 report, figures and README blocks as they are.
+Retraining the model on a new development set and testing it again on data whose values have already
+been seen would not be a registered test.
 """
 
 from __future__ import annotations
@@ -453,6 +459,8 @@ def register(cfg: Mapping) -> dict:
     """Write docs/external_registration.json once: the external block, the file's hashes and header,
     the locked model, the references and the controls. No data row of the external file is read."""
     ext = cfg["external"]
+    if archived_reason(cfg):
+        raise GuardError(archived_reason(cfg))
     path = registration_path()
     if path.exists():
         raise GuardError(f"{REGISTRATION_FILE} already exists: it is written once and never rewritten (a new "
@@ -935,6 +943,8 @@ def _clear_outputs() -> None:
 def evaluate(cfg: Mapping) -> dict:
     """Evaluate the locked model on the external data after the guards; writes runs/external/."""
     ext = cfg["external"]
+    if archived_reason(cfg):
+        raise GuardError(archived_reason(cfg))
     registration = read_registration()
     check_registration(cfg, registration)
     source = ensure_file(cfg, require_sha256=True)
@@ -1063,9 +1073,22 @@ def is_ancestor(ancestor: str, commit: str, root: Path | None = None) -> bool | 
 # ------------------------------------------------------------------- CLI
 
 
+def archived_reason(cfg: Mapping) -> str | None:
+    """Why the external validation is archived (report.external_spec is not the current spec_version), or None."""
+    tested = cfg["report"]["external_spec"]
+    if tested == SPEC_VERSION:
+        return None
+    return (f"archived: EV1 tested the locked model of spec_version {tested} (report.external_spec) and the "
+            f"current spec_version is {SPEC_VERSION}; the external values have been seen, so testing a retrained "
+            "model on them again would not be a registered test (docs/design_decisions.md, Protocol 2.3)")
+
+
 def skip_reason(cfg: Mapping, task_ids: Sequence[str]) -> str | None:
     """Why the external step does nothing (run_all skips it); None when it runs."""
     ext = cfg["external"]
+    archived = archived_reason(cfg)
+    if archived:
+        return archived
     if not ext["enabled"]:
         return f"external.enabled is false in config {cfg['config_name']!r}"
     if ext["task"] not in task_ids:
@@ -1100,6 +1123,10 @@ def _main(args) -> int:
         log.error("%s", exc)
         return 2
     ext = cfg["external"]
+    archived = archived_reason(cfg)
+    if archived:
+        log.error("external: refused, %s", archived)
+        return 1
     if not ext["enabled"]:
         log.info("external: external.enabled is false in config %r; nothing to do", cfg["config_name"])
         return 0

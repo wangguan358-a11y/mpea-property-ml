@@ -59,6 +59,15 @@ Text after the block.
 """
 
 
+# The committed outputs of the external validation (EV1). It tested the model of spec 2.2, so under 2.3 it is
+# archived (report.external_spec): report must leave these files and the two README blocks as they are.
+ARCHIVED_EV1 = {
+    "reports/07_external.md": b"# 07 External validation (EV1)\n\nkept as committed\n",
+    "figures/07_external/parity.png": b"not a real png: kept as committed",
+    "figures/readme/fig4_external_validation.png": b"not a real png either",
+}
+
+
 @pytest.fixture(scope="module")
 def pipeline(tmp_path_factory):
     """Run the steps once with ROOT in a temporary folder (the repository's data/, runs/,
@@ -78,6 +87,9 @@ def pipeline(tmp_path_factory):
     shutil.copyfile(source, target)
     for name in ("README.md", "README-日本語.md"):
         (root / name).write_text(README, encoding="utf-8", newline="\n")
+    for rel, content in ARCHIVED_EV1.items():                  # committed EV1 outputs, archived under 2.3
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(content)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(paths, "ROOT", root)
         prepared = prepare.run(cfg, "csv", [TASK])
@@ -172,7 +184,11 @@ def test_predict_output_and_append_only_log(pipeline):
     assert second["output"].parent == paths.predictions_dir()
     assert second["output"].name.startswith(f"predictions_{first['run_id']}_")
 
-    log = read_csv(paths.predictions_dir() / LOG_FILE)
+    log_path = paths.predictions_dir() / LOG_FILE
+    if not done.any():                  # no usable model (possible with configs/fast.yaml): nothing is logged
+        assert first["logged"] == second["logged"] == 0 and not log_path.exists()
+        return
+    log = read_csv(log_path)
     assert log.columns.tolist() == list(LOG_COLUMNS)
     assert len(log) == first["logged"] + second["logged"] == 2 * int(done.sum())
     assert log["prediction_id"].is_unique
@@ -186,6 +202,8 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     root = pipeline["root"]
     japanese = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")        # kana and CJK ideographs
     for name in REPORT_FILES:                     # the reports are English
+        if name == "07_external.md":               # archived EV1: kept as committed, checked below
+            continue
         text = (paths.reports_dir() / name).read_text(encoding="utf-8")
         assert "`fast`" in text and "must not be committed" in text, name
         assert not japanese.search(text), (name, japanese.search(text))
@@ -198,7 +216,8 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     block, after = rest.split(README_END)
     assert before == README.split(README_START)[0]
     assert "old block" not in block and f"`{TASK}`" in block and "spec_version" in block
-    assert "Final model" in block and "Best simple baseline (MAE)" in block and "Gain over baseline (test)" in block
+    assert "Final model" in block and "Best simple baseline (MAE): CV / test" in block
+    assert "Gain over baseline: CV / test" in block and "spec 2.3" in block
     assert "| Verdict |" in block and "docs/development.md#spec_version" in block and "docs/audit.md" in block
     assert "Test R²" not in block.split("\n\n")[0] and "Beats baseline" not in block   # one reading per task
     assert "| Property | Task (unit) |" in block and "| Young's modulus | `e_exp` (GPa) |" in block
@@ -207,9 +226,13 @@ def test_report_writes_reports_figures_and_only_the_readme_block(pipeline):
     assert block_pattern.sub("", readme) == block_pattern.sub("", README)
     assert "old figures" not in after and "old learned" not in after and "old limitation" not in after
     assert "old finding" not in after and "**Finding 3:" in after                # no BO in this run: says so
-    assert "<!-- external_finding:start -->\n<!-- external_finding:end -->" in after          # fast: disabled
-    assert "<!-- external_limitation:start -->\n<!-- external_limitation:end -->" in after
-    assert (paths.reports_dir() / "07_external.md").read_text(encoding="utf-8").count("disabled in this config") == 1
+    # EV1 is archived (spec 2.3 tests no 2.2 model): its report, figures and README blocks are kept as they are
+    assert "<!-- external_finding:start -->\nold external finding\n<!-- external_finding:end -->" in after
+    assert "<!-- external_limitation:start -->\nold external limitation\n<!-- external_limitation:end -->" in after
+    for rel, content in ARCHIVED_EV1.items():
+        assert (root / rel).read_bytes() == content, rel
+    assert "Archived: EV1 tested the locked `hv` model of spec_version 2.2" in (
+        paths.reports_dir() / "summary.md").read_text(encoding="utf-8")
     assert all(p["skipped"] for p in pipeline["joint"]["pairs"].values())          # e_exp only: no joint pair
     assert "<!-- joint_limitation:start -->\n- old joint limitation\n<!-- joint_limitation:end -->" in after
     assert "Skipped pairs" in (paths.reports_dir() / "08_joint.md").read_text(encoding="utf-8")

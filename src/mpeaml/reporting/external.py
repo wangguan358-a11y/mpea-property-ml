@@ -13,7 +13,8 @@ import re
 from collections.abc import Mapping, Sequence
 
 from ..external import (
-    ALLOYS_FILE, CONTROLS, NOT_EVALUABLE, REGISTRATION_FILE, folder as external_folder, registration_commit,
+    ALLOYS_FILE, CONTROLS, NOT_EVALUABLE, REGISTRATION_FILE, archived_reason, folder as external_folder,
+    registration_commit,
 )
 from ..fileio import read_csv
 from .text import bullets, code, counted, dec, figure_links, L, md_table, MISSING, missing, num, pct, README_REPORT, tx
@@ -121,7 +122,11 @@ READING_GUIDE = (
 
 
 def external_state(results: Results) -> str:
-    """disabled / not_registered / no_result / stale / current."""
+    """archived / disabled / not_registered / no_result / stale / current. Archived: the validation tested
+    the model of report.external_spec, not of the current spec_version (protocol 2.3); its committed
+    report, figures and README blocks are kept as they are."""
+    if archived_reason(results.cfg):
+        return "archived"
     ext = results.external
     if ext is None or not ext.enabled:
         return "disabled"
@@ -285,9 +290,18 @@ def readme_external_limitation(results: Results) -> str:
 # ------------------------------------------------------------- summary.md
 
 
+ARCHIVED_SUMMARY = (
+    "Archived: EV1 tested the locked `{task}` model of spec_version {spec}; it is not run again under the "
+    "current protocol, because the external values have been seen ([07_external.md](07_external.md), kept as "
+    "committed; [docs/design_decisions.md](../docs/design_decisions.md#protocol-23))."
+)
+
+
 def summary_external_lines(results: Results) -> list[str]:
     """1-3 conclusions of the external validation for reports/summary.md (English)."""
     state = external_state(results)
+    if state == "archived":
+        return [ARCHIVED_SUMMARY.format(task=results.cfg["external"]["task"], spec=results.cfg["report"]["external_spec"])]
     if state == "disabled":
         return ["Disabled in this config (`external.enabled: false`)."]
     if state == "not_registered":
@@ -330,6 +344,8 @@ def summary_external_section(results: Results) -> list[str]:
     `report --external-only`)."""
     record = record_of(results)
     lines = [bullets(summary_external_lines(results)), ""]
+    if external_state(results) == "archived":
+        return section(EXTERNAL_SECTION, lines)
     if record is not None:
         lines += [f"_This section: external run `{record['run_id']}` (code `{(record.get('code_commit') or 'unrecorded')[:12]}`), "
                   f"created {record['created_at']}._", ""]
