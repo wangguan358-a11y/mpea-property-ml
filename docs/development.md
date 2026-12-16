@@ -166,6 +166,8 @@ python -m mpeaml.joint                                # runs/joint/joint.json an
 python -m mpeaml.report --joint-only --update-readme  # reports/08_joint.md, figures/08_joint/, its summary.md section, the joint_limitation block
 ```
 
+Without the production `runs/` on a local machine, the manual workflow `.github/workflows/joint.yml` (Actions → joint → Run workflow) does the same on GitHub: in the Docker image it runs prepare, train, evaluate, posthoc and report for every task with the production config (no BO), stops unless records / groups, selected scheme, CV MAE and test MAE of every task equal the committed `reports/summary.md` (`.github/scripts/compare_summary.py`), then runs `joint` and `report --joint-only`, and uploads `runs/joint/`, `runs/all_targets/`, `deliverables.json`, the logs, `reports/08_joint.md`, `summary.md` and `figures/08_joint/` as an artifact. It never commits; the results commit is made from the artifact, and audit.md names the evaluate run it came from.
+
 `report --joint-only` writes only those outputs; the external validation is not touched, so its state is not checked (the other refusals of `--update-readme` apply). Until there is a current joint result, the `joint_limitation` block keeps its hand-written text. After the first production run every change of the `joint` block goes into `joint.change_log`.
 
 ## Tests and CI

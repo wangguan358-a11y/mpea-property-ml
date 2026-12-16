@@ -1,0 +1,63 @@
+# Joint evaluation on GitHub Actions (manual only; never commits or pushes).
+#
+# The runs/ of the committed results are not in git, so this re-runs the production config for every task
+# in the Docker image of the committed results (prepare -> train -> evaluate; no BO, which joint does not
+# read), checks that every task's records/groups, selected scheme, CV MAE and test MAE equal the committed
+# reports/summary.md, and only then runs `python -m mpeaml.joint` and `report --joint-only`. The outputs are
+# uploaded as an artifact; the results commit is made from them by hand (docs/development.md, Joint evaluation).
+
+name: joint
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  joint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the image (the checked-out commit as MPEAML_CODE_COMMIT)
+        run: |
+          echo "MPEAML_CODE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          MPEAML_CODE_COMMIT=$(git rev-parse HEAD) docker compose build
+
+      - name: Production run of every task (prepare, train, evaluate)
+        run: |
+          mkdir -p docker-out/{data,runs,models,predictions,reports,figures}
+          docker compose run --rm app sh -c '
+            set -e
+            python -m mpeaml.fetch
+            python -m mpeaml.prepare --source csv
+            python -m mpeaml.train
+            python -m mpeaml.evaluate
+            python -m mpeaml.posthoc
+            python -m mpeaml.report'
+
+      - name: Check against the committed reports/summary.md
+        run: python .github/scripts/compare_summary.py reports/summary.md docker-out/reports/summary.md
+
+      - name: Joint evaluation
+        run: |
+          docker compose run --rm app sh -c '
+            set -e
+            python -m mpeaml.joint
+            python -m mpeaml.report --joint-only'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-${{ github.sha }}
+          path: |
+            docker-out/runs/joint/
+            docker-out/runs/deliverables.json
+            docker-out/runs/all_targets/
+            docker-out/runs/logs/
+            docker-out/reports/08_joint.md
+            docker-out/reports/summary.md
+            docker-out/figures/08_joint/
+          retention-days: 30
