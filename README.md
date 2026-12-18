@@ -165,6 +165,7 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 - **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only.
 - **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the best simple baseline (mean), CV R² 0.18; `elong_t` CV R² 0.16.
 <!-- limitations:end -->
+- **Test list redrawn in spec 2.3:** on the branch [`spec-2.3`](../../tree/spec-2.3), I use one shared list of test composition groups for every property, drawn from the record counts alone: one group in five, with alloys that could dominate a test set (as one did in `e_exp`) kept in development. I drew it after seeing these results, so it is not a new independent test; its rules were committed before the 2.3 run ([docs/audit.md on that branch](../../blob/spec-2.3/docs/audit.md#protocol-23)). The numbers on this page are still from spec 2.2.
 <!-- external_limitation:start -->
 - **External validation, one laboratory:** 82 as-cast refractory alloys and their hardness only, from one laboratory (Detor et al. 2022), so the intervals reflect the sampling of alloys, not the spread between laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not redistributed.
 <!-- external_limitation:end -->
