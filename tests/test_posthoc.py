@@ -122,7 +122,7 @@ def test_holdout_limitation_describes_the_split_without_a_protocol_version():
                          "`dominant` the hold-out drew one S5 group of 5 records")
     assert en.endswith("so `dominant` is read from CV only.") and "protocol" not in en
     assert plain == "- **Group hold-out:** a random fifth of the composition groups form the test set."
-    assert ja.endswith("`dominant` は CV だけで読む。") and "2.3" not in ja
+    assert ja.endswith("`dominant` は CV の結果だけで評価する。") and "2.3" not in ja
 
 # ---------------------------------------------------------- scaled reference
 

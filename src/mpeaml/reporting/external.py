@@ -202,10 +202,10 @@ def readme_external_finding(results: Results) -> str:
     unit = results.cfg["tasks"][record["locked_model"]["task_id"]]["unit"]
     main, hyp, refs = record["main"], record["hypotheses"], record["references"]
     n = main["n"]
-    head = L("**発見 4：独立した研究室のデータで、数値を読む前に条件をコミットして固定した検証。**",
+    head = L("**発見 4：独立した研究室のデータで、数値を見る前に条件をコミットして固定した検証。**",
              "**Finding 4: An independent laboratory, with the rules committed before the data were read.**")
     first = L(
-        f"1 つの研究室（{LAB_CITE[0]}）が測った鋳造の高融点合金 {n} 組成を、再学習していない硬さのモデルで予測した："
+        f"1 つの研究室（{LAB_CITE[0]}）が測った鋳造ままの高融点合金 {n} 組成を、再学習していない硬さモデルで予測した："
         f"MAE {num(main['mae'])} {unit}（95% 区間 {interval_text(main.get('mae_ci'))}、組成グループ CV は "
         f"{num(refs['cv_mae'])} {unit}）。",
         f"{n} as-cast refractory alloys from one laboratory ({LAB_CITE[1]}), predicted by the locked hardness model "
@@ -215,7 +215,7 @@ def readme_external_finding(results: Results) -> str:
         first += L(f" CV の誤差との比較は{verdict_text('H1', NOT_EVALUABLE)}。",
                    f" Against the CV errors: {verdict_text('H1', NOT_EVALUABLE)}.")
     else:
-        first += L(f"誤差は{verdict_text('H1', hyp['H1']['verdict'])}。これは{verdict_text('H2', hyp['H2']['verdict'])}"
+        first += L(f"誤差は{verdict_text('H1', hyp['H1']['verdict'])}。また、{verdict_text('H2', hyp['H2']['verdict'])}"
                    f"（{num(refs['strict_mae'])} {unit}）。",
                    f" The error is {verdict_text('H1', hyp['H1']['verdict'])}; it is "
                    f"{verdict_text('H2', hyp['H2']['verdict'])} ({num(refs['strict_mae'])} {unit}).")
@@ -273,7 +273,7 @@ def readme_external_limitation(results: Results) -> str:
         return ""
     n = record["sets"]["n_compositions"]
     return L(
-        f"- **外部検証は 1 研究室だけ：** 1 つの研究室（{LAB_CITE[0]}）の鋳造の高融点合金 {n} 組成の硬さだけなので、区間は合金の"
+        f"- **外部検証は 1 研究室だけ：** 1 つの研究室（{LAB_CITE[0]}）の鋳造ままの高融点合金 {n} 組成の硬さだけなので、区間は合金の"
         "選び方のばらつきを表し、研究室間の違いは表さない。ファイルは Figshare でライセンスが示されていないので、ここでは取得して"
         "ハッシュで確かめるだけで、再配布しない。",
         f"- **External validation, one laboratory:** {n} as-cast refractory alloys and their hardness only, from one "

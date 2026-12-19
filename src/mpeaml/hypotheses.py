@@ -480,7 +480,7 @@ def _task_notes(task_id: str, items: Sequence[Item], context: Mapping) -> tuple[
 # Why the column ranked first adopts no hypothesis, as a short note in the README table (`_top_label`).
 # The sentence templates of the reports for the same reasons are NOT_ADOPTED above.
 TOP_NOTE = {
-    "non_monotonic": {"en": "non-monotonic; library direction not adopted", "ja": "非単調。仮説の向きは採らない"},
+    "non_monotonic": {"en": "non-monotonic; library direction not adopted", "ja": "非単調。事前仮説の向きは当てはめない"},
     "contrary": {"en": "opposite to the library; not adopted", "ja": "仮説と逆向き。採らない"},
     "no_entry": {"en": "no library entry", "ja": "仮説なし"},
     "flat": {"en": "flat", "ja": "平坦"},
@@ -524,7 +524,7 @@ def readme_cells(task_id: str, summary: Mapping, effects: pd.DataFrame | None, l
         cites = _cites([h])
         parts.append(("、" if lang == "ja" else ", ").join(_feature_label(i, lang) for i in members) + f"{colon}{short[h.key]}"
                      + ((f"（{cites}）" if lang == "ja" else f" ({cites})") if cites else ""))
-    return family_text, sep.join(parts) or ("上位の列にはない" if lang == "ja" else "none of the top columns")
+    return family_text, sep.join(parts) or ("上位の特徴量にはない" if lang == "ja" else "none of the top columns")
 
 
 def cited_keys(task_id: str, summary: Mapping, effects: pd.DataFrame | None, max_matched: int | None = None) -> list[str]:

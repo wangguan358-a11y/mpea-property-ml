@@ -153,11 +153,11 @@ def holdout_limitation(results: Results) -> str:
     """The README limitation on the group hold-out, with the numbers of the tasks read "CV only"."""
     cv_only = [(t, reading(results, t)["balance"]) for t in results.evaluated
                if reading(results, t)["key"] == "cv_only"]
-    head = L("- **グループ単位の保留：** 組成グループの 5 分の 1 をランダムにテストセットにした",
+    head = L("- **グループ単位のホールドアウト：** 組成グループの 5 分の 1 をランダムにテストセットにした",
              "- **Group hold-out:** a random fifth of the composition groups form the test set")
     if cv_only:
         parts = L("、", "; ").join(
-            L(f"`{t.task_id}` では {b['largest']} 件の記録を持つ {b['system']} の 1 グループがテストセットに入り、"
+            L(f"`{t.task_id}` では {b['largest']} 件のレコードを持つ {b['system']} の 1 グループがテストセットに入り、"
               f"{b['n_dev'] + b['n_test']} 件中 {b['n_test']} 件（{share(b['test_share'])}）がテスト（うち "
               f"{share(b['largest_share'])} がこのグループ）、開発には {b['n_dev']} 件しか残らなかった",
               f"in `{t.task_id}` the hold-out drew one {b['system']} group of {b['largest']} records into the test set, "
@@ -165,7 +165,7 @@ def holdout_limitation(results: Results) -> str:
               f"group fills {share(b['largest_share'])} of them) and left {b['n_dev']} for development")
             for t, b in cv_only)
         names = L("、", ", ").join(f"`{t.task_id}`" for t, _ in cv_only)
-        body = L(f"。{parts}なので、{names} は CV だけで読む", f"; {parts}, so {names} is read from CV only")
+        body = L(f"。{parts}なので、{names} は CV の結果だけで評価する", f"; {parts}, so {names} is read from CV only")
     else:
         body = ""
     return head + body + L("。", ".")

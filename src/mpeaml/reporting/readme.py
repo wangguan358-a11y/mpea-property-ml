@@ -113,8 +113,8 @@ def readme_rows(results: Results) -> list[dict]:
         }
         if key == "cv_only" or (t.evaluated and not t.has_test):
             row["control"] = (f"{control_short(t, 'base' if t.floor_control == 'Base' else 'mean')} "
-                              f"{num(s['floor_mae'])} (CV)")
-            row["gain"] = f"{pct(s['improvement_vs_floor_pct'])} (CV)"
+                              f"{num(s['floor_mae'])}" + L("（CV）", " (CV)"))
+            row["gain"] = f"{pct(s['improvement_vs_floor_pct'])}" + L("（CV）", " (CV)")
         elif "strongest" in r:
             row["control"] = f"{control_short(t, r['strongest'])} {num(r['strongest_mae'])}"
             row["gain"] = pct(r["improvement"])
@@ -164,7 +164,7 @@ def _below_cv_note(results: Results) -> str | None:
              f"Test MAE below CV MAE ({listed}): the final model is trained on all development records")
     if easier:
         names = L("、", ", ").join(f"`{t.task_id}`" for t in easier)
-        return text + L(f"で、{names} ではテストセットが平均値にとっても易しい。",
+        return text + L(f"で、{names} ではテストセット自体が易しく、平均値でも誤差が小さくなる。",
                         f", and for {names} the test set is easier for the mean too.")
     return text + L("。", ".")
 
@@ -178,13 +178,14 @@ def readme_table_notes(results: Results) -> list[str]:
     passed = [t for t in results.evaluated if t.evaluation["usable"]]
     below, r2 = cfg_report["reference_only_below_pct"], MIN_CV_R2
     lines = [
-        L(f"**最終モデル**：テストセットを開く前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部の保留評価）は"
+        L(f"**最終モデル**：テストセットを見る前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部ホールドアウト）は"
           f"一度だけ使った。**最良の単純予測**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。",
           f"**Final model**: chosen by composition-grouped CV ({_fold_counts(results)}); the test set, an internal "
           f"hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error "
           f"({_controls_text(results)}); the gain is how far the model's MAE falls below it."),
         L(f"**判定**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
-          f"{r2:g} 未満なら参考、それ以外は実用可。最初の結果の後に追加した（[docs/audit.md](docs/audit.md) に記録、英語）。",
+          f"{r2:g} 未満なら参考、それ以外は実用可。この判定基準は、最初の結果を見た後に追加したものである（[docs/audit.md](docs/audit.md) "
+          "に記録、英語）。",
           f"**Verdict**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
           f"if the gain is below {below:g}% or the CV R² below {r2:g}; usable otherwise; added after the first results "
           f"(logged in [docs/audit.md](docs/audit.md))."),
@@ -299,7 +300,8 @@ def parity_notes(results: Results) -> list[str]:
         top = part.loc[part["actual"].idxmax()]
         pool_max = y_max is not None and abs(float(top["actual"]) - float(y_max)) < 1e-6
         n_same = int(table.loc[table["task_id"].eq(t.task_id) & table["comp_key"].eq(top["comp_key"])].shape[0])
-        single = L("記録は 1 件", "a single record") if n_same == 1 else L(f"記録は {n_same} 件", f"{n_same} records")
+        single = (L("レコードは 1 件", "a single record") if n_same == 1
+                  else L(f"レコードは {n_same} 件", f"{n_same} records"))
         not_vickers = bool({d for d in str(top.get("doi") or "").split(";") if d} & CHECK_SOURCES)
         out.append(L(
             f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
@@ -328,7 +330,7 @@ def readme_figures_block(results: Results, figures: Mapping[str, Sequence[str]])
              image("readme_parity", L(f"{len(results.evaluated)} つの最終モデルの予測 vs 実測",
                                       f"Predicted vs measured for the {len(results.evaluated)} final models")), ""]
     exploratory = ", ".join(f"`{x}`" for x in (t.task_id for t in results.evaluated if not t.has_test))
-    caption = L("塗りつぶし：保留テストセット。中抜き：開発側のフォールド外予測。破線：y = x。"
+    caption = L("塗りつぶし：テストセット（ホールドアウト）。白抜き：開発側のフォールド外予測。破線：y = x。"
                 + (f"テストセットのないタスク（{exploratory}）はフォールド外予測の点だけを示す。" if exploratory else ""),
                 "Filled: held-out test set; hollow: development out-of-fold; dashed: y = x."
                 + (f" Tasks without a test set ({exploratory}) show out-of-fold points only." if exploratory else ""))
@@ -356,7 +358,7 @@ def readme_learned_block(results: Results) -> str:
     and the top columns whose direction matches the expected effect."""
     ready = [t for t in results.evaluated if importance_ready(t)]
     if not ready:
-        return L("_置換重要度の結果がない：`python -m mpeaml.evaluate` を実行する。_",
+        return L("_Permutation Importance の結果がない：`python -m mpeaml.evaluate` を実行する。_",
                  "_Permutation importance not available: run `python -m mpeaml.evaluate`._")
     first = ready[0].evaluation["importance"]
     lang = current_language()
@@ -367,15 +369,15 @@ def readme_learned_block(results: Results) -> str:
         rows.append({"task": f"`{t.task_id}`", "families": families, "matched": matched})
     evaluation = README_REPORT["03_evaluation"]
     lines = [
-        L(f"開発側 {first['n_folds']} フォールドの置換重要度（グループを先に読む）と最終モデルの ALE の向き。理由は、向きが結果を読む前に"
-          "書いた仮説の一覧と一致するときだけ示す。",
+        L(f"開発側 {first['n_folds']} フォールドの Permutation Importance（まず特徴量グループ単位で示す）と最終モデルの ALE の向き。"
+          "理由は、向きが結果を見る前に書いた仮説の一覧と一致するときだけ示す。",
           f"Permutation importance on the {first['n_folds']} development folds (families first) and ALE directions of the "
           "final model; a reason is given only where the direction matches the hypothesis library written before the "
           "results were read."),
         "",
         md_table(rows, LEARNED_COLUMNS),
         "",
-        L(f"理由は仮説で、結論ではない。値・残りの列・SHAP による照合・注意：[{evaluation}]({evaluation})（英語）。",
+        L(f"理由は仮説で、結論ではない。値・その他の特徴量・SHAP による照合・注意：[{evaluation}]({evaluation})（英語）。",
           f"Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-check and caveats: "
           f"[{evaluation}]({evaluation})."),
     ]
@@ -390,7 +392,7 @@ def readme_learned_block(results: Results) -> str:
 LEARNED_MAX_MATCHED = 3
 LEARNED_COLUMNS = (
     ("task", ("タスク", "Task")), ("families", ("効いている特徴量のグループ（大きい順）", "Column families, largest first")),
-    ("matched", ("上位の列と効き方（予想どおりの向きなら考えられる理由）",
+    ("matched", ("上位の特徴量と効き方（予想どおりの向きなら考えられる理由）",
                  "Top columns and effect (possible reason where the direction is as expected)")),
 )
 
@@ -401,7 +403,7 @@ LEARNED_COLUMNS = (
 LITERATURE = (
     {
         "task": "hv", "cite": "Berry et al. 2024", "doi": "10.1002/adem.202302064",
-        "data": ("Gorsse らの集成、370 合金（欠けた硬さは耐力からの換算か平均値）",
+        "data": ("Gorsse らが収集したデータ、370 合金（欠損した硬さは耐力からの換算か平均値）",
                  "Gorsse et al. compilation, 370 alloys (missing hardness converted or set to the mean)"),
         "validation": ("ランダム 5 分割 CV", "random 5-fold CV"),
         "reported": ("ランダムフォレスト：MAE 66.1 HV、R² 0.74", "random forest: MAE 66.1 HV, R² 0.74"),
@@ -467,10 +469,10 @@ def readme_literature_block(results: Results) -> str:
         fair = L("、", ", ").join(f"`{x}`" for x in tasks if random[x] >= LEAK_FLATTERS_BELOW)
         verdict = L("、", " and ").join(filter(None, [
             L(f"{optimistic} では楽観的", f"optimistic for {optimistic}") if optimistic else "",
-            L(f"{fair} ではほぼ公平", f"close to fair for {fair}") if fair else ""]))
+            L(f"{fair} ではほぼ妥当", f"close to fair for {fair}") if fair else ""]))
         lines.append(L(
-            f"データ・範囲・分割が違うので順位づけではなく文脈である。ここではランダムな分割の誤差は組成グループ CV の "
-            f"{flatter}（文献の値は {verdict}）、文献ごと保留する（文献だけでグループ化する）と {harder}。",
+            f"データ・範囲・分割が違うので、優劣の比較ではなく参考として示す。ここではランダムな分割の誤差は組成グループ CV の "
+            f"{flatter}（文献の値は {verdict}）、文献単位でホールドアウトする（文献だけでグループ化する）と {harder}。",
             f"Data, scope and splits differ, so this is context, not a ranking. Here a random split gives {flatter} of the "
             f"grouped-CV error, so published random-split errors are {verdict}; holding out whole publications (grouping "
             f"by publication alone) gives {harder}."))

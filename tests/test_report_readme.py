@@ -190,7 +190,7 @@ def test_learned_table_always_shows_the_top_column():
     _, cell = hy.readme_cells("hv", summary, effects, FAMILY_TEXT)
     assert cell.startswith("`d_vec` (peak near 6.26, non-monotonic; library direction not adopted)")
     _, cell = hy.readme_cells("hv", summary, effects, FAMILY_TEXT, lang="ja")
-    assert cell.startswith("`d_vec`（6.26 付近で最大、非単調。仮説の向きは採らない）")
+    assert cell.startswith("`d_vec`（6.26 付近で最大、非単調。事前仮説の向きは当てはめない）")
 
 
 def test_literature_rows_name_configured_tasks_and_render_without_results():
@@ -294,7 +294,7 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert lines[3].endswith("not a claim that Bayesian optimization pays off.") and "[figure]" not in lines[3]
     with rp.readme_language("ja"):
         ja = readme_bo_finding(results)
-        assert ja.startswith("- **発見 3：代理モデルで候補を順位づけるとランダムを大きく上回るが、出典文献の数で数えると") and "9.33 個" in ja
+        assert ja.startswith("- **発見 3：サロゲートモデルで候補を順位づけるとランダムを大きく上回るが、文献単位で数えると") and "9.33 個" in ja
         assert "事後" not in ja and len(ja.split("\n")) == 4
         assert "30 シードの最良値の中央値で見ると、最も硬い合金（1183 HV）に届いたのは Al 優先の規則だけだった（19 回目）。" in ja
     # the hardest value is not a Vickers hardness: the sentence follows the second-highest composition and says why
@@ -307,7 +307,7 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert "only the Al rule reached the hardest alloy" not in text
     assert summary_bo_lines(results)[2].endswith("so it is left out of this comparison.")
     with rp.readme_language("ja"):
-        assert ("30 シードの最良値の中央値で見ると、2 番目に硬い合金（1084 HV、記録 1 件）に最初に届いたのは Al 優先の規則だった"
+        assert ("30 シードの最良値の中央値で見ると、2 番目に硬い合金（1084 HV、レコード 1 件）に最初に届いたのは Al 優先の規則だった"
                 "（19 回目。GP + qLogNEI は 24 回目）。最も硬い 1183 HV はビッカースではなくナノインデンテーションで測った値なので、"
                 "ここでは比べない。") in readme_bo_finding(results)
     # the second-highest composition is not a Vickers value either: back to the hardest, with the note
@@ -315,7 +315,7 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert "the hardest alloy (1183 HV, a single record, measured by nanoindentation, not Vickers), by experiment 19." \
         in readme_bo_finding(results)
     with rp.readme_language("ja"):
-        assert "最も硬い合金（1183 HV、記録 1 件で、ビッカースではなくナノインデンテーションで測った値）" in readme_bo_finding(results)
+        assert "最も硬い合金（1183 HV、レコード 1 件で、ビッカースではなくナノインデンテーションで測った値）" in readme_bo_finding(results)
     tables["pool"]["dois"] = ["10.x/a", "10.x/b", "10.x/c", "10.x/d"]
     assert "the hardest alloy (1183 HV, a single record), by experiment 19." in readme_bo_finding(results)
     tables["pool"]["n_records"] = [2, 1, 2, 1]
