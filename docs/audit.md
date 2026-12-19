@@ -76,6 +76,12 @@ Wording changes after a review of the README against the code. No split, fold, s
 
 I added one item to the Limitations of both READMEs (`e7794d4`, `f04d141`), "Test list redrawn in spec 2.3" ("spec 2.3 でテストリストを引き直した"), so that readers of `main` can find the redrawn test list on the branch `spec-2.3` and its [Protocol 2.3](https://github.com/wangguan358-a11y/mpea-property-ml/blob/spec-2.3/docs/audit.md#protocol-23) log. It sits outside the generated blocks, so `python -m mpeaml.report --update-readme` leaves it as it is. I changed no code, setting or number: the results on `main` are still those of spec 2.2 (tag `spec-2.2`), and the branch is not merged.
 
+| 2026-12-18 | Presentation only, see below | yes, all of the above, the external validation included | `23a01e8` | no new numbers |
+
+### 2026-12-18: presentation only (Japanese wording)
+
+Japanese wording of `README-日本語.md` revised for readability. Generated wording changed in `reporting/readme.py`, `bo.py`, `external.py`, `posthoc.py` and `hypotheses.py` and replaced by hand in the README; `report` was not rerun. No number, rule, threshold or setting changed; the English README, the registered verdict sentences (`VERDICT_TEXTS`, `verdict_texts_sha256` unchanged) and the fixed wording of the joint limitation are unchanged.
+
 ## External validation (registered before any value was read)
 
 The locked `hv` model is tested once, without retraining, on the hardness data of one independent laboratory (Detor et al. 2022; protocol `ev1`, rules in [design_decisions.md](design_decisions.md#external-validation-ev1)). The settings (the `external` block of `configs/default.yaml`), the expected values, the controls and the verdict wording were committed before any value of the external file was read; `docs/external_registration.json` records them and is written once.
