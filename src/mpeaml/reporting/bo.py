@@ -667,20 +667,21 @@ def finding3_parts(results: Results) -> dict | None:
     shown = ranked[:1] + ["rule_al"]
     close = gap is not None and gap <= CLOSE_PUBLICATIONS
     if gain_over_rule and close:
-        title = L("代理モデルで候補を順位づけるとランダムを大きく上回るが、出典文献の数で数えると一行の冶金ルールに対する上積みは"
+        title = L("サロゲートモデルで候補を順位づけるとランダムを大きく上回るが、文献単位で数えると一行で書ける経験則との差は"
                   "小さい。",
                   "Ranking candidates with a surrogate model beats random picking; counted by source publication, its "
                   "lead over a one-line metallurgical rule is small.")
     elif gain_over_rule:
-        title = L("代理モデルで候補を順位づけると、ランダムにも一行の冶金ルールにも勝つ。",
+        title = L("サロゲートモデルで候補を順位づけると、ランダムも一行で書ける経験則も上回る。",
                   "Ranking candidates with a surrogate model beats both random picking and a one-line metallurgical "
                   "rule.")
     else:
-        title = L("代理モデルで候補を順位づけるとランダムより良いが、一行の冶金ルールを超えない。",
+        title = L("サロゲートモデルで候補を順位づけるとランダムより良いが、一行で書ける経験則は上回らない。",
                   "Ranking candidates with a surrogate model beats random picking but not a one-line metallurgical "
                   "rule.")
     setting = L(
-        f"鋳造材の硬さの回顧シミュレーション（文献の {pool['n_candidates']} 組成、上位 {pool['K_actual']} 個が目標、"
+        f"鋳造材の硬さを対象に、過去データを用いて行ったシミュレーション（文献の {pool['n_candidates']} 組成、上位 "
+        f"{pool['K_actual']} 個が目標、"
         f"{c['budget']} 回の実験、{c['n_seeds']} シード）。",
         f"Retrospective simulation on cast-alloy hardness: {pool['n_candidates']} literature compositions, the top "
         f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds.")
@@ -694,14 +695,15 @@ def finding3_parts(results: Results) -> dict | None:
         listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" for s in shown)
         total = v["n_target_publications"]
         if gap <= 0:
-            second.append(L(f"出典文献の数では Al 優先の規則が代理モデルと同じかそれ以上に届いた（{listed}、全 {total} 文献）。",
+            second.append(L(f"文献単位で数えると、Al 優先の規則がサロゲートモデルと同じかそれ以上の文献に届いた（{listed}、文献は"
+                            f"全 {total} 件）。",
                             f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})."))
         elif close:
-            second.append(L(f"出典文献の数では Al 優先の規則との差が {dec(gap, 1)} 文献以下に縮む（{listed}、全 {total} 文献）。",
+            second.append(L(f"文献単位で数えると、Al 優先の規則との差は {dec(gap, 1)} 件分以下に縮む（{listed}、文献は全 {total} 件）。",
                             f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
                             f"of {total})."))
         else:
-            second.append(L(f"出典文献の数でも代理モデルが上回る（{listed}、全 {total} 文献）。",
+            second.append(L(f"文献単位で数えても、サロゲートモデルが上回る（{listed}、文献は全 {total} 件）。",
                             f"By source publication the surrogates stay ahead ({listed}, of {total})."))
     reach_n = v["reach_n"]
     reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
@@ -713,7 +715,7 @@ def finding3_parts(results: Results) -> dict | None:
         # composition, and says why the hardest one is left out (reach table, level "second").
         seeds = c["n_seeds"]
         n_first, s_first = reached_second[0]
-        note = L("、記録 1 件", ", a single record") if second_note[0] else ""
+        note = L("、レコード 1 件", ", a single record") if second_note[0] else ""
         alloy = L(f"2 番目に硬い合金（{num(v['y_second'])} {unit}{note}）",
                   f"the second-hardest alloy ({num(v['y_second'])} {unit}{note})")
         if len(reached_second) > 1:
@@ -736,7 +738,7 @@ def finding3_parts(results: Results) -> dict | None:
         n_first, s_first = reached[0]
         note = ""
         if single:
-            note = L("、記録 1 件で、ビッカースではなくナノインデンテーションで測った値" if check else "、記録 1 件",
+            note = L("、レコード 1 件で、ビッカースではなくナノインデンテーションで測った値" if check else "、レコード 1 件",
                      ", a single record, measured by nanoindentation, not Vickers" if check else ", a single record")
         alloy = L(f"最も硬い合金（{num(v['y_max'])} {unit}{note}）", f"the hardest alloy ({num(v['y_max'])} {unit}{note})")
         seeds = c["n_seeds"]
@@ -753,8 +755,9 @@ def finding3_parts(results: Results) -> dict | None:
         points.append(L("", " ").join(second))
     ee = v["ee"]
     if ee.get("gp_mean_more", 0) > ee.get("qlognei_more", 0):
-        points.append(L(f"qLogNEI の探索は単純な順位づけに何も上乗せしなかった（{dec(found[BO_REFERENCE])} 個）。支えられるのは"
-                        "代理モデルの順位づけを小さな閉ループで試す価値までで、ベイズ最適化が有効だという主張ではない",
+        points.append(L(f"qLogNEI による探索を加えても、単純な順位づけを上回らなかった（{dec(found[BO_REFERENCE])} 個）。この結果"
+                        "から言えるのは、サロゲートモデルによる順位づけを小さな閉ループで試す価値がある、というところまでで、"
+                        "ベイズ最適化の有効性を示すものではない",
                         f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} "
                         "targets), so this supports a small closed-loop test, not a claim that Bayesian optimization "
                         "pays off"))
@@ -774,7 +777,7 @@ def readme_bo_finding(results: Results) -> str:
     is recorded."""
     parts = finding3_parts(results)
     if parts is None:
-        head = L("**発見 3：候補選択の回顧シミュレーション。**", "**Finding 3: retrospective candidate selection.**")
+        head = L("**発見 3：過去データを用いた候補選択のシミュレーション。**", "**Finding 3: retrospective candidate selection.**")
         return L(f"- {head} 結果がない（`python -m mpeaml.bo`）。", f"- {head} No result (`python -m mpeaml.bo`).")
     report = README_REPORT["05_bo"]
     links = L(f"（[図]({README_SELECTION_FIGURE})、[詳細]({report})、英語）",
