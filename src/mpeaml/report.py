@@ -7,7 +7,7 @@ Reads the results of prepare / train / evaluate / predict / bo / posthoc / joint
 figure into figures/, writes reports/01_data.md ... 08_joint.md and summary.md
 (English) and renders the model cards from the recorded results (reports/model_cards/). With
 --update-readme only the generated blocks (results, bo_finding, external_finding, literature, figures,
-learned, limitations, external_limitation and, with a current joint result, joint_limitation) of README.md
+limitations, external_limitation and, with a current joint result, joint_limitation) of README.md
 (English) and README-日本語.md (Japanese) are
 rewritten, and only when the results and the working tree are committed: it stops with an error when
 code_commit is unrecorded or the git working tree has uncommitted changes. It also stops when the

@@ -103,36 +103,19 @@ Filled: held-out test set; hollow: development out-of-fold; dashed: y = x. What 
 
 ## What the models learned
 
-Hardness depends most on composition descriptors: it peaks at an intermediate valence electron concentration (VEC near 6.3), rises with the electronegativity difference Δχ (possibly through ordered and intermetallic phases), and is higher for powder and wrought than for cast alloys. Yield strength falls with test temperature. A physical reason is given only where the direction matches what I wrote down before reading the results, and reasons are hypotheses, not conclusions.
+- **Hardness depends most on composition: which elements, and how much of each.** Two values matter a lot:
+  - **Valence electron concentration (VEC):** bonding electrons per atom. Alloys are hardest near 6.3.
+  - **Electronegativity difference (Δχ):** how differently the elements attract electrons. Larger means harder.
+- **How the alloy is made matters too.** At the same composition, powder, rolled or forged alloys are harder than cast ones.
+- **Heat weakens alloys.** The hotter the test, the less force it takes to deform them permanently.
 
-<details>
-<summary>Per-property table: column families, top columns and their effects</summary>
-
-<!-- learned:start -->
-Permutation importance on the 5 development folds (families first) and ALE directions of the final model; a reason is given only where the direction matches the hypothesis library written before the results were read.
-
-| Task | Column families, largest first | Top columns and effect (possible reason where the direction is as expected) |
-|---|---|---|
-| `hv` | descriptors > element fractions > category fractions > processing | `d_vec` (peak near 6.26, non-monotonic; library direction not adopted); `d_dchi` (↑): ordered phases and intermetallics; `processing` (POWDER > OTHER > WROUGHT > ANNEAL > CAST): cold work, fine grains, oxide dispersions |
-| `ys` | test conditions > element fractions > processing | `test_temperature` (↓, no library entry); `test_type` (C > T): marks the refractory BCC family, not the test method; `processing` (POWDER > WROUGHT > OTHER > ANNEAL > CAST): cold work, fine grains, precipitates |
-| `uts_t` | element fractions | `x_Ni` (↓, no library entry) |
-| `elong_t` | descriptors > category fractions > element fractions | `x_Fe` (peak near 0.55, no library entry) |
-| `ys_ht` | test conditions > descriptors > category fractions > processing | `d_homologous_t` (↓), `test_temperature` (↓): thermally activated glide; diffusion above about 0.5 Tm; `processing` (CAST > ANNEAL > OTHER > POWDER > WROUGHT): cold-worked and fine-grained states soften more |
-| `e_exp` | element fractions > processing > the reference value base_y | `processing` (WROUGHT > POWDER > CAST): texture and porosity |
-
-Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-check and caveats: [reports/03_evaluation.md](reports/03_evaluation.md).
-
-<!-- learned:end -->
-
-For `ys` the hypothesis library has no entry for test temperature (it has one for `ys_ht` only), an omission noticed after the results ([audit](docs/audit.md#next-protocol-version-23-not-applied-to-these-results)).
-
-</details>
+These are patterns in the data, not proof of a cause. Details for each property: [reports/03_evaluation.md](reports/03_evaluation.md#permutation-importance-and-physical-interpretation-hypotheses).
 
 ## What I would test next
 
-- **A small closed loop on cast hardness, GP ranking against the Al-first rule.** As-cast alloys carry the least processing history the inputs cannot describe, and about ten arc-melted alloys, half picked by each, can be melted and Vickers-tested in about a week. That gives a first answer, not a settled one, and it should start inside the alloy families the data already cover, not in new refractory systems (Finding 4).
-- **What VEC and Δχ stand for in hardness.** Δχ, VEC and atomic-size mismatch move together across these alloys. Pairs at near-constant VEC and size mismatch but different Δχ, with phase fractions from XRD and SEM-BSE/EDS, would show whether hardness follows ordered and intermetallic phases (B2, L1₂, σ, Laves) rather than solid-solution strengthening.
-- **The data before the model.** The largest errors point at records: Al0.3CoCrFeNi appears cast, annealed and cold-rolled-and-annealed under one processing label (grain size and heat treatment are the first inputs to add), a Ni-rich FCC group is recorded below the modulus of every constituent element, and the hardest record (1183 HV) is a nanoindentation value, not Vickers. They stay as published ([data-quality list](docs/audit.md#data-quality-questions-raised-by-the-results)).
+- **Does the model really choose better than a simple rule?** On past data, its lead over "most aluminum first" was small when counted by source paper (Finding 3). Each method would pick about five alloys, avoiding new families, where the model is weak (Finding 4). Making and testing them takes about a week and gives a first answer.
+- **What really makes these alloys hard?** The two values above may only be markers of the cause. Plastic filled with talc powder is heavier and stiffer, but the powder makes it stiff, not the weight. In alloys, hard crystals that form inside (ordered and intermetallic phases) may play that part. Alloys that differ mainly in Δχ would show whether more of these crystals means higher hardness.
+- **Review the data before improving the model.** Checking the largest errors turned up problems: alloys with different heat treatments share one label, and the highest hardness (1183 HV) comes from a different test method ([full list](docs/audit.md#data-quality-questions-raised-by-the-results)). Heat treatment and grain size are the first inputs to add. The data stay as published.
 
 ## Compared with published work
 

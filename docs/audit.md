@@ -28,6 +28,7 @@ Each rule was committed before the run that produced its results; `git merge-bas
 | 2026-12-12 | Presentation only, see below | yes, all of the above, the external validation included | `70a32f7` | no new numbers |
 | 2026-12-13 | Presentation only, logged in this row alone: both READMEs restructured for reading (English `e329168` by the author; then `92b48ee`, `f1c7488`, `ece33d5` and `61da42a` in pull request #11); generated README wording (table headers and footnote, Figure 2 caption, hold-out limitation) changed in the code and replaced by hand, `report` not rerun; no rule, threshold or registered verdict sentence changed | yes, all of the above, the external validation included | `0882719` | no new numbers |
 | 2026-12-16 | **Joint evaluation** (descriptive; `spec_version` 2.2): yield strength read together with elongation and with tensile strength from the saved predictions, the README limitation "One model per property" generated from it, and a contradiction warning in `predict` ([design_decisions.md](design_decisions.md#joint-evaluation-descriptive)). No model, split, rule, check or published number changes | yes, all of the above, the external validation included, and a trial run of the development side (pairs, ρ of measured values, predictions and residuals, both probability calculations with intervals, Brier scores, rank agreement and the count of predicted yield strength above tensile strength), recomputed outside the pipeline from the locked schemes. Also seen: the scores of three multi-output approaches on the development side, which are not added | `da9db6e` (with the GitHub workflow `32e174b`; merged as `3e204d8`) | `bff1ade` (code `3e204d8`), see below |
+| 2026-12-22 | Presentation only, see below | yes, all of the above, the external validation included | `dade593` | no new numbers |
 
 Rules and reasons of the first three rows: [design_decisions.md](design_decisions.md#post-hoc-additions-2026-12-05). Settings changes of the simulation are also logged in `bo.change_log` of `configs/default.yaml`, which [05_bo.md](../reports/05_bo.md) lists.
 
@@ -81,6 +82,14 @@ I added one item to the Limitations of both READMEs (`e7794d4`, `f04d141`), "Tes
 ### 2026-12-18: presentation only (Japanese wording)
 
 Japanese wording of `README-日本語.md` revised for readability. Generated wording changed in `reporting/readme.py`, `bo.py`, `external.py`, `posthoc.py` and `hypotheses.py` and replaced by hand in the README; `report` was not rerun. No number, rule, threshold or setting changed; the English README, the registered verdict sentences (`VERDICT_TEXTS`, `verdict_texts_sha256` unchanged) and the fixed wording of the joint limitation are unchanged.
+
+### 2026-12-22: presentation only (two README sections in plain language)
+
+"What the models learned" and "What I would test next" ("モデルが学んだこと", "次に確かめること") rewritten for readers without a materials background (`dade593`). No split, fold, selection rule, hyperparameter, check, threshold, setting, hypothesis or registered verdict sentence changed, no figure was redrawn, and no number changed; `report` was not rerun.
+
+- **Table removed from both READMEs:** the generated block `learned` (column families and top columns per property), with the code and tests that only served it, and the hand-written note under it on the missing `ys` temperature entry. The content of the table stays, with the values, in [03_evaluation.md](../reports/03_evaluation.md#permutation-importance-and-physical-interpretation-hypotheses); the missing entry stays in the list of [version 2.3](#next-protocol-version-23-not-applied-to-these-results).
+- **Claim dropped:** the earlier text said that Δχ, VEC and atomic-size mismatch move together across the alloys. In the prepared `hv` development data (228 compositions, median per composition) the Spearman ρ is −0.63 for VEC and size mismatch, −0.26 for VEC and Δχ, and 0.07 for Δχ and size mismatch, so it holds for the first pair only. The proposed test is the same: alloys that differ mainly in Δχ.
+- **Details no longer in the READMEs:** the measurement methods (XRD, SEM-BSE/EDS), the phase names (B2, L1₂, σ, Laves) and the modulus example; the modulus records stay in the [data-quality list](#data-quality-questions-raised-by-the-results).
 
 ## External validation (registered before any value was read)
 

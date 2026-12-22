@@ -5,6 +5,7 @@ the code commit is unrecorded or the git working tree has uncommitted changes, b
 written; the Reading notes are descriptive and never change the baseline check.
 """
 
+import re
 import shutil
 import subprocess
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ import pytest
 from mpeaml import paths, report
 from mpeaml.config import resolve_config
 from mpeaml.fileio import CODE_COMMIT_ENV
-from mpeaml.reporting import ReadmeBlockError, Results, TaskResult, update_readme_blocks
+from mpeaml.reporting import README_BLOCKS, README_FILES, ReadmeBlockError, Results, TaskResult, update_readme_blocks
 
 README = """# T
 
@@ -43,10 +44,22 @@ def test_update_readme_blocks_rewrites_only_between_the_markers(tmp_path):
     assert update_readme_blocks(path, {"figures": ""})                                          # empty block allowed
     assert "<!-- figures:start -->\n<!-- figures:end -->" in path.read_text(encoding="utf-8")
     with pytest.raises(ReadmeBlockError):
-        update_readme_blocks(path, {"learned": "x"})                                            # block missing
+        update_readme_blocks(path, {"literature": "x"})                                         # block missing
     path.write_text(README + "<!-- results:start -->\n<!-- results:end -->\n", encoding="utf-8")
     with pytest.raises(ReadmeBlockError):
         update_readme_blocks(path, {"results": "x"})                                            # block twice
+
+
+def test_committed_readmes_hold_every_generated_block_once():
+    """`report --update-readme` stops when a block is missing, so a block removed from the READMEs by hand
+    must leave README_BLOCKS too (and the other way round)."""
+    files = [p for p in (paths.ROOT / name for name in README_FILES.values()) if p.is_file()]
+    if not files:
+        pytest.skip("no README in this checkout")
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for edge in ("start", "end"):
+            assert sorted(re.findall(rf"<!-- (\w+):{edge} -->", text)) == sorted(README_BLOCKS), (path.name, edge)
 
 
 def _git(root, *args):
@@ -177,24 +190,8 @@ def test_indicative_limitation_follows_the_reading(monkeypatch):
     assert tasks["a"].evaluation["usable"] is True        # the reading never touches the check
 
 
-def test_learned_table_always_shows_the_top_column():
-    """The column ranked first is shown with its effect even when its direction does not match the library."""
-    from mpeaml import hypotheses as hy
-    from mpeaml.reporting.text import FAMILY_TEXT
-
-    summary = {"families": [], "top_features": [
-        {"name": "d_vec", "rank": 1, "mean": 35.0, "sd": 6.0, "positive": True, "direction": "non-monotonic"},
-        {"name": "d_dchi", "rank": 2, "mean": 20.0, "sd": 5.0, "positive": True, "direction": "increasing"}]}
-    effects = pd.DataFrame({"feature": ["d_vec"] * 3, "method": ["ale"] * 3, "level": [None] * 3,
-                            "x": [4.5, 6.26, 8.5], "effect": [-50.0, 80.0, -60.0]})
-    _, cell = hy.readme_cells("hv", summary, effects, FAMILY_TEXT)
-    assert cell.startswith("`d_vec` (peak near 6.26, non-monotonic; library direction not adopted)")
-    _, cell = hy.readme_cells("hv", summary, effects, FAMILY_TEXT, lang="ja")
-    assert cell.startswith("`d_vec`（6.26 付近で最大、非単調。事前仮説の向きは当てはめない）")
-
-
 def test_literature_rows_name_configured_tasks_and_render_without_results():
-    from mpeaml.reporting import LITERATURE, README_BLOCKS, readme_literature_block
+    from mpeaml.reporting import LITERATURE, readme_literature_block
 
     cfg = resolve_config()
     assert "literature" in README_BLOCKS

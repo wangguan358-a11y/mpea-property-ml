@@ -145,71 +145,6 @@ LIBRARY: tuple[Hypothesis, ...] = (
                en="processing can bring texture (elastic anisotropy) and porosity from powder or additive routes"),
 )
 
-# A few words per library entry for the compact README table; the full texts
-# above stay in the reports. Same keys as LIBRARY (checked by the tests).
-SHORT = {
-    "hv-al": "lattice distortion; FCC → BCC/B2",
-    "hv-vec": "VEC stands in for FCC vs BCC",
-    "hv-delta": "solid-solution strengthening; σ / Laves at large δ",
-    "hv-dchi": "ordered phases and intermetallics",
-    "hv-tm": "bond strength of refractory systems",
-    "hv-sigma": "hard σ, μ and Laves phases",
-    "hv-fcc": "FCC stabilisers; soft Cu-rich phase",
-    "hv-processing": "cold work, fine grains, oxide dispersions",
-    "ys-test-type": "marks the refractory BCC family, not the test method",
-    "ys-refractory": "high Peierls stress of BCC solid solutions",
-    "ys-al": "BCC/B2 formation and B2 ordering",
-    "ys-fcc": "low annealed yield strength of Cantor-type FCC",
-    "ys-processing": "cold work, fine grains, precipitates",
-    "uts-mnco": "low stacking-fault energy: TWIP / TRIP hardening",
-    "uts-alti": "BCC/B2 second phases, L1₂ precipitates",
-    "uts-processing": "cold work vs recrystallisation",
-    "elong-vec": "many FCC slip systems vs brittle BCC/B2",
-    "elong-al": "FCC → BCC/B2 transition",
-    "elong-strength": "strength–ductility trade-off",
-    "elong-processing": "recrystallisation vs cold work and casting defects",
-    "ysht-temperature": "thermally activated glide; diffusion above about 0.5 Tm",
-    "ysht-tm": "higher Tm, so a lower homologous temperature",
-    "ysht-base": "grain-size and dislocation strength lost to recovery",
-    "ysht-processing": "cold-worked and fine-grained states soften more",
-    "eexp-group4": "low shear stability (C′) with Ti, Zr, Hf",
-    "eexp-nial": "Ni–Al bonding and B2 ordering",
-    "eexp-mncr": "elemental Mn and Cr moduli are unrepresentative",
-    "eexp-processing": "texture and porosity",
-}
-
-# The same short reasons, and the Japanese words below, are only for README-日本語.md.
-SHORT_JA = {
-    "hv-al": "格子ひずみ。FCC → BCC/B2",
-    "hv-vec": "VEC が FCC と BCC の代わりになる",
-    "hv-delta": "固溶強化。δ が大きいと σ・Laves",
-    "hv-dchi": "規則相と金属間化合物",
-    "hv-tm": "高融点系の結合の強さ",
-    "hv-sigma": "硬い σ・μ・Laves 相",
-    "hv-fcc": "FCC 安定化元素。軟らかい Cu リッチ相",
-    "hv-processing": "冷間加工、細粒、酸化物分散",
-    "ys-test-type": "試験方法ではなく高融点 BCC 系の目印",
-    "ys-refractory": "BCC 固溶体の高い Peierls 応力",
-    "ys-al": "BCC/B2 の形成と B2 規則化",
-    "ys-fcc": "焼なまし Cantor 系 FCC の低い耐力",
-    "ys-processing": "冷間加工、細粒、析出",
-    "uts-mnco": "低い積層欠陥エネルギー：TWIP / TRIP による加工硬化",
-    "uts-alti": "BCC/B2 の第二相、L1₂ の析出",
-    "uts-processing": "冷間加工と再結晶",
-    "elong-vec": "FCC の多いすべり系と脆い BCC/B2",
-    "elong-al": "FCC → BCC/B2 の転移",
-    "elong-strength": "強度と延性のトレードオフ",
-    "elong-processing": "再結晶と、冷間加工・鋳造欠陥",
-    "ysht-temperature": "熱活性化によるすべり。約 0.5 Tm を超えると拡散",
-    "ysht-tm": "融点が高く、相同温度が低い",
-    "ysht-base": "結晶粒・転位による強度が回復で失われる",
-    "ysht-processing": "冷間加工材・細粒材ほど軟化が大きい",
-    "eexp-group4": "Ti・Zr・Hf でせん断安定性（C′）が低い",
-    "eexp-nial": "Ni–Al の結合と B2 規則化",
-    "eexp-mncr": "Mn・Cr の単体のヤング率は代表的でない",
-    "eexp-processing": "集合組織と気孔",
-}
-
 TASK_NOTES = {
     "uts_t": "UTS depends on grain size, annealing temperature and time and precipitation state, none of which are "
              "inputs, which is why the model improves on the baseline by only {improvement}",
@@ -475,56 +410,6 @@ def _task_notes(task_id: str, items: Sequence[Item], context: Mapping) -> tuple[
         except KeyError:
             pass
     return support, caveats
-
-
-# Why the column ranked first adopts no hypothesis, as a short note in the README table (`_top_label`).
-# The sentence templates of the reports for the same reasons are NOT_ADOPTED above.
-TOP_NOTE = {
-    "non_monotonic": {"en": "non-monotonic; library direction not adopted", "ja": "非単調。事前仮説の向きは当てはめない"},
-    "contrary": {"en": "opposite to the library; not adopted", "ja": "仮説と逆向き。採らない"},
-    "no_entry": {"en": "no library entry", "ja": "仮説なし"},
-    "flat": {"en": "flat", "ja": "平坦"},
-    "not_checkable": {"en": "levels not comparable", "ja": "水準を比べられない"},
-}
-
-
-def _top_label(item: Item, lang: str) -> str:
-    """'`d_vec` (peak near 6.26, non-monotonic; library direction not adopted)': the top column when its
-    direction is not one the library expects."""
-    if item.direction == "non-monotonic" and item.peak is not None:
-        word = f"peak near {_fmt(item.peak)}" if lang == "en" else f"{_fmt(item.peak)} 付近で最大"
-    elif item.direction == "categorical":
-        word = " > ".join(sorted(item.levels, key=lambda k: -item.levels[k]))
-    else:
-        word = DIRECTION_TEXT.get(item.direction or "", {}).get(lang, item.direction or "?")
-    note = TOP_NOTE.get(item.status, {}).get(lang, item.status)
-    return f"`{item.feature}` ({word}, {note})" if lang == "en" else f"`{item.feature}`（{word}、{note}）"
-
-
-def readme_cells(task_id: str, summary: Mapping, effects: pd.DataFrame | None, labels: Mapping,
-                 max_matched: int = 3, lang: str = "en") -> tuple[str, str]:
-    """Two cells of the compact README table for one task: the column families with mean - SD > 0,
-    largest first, and the top columns with their effect: the column ranked first always (with why its
-    direction is not adopted when it does not match the library), then the top columns whose direction
-    agrees with the library, each with its short reason and citation. Interpretation rules are those of
-    `interpret`."""
-    families = sorted((r for r in summary.get("families") or [] if r.get("positive")), key=lambda r: -r["mean"])
-    family_text = " > ".join(labels[r["name"]][lang] for r in families) or (
-        "mean − SD > 0 の族なし" if lang == "ja" else "none clears mean − SD > 0")
-    items = [i for i in read_task(task_id, summary, effects) if i.positive]
-    lead = items[0] if items and items[0].status != "matched" else None
-    matched = [i for i in items if i.status == "matched"][:max_matched]
-    by_hypothesis: dict[str, list[Item]] = {}
-    for i in matched:                                   # columns sharing one hypothesis share one reason
-        by_hypothesis.setdefault(i.hypothesis.key, []).append(i)
-    short, colon, sep = (SHORT_JA, "：", "；") if lang == "ja" else (SHORT, ": ", "; ")
-    parts = [] if lead is None else [_top_label(lead, lang)]
-    for members in by_hypothesis.values():
-        h = members[0].hypothesis
-        cites = _cites([h])
-        parts.append(("、" if lang == "ja" else ", ").join(_feature_label(i, lang) for i in members) + f"{colon}{short[h.key]}"
-                     + ((f"（{cites}）" if lang == "ja" else f" ({cites})") if cites else ""))
-    return family_text, sep.join(parts) or ("上位の特徴量にはない" if lang == "ja" else "none of the top columns")
 
 
 def cited_keys(task_id: str, summary: Mapping, effects: pd.DataFrame | None, max_matched: int | None = None) -> list[str]:
