@@ -108,6 +108,20 @@ def test_indicative_limitation_of_several_tasks_spaces_latin_text():
                   "`low_r2` は CV の R² が 0.29 と低い。")
 
 
+def test_indicative_limitation_shows_property_names():
+    """The heading gives the property name with its task id, the reasons the name alone."""
+    results = _results({"uts_t": _task("uts_t", test_mae=81.0, cv_r2=0.29), "elong_t": _task("elong_t", cv_r2=0.29)})
+    with readme_language("en"):
+        (en,) = indicative_limitation(results)
+        (one,) = indicative_limitation(_results({"e_exp": _task("e_exp", cv_r2=0.29)}))
+    with readme_language("ja"):
+        (ja,) = indicative_limitation(results)
+    assert en == ("- **Tensile strength (`uts_t`) and elongation (`elong_t`) are indicative only:** tensile strength only "
+                  "+19.0% better than the best simple baseline (mean), CV R² 0.29; elongation CV R² 0.29.")
+    assert ja == ("- **引張強さ（`uts_t`）と伸び（`elong_t`）は参考扱い：** 引張強さは最良の単純予測（平均値）に対する改善が "
+                  "+19.0% にとどまり、CV の R² も 0.29 と低い。伸びは CV の R² が 0.29 と低い。")
+    assert one == "- **Young's modulus (`e_exp`) is indicative only:** CV R² 0.29."
+
 
 def test_holdout_limitation_describes_the_split_without_a_protocol_version():
     """The README limitation on the group hold-out describes the split as drawn; the next protocol version is
@@ -118,11 +132,25 @@ def test_holdout_limitation_describes_the_split_without_a_protocol_version():
         plain = holdout_limitation(_results({"even": _task("even")}))
     with readme_language("ja"):
         ja = holdout_limitation(results)
-    assert en.startswith("- **Group hold-out:** a random fifth of the composition groups form the test set; in "
+    assert en.startswith("- **Group hold-out:** a random fifth of the composition groups form the test set; for "
                          "`dominant` the hold-out drew one S5 group of 5 records")
     assert en.endswith("so `dominant` is read from CV only.") and "protocol" not in en
     assert plain == "- **Group hold-out:** a random fifth of the composition groups form the test set."
     assert ja.endswith("`dominant` は CV の結果だけで評価する。") and "2.3" not in ja
+
+
+def test_holdout_limitation_shows_the_property_name():
+    """The property name stands with its task id at the first mention and alone after it."""
+    results = _results({"e_exp": _task("e_exp", test_groups=(5, 2, 2))})
+    with readme_language("en"):
+        en = holdout_limitation(results)
+    with readme_language("ja"):
+        ja = holdout_limitation(results)
+    assert "test set; for Young's modulus (`e_exp`) the hold-out drew one S5 group of 5 records" in en
+    assert en.endswith("so Young's modulus is read from CV only.") and en.count("e_exp") == 1
+    assert "テストセットにした。ヤング率（`e_exp`）では 5 件のレコードを持つ S5 の 1 グループが" in ja
+    assert ja.endswith("件しか残らなかったので、ヤング率は CV の結果だけで評価する。") and ja.count("e_exp") == 1
+
 
 # ---------------------------------------------------------- scaled reference
 

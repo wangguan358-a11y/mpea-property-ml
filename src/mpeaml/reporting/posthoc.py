@@ -16,7 +16,7 @@ from ..fileio import read_csv
 from ..selection import improvement_pct
 from ..posthoc import BLANK_TEMPERATURE_FILE, folder as posthoc_folder
 from .text import (
-    bullets, code, dec, joined, L, md_table, MISSING, missing, num, pct, pm, share, tx,
+    bullets, code, dec, joined, L, md_table, MISSING, missing, num, pct, pm, PROPERTY_NAMES, share, tx,
 )
 from .results import Results, TaskResult
 from .header import header, section
@@ -149,30 +149,52 @@ def test_below_cv_note(results: Results) -> str:
     return text
 
 
+def property_label(task_id: str) -> tuple[str, str]:
+    """(property name with the task id, property name alone) in the current README language, e.g.
+    ('引張強さ（`uts_t`）', '引張強さ'); a task without a display name shows its id in both."""
+    if task_id not in PROPERTY_NAMES:
+        return f"`{task_id}`", f"`{task_id}`"
+    name = L(*PROPERTY_NAMES[task_id])
+    if name.split()[0] not in ("Vickers", "Young's"):      # proper names keep their capital inside a sentence
+        name = name[:1].lower() + name[1:]
+    return L(f"{name}（`{task_id}`）", f"{name} (`{task_id}`)"), name
+
+
+def latin_gap(before: str) -> str:
+    """The space that Japanese text keeps after Latin text or code: 「`x` は」 but 「伸びは」."""
+    return " " if before[-1:].isascii() else ""
+
+
 def holdout_limitation(results: Results) -> str:
-    """The README limitation on the group hold-out, with the numbers of the tasks read "CV only"."""
+    """The README limitation on the group hold-out, with the numbers of the tasks read "CV only" (property
+    name with the task id at the first mention, the name alone after it)."""
     cv_only = [(t, reading(results, t)["balance"]) for t in results.evaluated
                if reading(results, t)["key"] == "cv_only"]
     head = L("- **グループ単位のホールドアウト：** 組成グループの 5 分の 1 をランダムにテストセットにした",
              "- **Group hold-out:** a random fifth of the composition groups form the test set")
     if cv_only:
-        parts = L("、", "; ").join(
-            L(f"`{t.task_id}` では {b['largest']} 件のレコードを持つ {b['system']} の 1 グループがテストセットに入り、"
-              f"{b['n_dev'] + b['n_test']} 件中 {b['n_test']} 件（{share(b['test_share'])}）がテスト（うち "
-              f"{share(b['largest_share'])} がこのグループ）、開発には {b['n_dev']} 件しか残らなかった",
-              f"in `{t.task_id}` the hold-out drew one {b['system']} group of {b['largest']} records into the test set, "
-              f"which then held {b['n_test']} of the {b['n_dev'] + b['n_test']} records ({share(b['test_share'])}; the "
-              f"group fills {share(b['largest_share'])} of them) and left {b['n_dev']} for development")
-            for t, b in cv_only)
-        names = L("、", ", ").join(f"`{t.task_id}`" for t, _ in cv_only)
-        body = L(f"。{parts}なので、{names} は CV の結果だけで評価する", f"; {parts}, so {names} is read from CV only")
+        parts = []
+        for t, b in cv_only:
+            label, _ = property_label(t.task_id)
+            parts.append(L(
+                f"{label}{latin_gap(label)}では {b['largest']} 件のレコードを持つ {b['system']} の 1 グループがテストセットに入り、"
+                f"{b['n_dev'] + b['n_test']} 件中 {b['n_test']} 件（{share(b['test_share'])}）がテスト（うち "
+                f"{share(b['largest_share'])} がこのグループ）、開発には {b['n_dev']} 件しか残らなかった",
+                f"for {label} the hold-out drew one {b['system']} group of {b['largest']} records into the test set, "
+                f"which then held {b['n_test']} of the {b['n_dev'] + b['n_test']} records ({share(b['test_share'])}; the "
+                f"group fills {share(b['largest_share'])} of them) and left {b['n_dev']} for development"))
+        text = L("、", "; ").join(parts)
+        names = L("、", ", ").join(property_label(t.task_id)[1] for t, _ in cv_only)
+        body = L(f"。{text}ので、{names}{latin_gap(names)}は CV の結果だけで評価する",
+                 f"; {text}, so {names} is read from CV only")
     else:
         body = ""
     return head + body + L("。", ".")
 
 
 def indicative_limitation(results: Results) -> list[str]:
-    """One README limitation bullet for the tasks read "indicative", each with its reason from the rule."""
+    """One README limitation bullet for the tasks read "indicative", each with its reason from the rule.
+    The heading names each property with its task id, the reasons use the property name alone."""
     found = []
     for t in results.evaluated:
         r = reading(results, t)
@@ -192,17 +214,20 @@ def indicative_limitation(results: Results) -> list[str]:
             ja = f"{weak_ja}る"
         else:
             ja = f"CV の R² が {dec(r['cv_r2'])} と低い"
-        found.append((f"`{t.task_id}`", ", ".join(en), ja))
+        found.append((*property_label(t.task_id), ", ".join(en), ja))
     if not found:
         return []
+    heads = [head for head, _, _, _ in found]
     if len(found) == 1:
-        name, en, ja = found[0]
-        return [L(f"- **{name} は参考扱い：** {ja}。", f"- **{name} is indicative only:** {en}.")]
-    names_en = ", ".join(n for n, _, _ in found[:-1]) + " and " + found[-1][0]
-    space = lambda text: " " if text[:1].isascii() else ""   # noqa: E731 (a space before Latin text: 「は CV」)
-    return [L(f"- **{'、'.join(n for n, _, _ in found)} は参考扱い：** "
-              + "。".join(f"{n} は{space(ja)}{ja}" for n, _, ja in found) + "。",
-              f"- **{names_en} are indicative only:** " + "; ".join(f"{n} {en}" for n, en, _ in found) + ".")]
+        _, _, en, ja = found[0]
+        return [L(f"- **{heads[0]}{latin_gap(heads[0])}は参考扱い：** {ja}。",
+                  f"- **{heads[0][:1].upper() + heads[0][1:]} is indicative only:** {en}.")]
+    names_ja = "、".join(heads[:-1]) + ("、" if heads[-1].startswith("`") else "と") + heads[-1]
+    names_en = ", ".join(heads[:-1]) + " and " + heads[-1]
+    return [L(f"- **{names_ja}{latin_gap(names_ja)}は参考扱い：** "
+              + "。".join(f"{name}{latin_gap(name)}は{latin_gap(ja[0])}{ja}" for _, name, _, ja in found) + "。",
+              f"- **{names_en[:1].upper() + names_en[1:]} are indicative only:** "
+              + "; ".join(f"{name} {en}" for _, name, en, _ in found) + ".")]
 
 
 def best_direct(t: TaskResult) -> dict | None:

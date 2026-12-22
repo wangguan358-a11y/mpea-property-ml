@@ -9,7 +9,7 @@ from pathlib import Path
 from .. import SPEC_VERSION
 from .text import (
     BASE_REFERENCE_EN, BASE_REFERENCE_LONG_EN, current_language, dec, formula_text, integer, L, md_table,
-    MISSING, MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, r2_pm,
+    MISSING, MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, PROPERTY_NAMES, r2_pm,
     README_REPORT, tx,
 )
 from .results import Results, TaskResult
@@ -21,14 +21,6 @@ from .joint import readme_joint_limitation
 from .posthoc import CV_ONLY_ABOVE, holdout_limitation, indicative_limitation, MIN_CV_R2, reading, READINGS
 
 
-PROPERTY_NAMES = {   # first column of the results table: (Japanese, English); other tasks show their id
-    "hv": ("ビッカース硬さ", "Vickers hardness"),
-    "ys": ("耐力", "Yield strength"),
-    "uts_t": ("引張強さ", "Tensile strength"),
-    "elong_t": ("伸び", "Elongation"),
-    "ys_ht": ("高温耐力", "High-temperature yield strength"),
-    "e_exp": ("ヤング率", "Young's modulus"),
-}
 BASE_REFERENCE_JA = {"physics_rom_e": "物理基準", "reference_rt": "室温の値"}
 BASE_REFERENCE_LONG_JA = {"physics_rom_e": "混合則のヤング率", "reference_rt": "同じ合金状態の室温の耐力"}
 MODE_TEXT_JA = {"direct": "直接", "delta": "{ref}からの残差", "ratio": "{ref}との比"}
