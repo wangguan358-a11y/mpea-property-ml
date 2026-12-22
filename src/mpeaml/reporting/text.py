@@ -15,7 +15,7 @@ import pandas as pd
 README_START = "<!-- results:start -->"
 README_END = "<!-- results:end -->"
 # Blocks of the READMEs written only by `report --update-readme`, in document order.
-README_BLOCKS = ("results", "bo_finding", "external_finding", "figures", "learned", "literature", "limitations",
+README_BLOCKS = ("results", "bo_finding", "external_finding", "figures", "literature", "limitations",
                  "external_limitation", "joint_limitation")
 # The README in each language (ROOT-relative); README.md is the one GitHub shows.
 README_FILES = {"en": "README.md", "ja": "README-日本語.md"}

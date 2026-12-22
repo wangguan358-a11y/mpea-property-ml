@@ -203,10 +203,9 @@ def test_interpret_writes_two_or_three_sentences_and_only_reads_positive_columns
     assert hy.REASON_LABEL not in " ".join(none)
 
 
-def test_unadopted_columns_are_explained_in_the_report_and_the_readme():
-    """A non-monotonic or opposite column gets a reason clause in the report sentences and a short note in
-    the README cell; the two use separate texts (a shared name once broke the report of `hv`)."""
-    labels = {"d": {"en": "descriptors", "ja": "記述子"}}
+def test_unadopted_columns_are_explained_in_the_report():
+    """A non-monotonic or opposite column gets a reason clause in the report sentences."""
+    labels = {"d": {"en": "descriptors"}}
     rows = [
         {"name": "d_vec", "rank": 1, "mean": 35.0, "sd": 6.0, "positive": True, "direction": "non-monotonic"},
         {"name": "d_dchi", "rank": 2, "mean": 20.0, "sd": 5.0, "positive": True, "direction": "decreasing"},
@@ -217,29 +216,3 @@ def test_unadopted_columns_are_explained_in_the_report_and_the_readme():
     assert "non-monotonic, so the library direction is not adopted" in joined
     assert "no effect along the column, so nothing is adopted" in joined
     assert "d_dchi" in joined
-    for lang in ("en", "ja"):
-        _, cell = hy.readme_cells("hv", _summary(rows, fams), None, labels, lang=lang)
-        assert cell.startswith("`d_vec`") and hy.TOP_NOTE["non_monotonic"][lang] in cell
-
-
-def test_every_library_entry_has_a_short_readme_label():
-    assert set(hy.SHORT) == set(hy.SHORT_JA) == {h.key for h in hy.LIBRARY}
-    assert all(0 < len(text) <= 60 for text in hy.SHORT.values())
-
-
-def test_readme_cells_read_positive_columns_and_merge_a_shared_reason():
-    labels = {"test_conditions": {"en": "test conditions"}, "d": {"en": "descriptors"}, "x": {"en": "element fractions"}}
-    rows = [
-        {"name": "d_homologous_t", "rank": 1, "mean": 9.0, "sd": 1.0, "positive": True, "direction": "decreasing"},
-        {"name": "test_temperature", "rank": 2, "mean": 8.0, "sd": 1.0, "positive": True, "direction": "decreasing"},
-        {"name": "d_tm", "rank": 3, "mean": 4.0, "sd": 9.0, "positive": False, "direction": "increasing"},
-    ]
-    fams = [{"name": "d", "mean": 5.0, "sd": 1.0, "positive": True},
-            {"name": "test_conditions", "mean": 20.0, "sd": 2.0, "positive": True},
-            {"name": "x", "mean": 1.0, "sd": 3.0, "positive": False}]
-    families, matched = hy.readme_cells("ys_ht", _summary(rows, fams), None, labels)
-    assert families == "test conditions > descriptors"                         # largest first, positive only
-    assert matched.count(hy.SHORT["ysht-temperature"]) == 1                    # one reason for both columns
-    assert "d_homologous_t" in matched and "test_temperature" in matched and "d_tm" not in matched
-    assert hy.readme_cells("ys_ht", _summary([rows[2]], [fams[2]]), None, labels) == (
-        "none clears mean − SD > 0", "none of the top columns")

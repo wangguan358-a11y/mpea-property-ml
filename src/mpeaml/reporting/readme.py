@@ -7,16 +7,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from .. import SPEC_VERSION
-from .. import hypotheses as hy
 from .text import (
-    BASE_REFERENCE_EN, BASE_REFERENCE_LONG_EN, current_language, dec, FAMILY_TEXT, formula_text, integer, L, md_table,
+    BASE_REFERENCE_EN, BASE_REFERENCE_LONG_EN, current_language, dec, formula_text, integer, L, md_table,
     MISSING, MODE_TEXT_EN, MODEL_NAMES, MODEL_NAMES_EN, num, pct, pm, PRODUCTION_CONFIG, r2_pm,
     README_REPORT, tx,
 )
 from .results import Results, TaskResult
 from .header import unique
 from .selection import split_ratios
-from .evaluation import importance_ready
 from .bo import CHECK_SOURCES, readme_bo_finding
 from .external import readme_external_finding, readme_external_limitation
 from .joint import readme_joint_limitation
@@ -353,50 +351,6 @@ def split_caption(results: Results) -> str:
              "selection.")
 
 
-def readme_learned_block(results: Results) -> str:
-    """'What the models learned': one table row per task with the column families that matter
-    and the top columns whose direction matches the expected effect."""
-    ready = [t for t in results.evaluated if importance_ready(t)]
-    if not ready:
-        return L("_Permutation Importance の結果がない：`python -m mpeaml.evaluate` を実行する。_",
-                 "_Permutation importance not available: run `python -m mpeaml.evaluate`._")
-    first = ready[0].evaluation["importance"]
-    lang = current_language()
-    rows = []
-    for t in ready:
-        families, matched = hy.readme_cells(t.task_id, t.evaluation["importance"], t.table("feature_effects"),
-                                            FAMILY_TEXT, max_matched=LEARNED_MAX_MATCHED, lang=lang)
-        rows.append({"task": f"`{t.task_id}`", "families": families, "matched": matched})
-    evaluation = README_REPORT["03_evaluation"]
-    lines = [
-        L(f"開発側 {first['n_folds']} フォールドの Permutation Importance（まず特徴量グループ単位で示す）と最終モデルの ALE の向き。"
-          "理由は、向きが結果を見る前に書いた仮説の一覧と一致するときだけ示す。",
-          f"Permutation importance on the {first['n_folds']} development folds (families first) and ALE directions of the "
-          "final model; a reason is given only where the direction matches the hypothesis library written before the "
-          "results were read."),
-        "",
-        md_table(rows, LEARNED_COLUMNS),
-        "",
-        L(f"理由は仮説で、結論ではない。値・その他の特徴量・SHAP による照合・注意：[{evaluation}]({evaluation})（英語）。",
-          f"Reasons are hypotheses, not conclusions. Values, other columns, the SHAP cross-check and caveats: "
-          f"[{evaluation}]({evaluation})."),
-    ]
-    keys = list(dict.fromkeys(k for t in ready for k in hy.cited_keys(
-        t.task_id, t.evaluation["importance"], t.table("feature_effects"), max_matched=LEARNED_MAX_MATCHED)))
-    if keys:
-        lines += ["", L("文献：", "References: ") + ", ".join(
-            f"[{hy.REFERENCES[k]['cite']}](https://doi.org/{hy.REFERENCES[k]['doi']})" for k in keys) + L("。", ".")]
-    return "\n".join(lines)
-
-
-LEARNED_MAX_MATCHED = 3
-LEARNED_COLUMNS = (
-    ("task", ("タスク", "Task")), ("families", ("効いている特徴量のグループ（大きい順）", "Column families, largest first")),
-    ("matched", ("上位の特徴量と効き方（予想どおりの向きなら考えられる理由）",
-                 "Top columns and effect (possible reason where the direction is as expected)")),
-)
-
-
 # Published results on related data, checked against the papers' full texts (2026-12-02). They are
 # context for the README, never a target: data, splits and scope differ. Texts are
 # (ja, en) pairs for the two READMEs.
@@ -496,7 +450,6 @@ def readme_blocks(results: Results, figures: Mapping[str, Sequence[str]], create
         "bo_finding": readme_bo_finding(results),
         "external_finding": readme_external_finding(results),
         "figures": readme_figures_block(results, figures),
-        "learned": readme_learned_block(results),
         "literature": readme_literature_block(results),
         "limitations": readme_limitations_block(results),
         "external_limitation": readme_external_limitation(results),
