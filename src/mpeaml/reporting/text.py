@@ -66,6 +66,14 @@ MODEL_NAMES = {"LightGBM_tuned": "LightGBM 調整版", "LightGBM": "LightGBM 未
 MODEL_NAMES_EN = {"LightGBM_tuned": "LightGBM tuned", "LightGBM": "LightGBM untuned", "ExtraTrees": "Extra Trees",
                   "Mean": "Mean control", "Base": "Base control"}
 # Display names for the README and figures. Identifiers (mode names, task ids, keys) are unchanged.
+PROPERTY_NAMES = {   # README: (Japanese, English); other tasks show their id
+    "hv": ("ビッカース硬さ", "Vickers hardness"),
+    "ys": ("耐力", "Yield strength"),
+    "uts_t": ("引張強さ", "Tensile strength"),
+    "elong_t": ("伸び", "Elongation"),
+    "ys_ht": ("高温耐力", "High-temperature yield strength"),
+    "e_exp": ("ヤング率", "Young's modulus"),
+}
 BASE_REFERENCE_EN = {"physics_rom_e": "physics baseline", "reference_rt": "room-temperature value"}
 BASE_REFERENCE_LONG_EN = {"physics_rom_e": "the rule-of-mixtures modulus",
                           "reference_rt": "the room-temperature yield strength of the same alloy state"}

@@ -21,7 +21,7 @@ This project uses the public MPEA dataset: 1,525 literature records of multi-pri
 **What it solves**
 
 - **Realistic error estimates.** Models are scored on compositions they have never seen. Holding out whole publications as well raises the error by a further 3–60%, so random-split scores in the literature can be optimistic.
-- **What is usable.** For hardness and yield strength the models cut the error of the best simple baseline by more than half; tensile strength and elongation are not yet reliable (the data lack grain size and heat treatment).
+- **What is usable.** For hardness and yield strength the models cut the error of predicting the mean by more than half; tensile strength and elongation are not yet reliable (the model inputs lack grain size and heat treatment).
 - **Choosing the next experiment.** In a retrospective simulation, a Gaussian-process ranking found over three times as many of the hardest alloys as random picking, but counted by source paper it beat a one-line rule ("highest Al first") by only about one paper.
 - **Blind test on another laboratory's alloys.** On 39 new refractory alloys the hardness error was 2.8× the cross-validation estimate, and the model beat copying the nearest known alloy by only 11%.
 
@@ -40,7 +40,7 @@ My background is in polymer formulation development, where data sets are small, 
 ## Findings
 
 - **Finding 1: A new source costs more than a new composition.** A random split makes the error look up to 23% smaller than composition-grouped CV (×0.77–1.00); holding out whole publications as well makes it 3–60% larger (×1.03–1.60, all six properties). Random-split scores from the literature can therefore understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
-- **Finding 2: Within this database, hardness and yield strength are usable; tensile properties are not yet.** On unseen compositions both cut the error of the best simple baseline by more than half, and hardness keeps the ranking (Spearman ρ 0.88). Tensile strength and elongation stay indicative: the inputs lack grain size and heat treatment. Per-property numbers and caveats: [Results](#results).
+- **Finding 2: Within this database, hardness and yield strength are usable; tensile properties are not yet.** On unseen compositions both cut the error of predicting the mean by more than half, and hardness keeps the ranking (Spearman ρ 0.88). Tensile strength and elongation stay indicative: the inputs lack grain size and heat treatment. Per-property numbers and caveats: [Results](#results).
 - **Finding 3: A surrogate model beats random picking; counted by source paper, its lead over a simple rule is small.** Retrospective simulation: find the 12 hardest of 226 cast alloys within 50 experiments. GP ranking found 9.4 on average (30 seeds), a "highest Al first" rule 6.4, random picking 2.8; counted by source paper, 6.2 against the rule's 5.1. Exploration (qLogNEI) added nothing ([Figure 3](#3-retrospective-candidate-selection-finding-3)).
 - **Finding 4: Another laboratory's alloys are much harder.** On 39 new as-cast refractory alloys from one independent laboratory (Detor et al. 2022), the unchanged hardness model's error was 204 HV, 2.8× its CV error (72 HV). It still orders the alloys within the family (Spearman ρ 0.50) but beats copying the nearest known cast alloy by only 11%. Rules committed before the data were opened ([Figure 4](#4-external-validation-finding-4)).
 
@@ -151,21 +151,32 @@ Data, scope and splits differ, so this is context, not a ranking. Here a random 
 
 ## Limitations
 
+The three main ones come first; the detailed notes are folded below them.
+
+- **Only one other laboratory so far.** As a first check, the hardness model was tested on 39 new alloys from one laboratory (Finding 4). Next: try it on a second laboratory's data and see whether the pattern holds.
+- **The public data used here do not record heat-treatment temperature or time.** Heat treatment changes tensile strength and elongation a lot, so these two predictions are indicative only, and the focus is on hardness and yield strength, which have more data. Next: add the conditions from the original papers.
+- **Choosing alloys has only been simulated on past data.** This is a personal project on public data, so none of the chosen alloys has been made and tested. Next: make about ten and measure their hardness ([What I would test next](#what-i-would-test-next)).
+
+<details>
+<summary>Detailed notes (9 items): data coverage, test design, how to use the predictions</summary>
+
 - **Literature data:** lab-to-lab differences; processing reduced to five categories without grain size or heat treatment; 3d-transition-metal and refractory families dominate.
-- **Mostly an internal test:** the test set comes from the same database, and many test records share a publication with training records (`hv` 56 of 76, `ys` 137 of 193; [reports/01_data.md](reports/01_data.md)). Only hardness has an external test (Finding 4).
+- **Mostly an internal test:** the test set comes from the same database, and many test records share a publication with training records: 56 of 76 for hardness (`hv`), 137 of 193 for yield strength (`ys`) ([reports/01_data.md](reports/01_data.md)). Only hardness has an external test (Finding 4).
 - **Retrospective selection:** the simulation picks among alloys already reported, for one property and route, and its targets cluster in a few publications.
 <!-- joint_limitation:start -->
 - **One model per property:** the predictions for one alloy are made separately. On 53 development compositions the errors of yield strength and elongation move in opposite directions (Spearman ρ -0.54): multiplying the two probabilities puts the chance of both reaching their medians at 23.1%; 11.1% did. In 15 of 194 pairs the predicted yield strength is above the predicted tensile strength, which is physically impossible ([reports/08_joint.md](reports/08_joint.md)).
 <!-- joint_limitation:end -->
 - **Coverage flags are warnings, not error bars:** on the internal test sets they did not consistently go with larger errors ([reports/03_evaluation.md](reports/03_evaluation.md)); on the external data they did (Finding 4).
 <!-- limitations:start -->
-- **Group hold-out:** a random fifth of the composition groups form the test set; in `e_exp` the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so `e_exp` is read from CV only.
-- **`uts_t` and `elong_t` are indicative only:** `uts_t` only +13.4% better than the best simple baseline (mean), CV R² 0.18; `elong_t` CV R² 0.16.
+- **Group hold-out:** a random fifth of the composition groups form the test set; for Young's modulus (`e_exp`) the hold-out drew one Hf-Nb-Ta-Ti-Zr group of 52 records into the test set, which then held 64 of the 109 records (58.7%; the group fills 81.2% of them) and left 45 for development, so Young's modulus is read from CV only.
+- **Tensile strength (`uts_t`) and elongation (`elong_t`) are indicative only:** tensile strength only +13.4% better than the best simple baseline (mean), CV R² 0.18; elongation CV R² 0.16.
 <!-- limitations:end -->
-- **Test list redrawn in spec 2.3:** on the branch [`spec-2.3`](../../tree/spec-2.3), I use one shared list of test composition groups for every property, drawn from the record counts alone: one group in five, with alloys that could dominate a test set (as one did in `e_exp`) kept in development. I drew it after seeing these results, so it is not a new independent test; its rules were committed before the 2.3 run ([docs/audit.md on that branch](../../blob/spec-2.3/docs/audit.md#protocol-23)). The numbers on this page are still from spec 2.2.
+- **Test list redrawn in spec 2.3:** on the branch [`spec-2.3`](../../tree/spec-2.3), I use one shared list of test composition groups for every property, drawn from the record counts alone: one group in five, with alloys that could dominate a test set (as one did for Young's modulus, `e_exp`) kept in development. I drew it after seeing these results, so it is not a new independent test; its rules were committed before the 2.3 run ([docs/audit.md on that branch](../../blob/spec-2.3/docs/audit.md#protocol-23)). The numbers on this page are still from spec 2.2.
 <!-- external_limitation:start -->
 - **External validation, one laboratory:** 82 as-cast refractory alloys and their hardness only, from one laboratory (Detor et al. 2022), so the intervals reflect the sampling of alloys, not the spread between laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not redistributed.
 <!-- external_limitation:end -->
+
+</details>
 
 ## How this was built and checked
 
