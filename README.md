@@ -25,18 +25,6 @@ This project uses the public MPEA dataset: 1,525 literature records of multi-pri
 - **Choosing the next experiment.** In a retrospective simulation, a Gaussian-process ranking found over three times as many of the hardest alloys as random picking, but counted by source paper it beat a one-line rule ("highest Al first") by only about one paper.
 - **Blind test on another laboratory's alloys.** On 39 new refractory alloys the hardness error was 2.8× the cross-validation estimate, and the model beat copying the nearest known alloy by only 11%.
 
-## How this carries over to polymer formulation
-
-My background is in polymer formulation development, where data sets are small, measurements are noisy and every trial batch takes time. The same two questions arise there; the table shows which part of this project corresponds to what.
-
-| Here, for alloys | In formulation development |
-|---|---|
-| Records of one **composition** kept on one side of the split | Repeat batches of **one formulation**: on both sides, accuracy is overestimated |
-| A **source publication** (one laboratory's materials and methods) | A **raw-material lot, production line or test laboratory**: a deployed model meets new ones (Finding 1) |
-| **Processing route** (cast, wrought, …) | **Processing conditions** such as extrusion and molding |
-| Residual and ratio models against the **rule of mixtures** or the **room-temperature value** | Models of the **change from a reference formulation** |
-| Retrospective **candidate selection** | Deciding **which formulation to try next** with few trial batches |
-
 ## Findings
 
 - **Finding 1: A new source costs more than a new composition.** A random split makes the error look up to 23% smaller than composition-grouped CV (×0.77–1.00); holding out whole publications as well makes it 3–60% larger (×1.03–1.60, all six properties). Random-split scores from the literature can therefore understate the error on a new alloy ([Figure 1](#1-how-the-split-choice-changes-the-estimate)).
