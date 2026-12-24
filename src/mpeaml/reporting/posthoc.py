@@ -30,7 +30,7 @@ CV_ONLY_ABOVE = 0.40          # largest composition group's share of the test re
 MIN_CV_R2 = 0.3               # CV R² below this reads "indicative" (Reading rule 3)
 READINGS = {"not_shown": ("示さない", "not shown"), "cv_only": ("CV のみ", "CV only"),
             "indicative": ("参考", "indicative"), "usable": ("利用可", "usable")}
-SCALED_NAME = ("比で補正した室温の値", "scaled reference")
+SCALED_NAME = ("室温の耐力からの換算値", "scaled reference")
 
 
 # ------------------------------------------------------------------ inputs

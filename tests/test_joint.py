@@ -235,6 +235,7 @@ def test_joint_only_writes_its_own_files_and_block(root):
     results = load_results(cfg)
     m = results.joint.pair("yield_tensile")["sides"]["development"]
     assert f"In {m['n_order_violations']} of {m['n_records']} pairs" in readme_joint_limitation(results)
+    assert f"{m['n_records']} レコード中 {m['n_order_violations']} 件" in ja
 
 
 # ------------------------------------------------------------------ predict

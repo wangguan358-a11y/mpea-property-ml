@@ -233,6 +233,32 @@ def test_readme_language_switches_texts_and_headers():
             pass
 
 
+def test_parity_note_names_the_hardest_test_record():
+    from mpeaml import reporting as rp
+    from mpeaml.reporting.readme import parity_notes
+    from mpeaml.reporting.results import BoResult
+
+    row = {"task_id": "hv", "prediction_source": "test", "comp_key": "a", "formula": "Fe1", "processing": "WROUGHT",
+           "doi": "10.x/a", "actual": 500.0, "predicted": 480.0}
+    hardest = {**row, "comp_key": "b", "formula": "Al1 Co1 Cr1 Ni1", "processing": "CAST",
+               "doi": "10.1016/j.jallcom.2018.11.057", "actual": 1183.0, "predicted": 478.2}
+    task = TaskResult("hv", "hv", "HV", evaluation={"status": "evaluated", "test": {}})
+    results = Results(cfg=resolve_config(), task_ids=["hv"], tasks={"hv": task}, quality=None, manifest=None,
+                      sql_checks=None, deliverables=None, predictions=None, predictions_file=None,
+                      bo=BoResult("hv", {"status": "completed", "pool": {"y_max": 1183.0}}, []),
+                      _cache={"all_predictions": pd.DataFrame([row, hardest])})
+    assert parity_notes(results) == [
+        "`hv`: the 1183 HV test point (predicted 478) is Al1Co1Cr1Ni1 (CAST, a single record, the hardest of the "
+        "selection pool; measured by nanoindentation, not Vickers)."]
+    with rp.readme_language("ja"):
+        assert parity_notes(results) == [
+            "最も硬いテストデータ（`hv`）は、実測 1183 HV に対して予測が 478 HV。鋳造材の Al1Co1Cr1Ni1 で、候補選択の候補プールの中でも"
+            "最も硬い。レコードは 1 件だけで、ビッカースではなくナノインデンテーションで測った値である。"]
+        results._cache["all_predictions"] = pd.DataFrame([row, row])          # not the hardest of the pool, two records
+        assert parity_notes(results) == [
+            "最も硬いテストデータ（`hv`）は、実測 500 HV に対して予測が 480 HV。圧延・鍛造材の Fe1 である。レコードは 2 件。"]
+
+
 def test_bo_finding_is_written_from_the_recorded_bo_result():
     from mpeaml import reporting as rp
     from mpeaml.reporting.bo import readme_bo_finding, summary_bo_lines
@@ -291,10 +317,11 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert lines[3].endswith("not a claim that Bayesian optimization pays off.") and "[figure]" not in lines[3]
     with rp.readme_language("ja"):
         ja = readme_bo_finding(results)
-        assert ja.startswith("- **発見 3：GP で候補を順位づけるとランダム選択を大きく上回るが、出典文献の数で数えると") and "選ぶと 9.33、" in ja
+        assert ja.startswith("- **発見 3：GP で候補を順位づけるとランダム選択を大きく上回るが、出典文献数で比べると") and "選ぶと 9.33、" in ja
+        assert "（文献の実測値を実験結果とみなし、226 組成から最も硬い 12 組成を 50 回の試行で探す。30 シード）" in ja
         assert "事後" not in ja and len(ja.split("\n")) == 4
-        assert "最大でも 1.0 件分にとどまる（GP の予測値順 6.13 件、Al 含有量順 5.10 件、文献は全 8 件）" in ja
-        assert "30 シードの最良値の中央値で見ると、最も硬い合金（1183 HV）に到達したのは Al 含有量順だけだった（19 回目）。" in ja
+        assert "最大でも 1.0 件分にとどまる（GP の予測値順 6.13 件、Al 含有量順 5.10 件。上位 12 組成の出典は全 8 文献）" in ja
+        assert "「それまでの最良値」の 30 シード中央値で比べると、最も硬い合金（1183 HV）に到達したのは Al 含有量順だけだった（19 回目）。" in ja
     # the hardest value is not a Vickers hardness: the sentence follows the second-highest composition and says why
     tables["pool"] = pd.DataFrame({"y_oracle": [1183.0, 1084.0, 900.0, 500.0], "n_records": [1, 1, 2, 1],
                                    "dois": ["10.1016/j.jallcom.2018.11.057", "10.x/b", "10.x/c", "10.x/d"]})
@@ -305,7 +332,7 @@ def test_bo_finding_is_written_from_the_recorded_bo_result():
     assert "only the Al rule reached the hardest alloy" not in text
     assert summary_bo_lines(results)[2].endswith("so it is left out of this comparison.")
     with rp.readme_language("ja"):
-        assert ("30 シードの最良値の中央値で見ると、2 番目に硬い合金（1084 HV、レコード 1 件）に最も早く到達したのは Al 含有量順だった"
+        assert ("「それまでの最良値」の 30 シード中央値で比べると、2 番目に硬い合金（1084 HV、レコード 1 件）に最も早く到達したのは Al 含有量順だった"
                 "（19 回目。GP + qLogNEI は 24 回目）。最も硬い 1183 HV はビッカースではなくナノインデンテーションで測った値なので、"
                 "ここでは比べない。") in readme_bo_finding(results)
     # the second-highest composition is not a Vickers value either: back to the hardest, with the note

@@ -61,8 +61,9 @@ EXAMPLE_PREDICTIONS = "example_predictions.csv"
 PRODUCTION_CONFIG = "default"
 MISSING = "—"
 COVERAGE_ABBR = {"In-domain": "In", "Partial extrapolation": "Partial", "Strong extrapolation": "Strong"}
-MODEL_NAMES = {"LightGBM_tuned": "LightGBM 調整版", "LightGBM": "LightGBM 未調整", "ExtraTrees": "Extra Trees",
-               "LinearRegression": "LinearRegression", "Mean": "平均値対照", "Base": "基準値対照"}
+MODEL_NAMES = {"LightGBM_tuned": "LightGBM（チューニングあり）", "LightGBM": "LightGBM（チューニングなし）",
+               "ExtraTrees": "Extra Trees", "LinearRegression": "LinearRegression", "Mean": "平均値対照",
+               "Base": "基準値対照"}
 MODEL_NAMES_EN = {"LightGBM_tuned": "LightGBM tuned", "LightGBM": "LightGBM untuned", "ExtraTrees": "Extra Trees",
                   "Mean": "Mean control", "Base": "Base control"}
 # Display names for the README and figures. Identifiers (mode names, task ids, keys) are unchanged.
@@ -82,7 +83,7 @@ FAMILY_TEXT = {
     "x": {"en": "element fractions", "ja": "元素の分率 x_*"},
     "xcat": {"en": "category fractions", "ja": "カテゴリの分率 xcat_*"},
     "d": {"en": "descriptors", "ja": "記述子 d_*"},
-    "processing": {"en": "processing", "ja": "加工区分"},
+    "processing": {"en": "processing", "ja": "製造プロセス"},
     "test_conditions": {"en": "test conditions", "ja": "試験条件"},
     "base_y": {"en": "the reference value base_y", "ja": "基準値 base_y"},
 }

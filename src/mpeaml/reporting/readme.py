@@ -46,11 +46,12 @@ def final_model_text(t: TaskResult) -> str:
 
 
 MODE_SHORT = {"delta": ("残差", "residual"), "ratio": ("比", "ratio")}
-CONTROL_SHORT = {"mean": ("平均値", "mean"), "scaled": ("比で補正した室温の値", "scaled room-temperature value")}
+CONTROL_SHORT = {"mean": ("平均値", "mean"), "scaled": ("室温の耐力からの換算値", "scaled room-temperature value")}
 BASE_SHORT = {"physics_rom_e": ("混合則", "rule of mixtures"), "reference_rt": ("室温の値", "room-temperature value")}
 BASE_LONG = {"physics_rom_e": ("混合則のヤング率", "the rule-of-mixtures modulus"),
              "reference_rt": ("同じ合金状態の室温の耐力", "the room-temperature yield strength")}
-README_READINGS = {"cv_only": ("探索的、CV のみ", "exploratory, CV only")}
+README_READINGS = {"cv_only": ("CV のみ", "exploratory, CV only")}
+PROCESSING_JA = {"CAST": "鋳造材", "ANNEAL": "焼なまし材", "WROUGHT": "圧延・鍛造材", "POWDER": "粉末材"}
 
 
 def short_model_text(t: TaskResult) -> str:
@@ -135,7 +136,8 @@ def _controls_text(results: Results) -> str:
     for t in results.trained:
         rule = _base_rule(t)
         if rule == "reference_rt":
-            parts.append(L(f"`{t.task_id}` は比で補正した室温の値", f"the scaled room-temperature value for `{t.task_id}`"))
+            parts.append(L(f"`{t.task_id}` は室温の耐力に開発データの平均比（高温／室温）を掛けた換算値",
+                           f"the scaled room-temperature value for `{t.task_id}`"))
         elif t.floor_control == "Base" and rule in BASE_SHORT:
             parts.append(L(f"`{t.task_id}` は{BASE_SHORT[rule][0]}", f"the {BASE_SHORT[rule][1]} for `{t.task_id}`"))
     return L("、".join(parts), "; ".join(parts))
@@ -184,7 +186,7 @@ def readme_table_notes(results: Results) -> list[str]:
     starred = [t for t in passed if needs_reference_input(t)]
     if starred:
         names = L("、", ", ").join(f"`{t.task_id}`" for t in starred)
-        third.append(L(f"\\* {names} は同じ状態の合金を室温で測った値を入力に使う。",
+        third.append(L(f"\\* {names} の予測には、同じ合金（文献・組成・製造プロセス・試験方法が同じもの）の室温耐力の実測値が必要である。",
                        f"\\* {names} needs a measured room-temperature value of the same alloy state."))
     note = _below_cv_note(results)
     if note:
@@ -290,14 +292,14 @@ def parity_notes(results: Results) -> list[str]:
         top = part.loc[part["actual"].idxmax()]
         pool_max = y_max is not None and abs(float(top["actual"]) - float(y_max)) < 1e-6
         n_same = int(table.loc[table["task_id"].eq(t.task_id) & table["comp_key"].eq(top["comp_key"])].shape[0])
-        single = (L("レコードは 1 件", "a single record") if n_same == 1
+        single = (L("レコードは 1 件だけ", "a single record") if n_same == 1
                   else L(f"レコードは {n_same} 件", f"{n_same} records"))
+        made = PROCESSING_JA.get(top["processing"], top["processing"])
         not_vickers = bool({d for d in str(top.get("doi") or "").split(";") if d} & CHECK_SOURCES)
         out.append(L(
-            f"`{t.task_id}` の {num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
-            f"{formula_text(top['formula'])}（{top['processing']}、{single}"
-            + ("、候補選択の候補プールで最も硬い組成" if pool_max else "")
-            + ("。ビッカースではなくナノインデンテーションで測った値" if not_vickers else "") + "）。",
+            f"最も硬いテストデータ（`{t.task_id}`）は、実測 {num(top['actual'])} {t.unit} に対して予測が {num(top['predicted'])} "
+            f"{t.unit}。{made}の {formula_text(top['formula'])} で" + ("、候補選択の候補プールの中でも最も硬い" if pool_max else "ある")
+            + f"。{single}" + ("で、ビッカースではなくナノインデンテーションで測った値である" if not_vickers else "") + "。",
             f"`{t.task_id}`: the {num(top['actual'])} {t.unit} test point (predicted {num(top['predicted'])}) is "
             f"{formula_text(top['formula'])} ({top['processing']}, {single}"
             + (", the hardest of the selection pool" if pool_max else "")
@@ -326,7 +328,7 @@ def readme_figures_block(results: Results, figures: Mapping[str, Sequence[str]])
                 + (f" Tasks without a test set ({exploratory}) show out-of-fold points only." if exploratory else ""))
     notes = parity_notes(results)
     if notes:
-        caption += L("目立つ点：", " What stands out: ") + L("", " ").join(notes)
+        caption += L("", " What stands out: ") + L("", " ").join(notes)
     lines.append(caption)
     return "\n".join(lines)
 

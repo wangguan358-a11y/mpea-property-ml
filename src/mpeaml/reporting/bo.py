@@ -668,20 +668,20 @@ def finding3_parts(results: Results) -> dict | None:
     shown = ranked[:1] + ["rule_al"]
     close = gap is not None and gap <= CLOSE_PUBLICATIONS
     if gain_over_rule and close:
-        title = L(f"{model} で候補を順位づけるとランダム選択を大きく上回るが、出典文献の数で数えると単純な規則との差は小さい。",
+        title = L(f"{model} で候補を順位づけるとランダム選択を大きく上回るが、出典文献数で比べると単純なルールとの差は小さい。",
                   "Ranking candidates with a surrogate model beats random picking; counted by source publication, its "
                   "lead over a one-line metallurgical rule is small.")
     elif gain_over_rule:
-        title = L(f"{model} で候補を順位づけると、ランダム選択も単純な規則も上回る。",
+        title = L(f"{model} で候補を順位づけると、ランダム選択も単純なルールも上回る。",
                   "Ranking candidates with a surrogate model beats both random picking and a one-line metallurgical "
                   "rule.")
     else:
-        title = L(f"{model} で候補を順位づけるとランダム選択より良いが、単純な規則は上回らない。",
+        title = L(f"{model} で候補を順位づけるとランダム選択より良いが、単純なルールは上回らない。",
                   "Ranking candidates with a surrogate model beats random picking but not a one-line metallurgical "
                   "rule.")
     setting = L(
-        f"鋳造材の硬さを対象に、過去データを用いて行ったシミュレーション（文献の {pool['n_candidates']} 組成から、最も硬い "
-        f"{pool['K_actual']} 組成を {c['budget']} 回の実験で探す。{c['n_seeds']} シード）。",
+        f"鋳造材の硬さを対象に、過去データを用いて行ったシミュレーション（文献の実測値を実験結果とみなし、{pool['n_candidates']} "
+        f"組成から最も硬い {pool['K_actual']} 組成を {c['budget']} 回の試行で探す。{c['n_seeds']} シード）。",
         f"Retrospective simulation on cast-alloy hardness: {pool['n_candidates']} literature compositions, the top "
         f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds.")
     points = [L(
@@ -693,17 +693,17 @@ def finding3_parts(results: Results) -> dict | None:
     if gap is not None:
         listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" + L(" 件", "") for s in shown)
         total = v["n_target_publications"]
+        sources = f"上位 {pool['K_actual']} 組成の出典は全 {total} 文献"
         if gap <= 0:
-            second.append(L(f"出典文献の数で数えると、Al 含有量順はモデルによる順位づけと同じか、それを上回った（{listed}、文献は"
-                            f"全 {total} 件）。",
+            second.append(L(f"出典文献数で比べると、Al 含有量順はモデルによる順位づけと同じか、それを上回った（{listed}。{sources}）。",
                             f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})."))
         elif close:
-            second.append(L(f"出典文献の数で数えると、Al 含有量順との差は最大でも {dec(gap, 1)} 件分にとどまる（{listed}、文献は"
-                            f"全 {total} 件）。",
+            second.append(L(f"出典文献数で比べると、Al 含有量順との差は最大でも {dec(gap, 1)} 件分にとどまる（{listed}。"
+                            f"{sources}）。",
                             f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
                             f"of {total})."))
         else:
-            second.append(L(f"出典文献の数で数えても、モデルによる順位づけが上回る（{listed}、文献は全 {total} 件）。",
+            second.append(L(f"出典文献数で比べても、モデルによる順位づけが上回る（{listed}。{sources}）。",
                             f"By source publication the surrogates stay ahead ({listed}, of {total})."))
     reach_n = v["reach_n"]
     reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
@@ -721,13 +721,13 @@ def finding3_parts(results: Results) -> dict | None:
         if len(reached_second) > 1:
             n_next, s_next = reached_second[1]
             first, after = _subject(plain, s_first), _subject(plain, s_next)
-            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最も早く到達したのは {first}だった"
+            head = L(f"「それまでの最良値」の {seeds} シード中央値で比べると、{alloy}に最も早く到達したのは {first}だった"
                      f"（{n_first} 回目。{after}は {n_next} 回目）。",
                      f"Judged by the median of the {seeds} seeds' best values, {first} reached {alloy} first, "
                      f"by experiment {n_first} ({after} by experiment {n_next});")
         else:
             first = _subject(plain, s_first)
-            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に到達したのは {first}だけだった（{n_first} 回目）。",
+            head = L(f"「それまでの最良値」の {seeds} シード中央値で比べると、{alloy}に到達したのは {first}だけだった（{n_first} 回目）。",
                      f"Judged by the median of the {seeds} seeds' best values, only {first} reached {alloy}, "
                      f"by experiment {n_first};")
         second.append(head + L(f"最も硬い {num(v['y_max'])} {unit} はビッカースではなくナノインデンテーションで測った値なので、"
@@ -743,11 +743,11 @@ def finding3_parts(results: Results) -> dict | None:
         alloy = L(f"最も硬い合金（{num(v['y_max'])} {unit}{note}）", f"the hardest alloy ({num(v['y_max'])} {unit}{note})")
         seeds = c["n_seeds"]
         if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):
-            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に到達したのは Al 含有量順だけだった（{n_first} 回目）。",
+            second.append(L(f"「それまでの最良値」の {seeds} シード中央値で比べると、{alloy}に到達したのは Al 含有量順だけだった（{n_first} 回目）。",
                             f"Judged by the median of the {seeds} seeds' best values, only the Al rule reached {alloy}, "
                             f"by experiment {n_first}."))
         else:
-            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最も早く到達したのは {_subject(plain, s_first)}だった"
+            second.append(L(f"「それまでの最良値」の {seeds} シード中央値で比べると、{alloy}に最も早く到達したのは {_subject(plain, s_first)}だった"
                             f"（{n_first} 回目）。",
                             f"Judged by the median of the {seeds} seeds' best values, {plain[s_first]} reached {alloy} "
                             f"first, by experiment {n_first}."))
