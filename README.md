@@ -2,7 +2,7 @@
 
 **English** · [日本語](README-日本語.md) · [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-This project uses the public MPEA dataset: 1,525 literature records of multi-principal element (high-entropy) alloys, covering 630 compositions from 265 publications. It predicts six mechanical properties from composition, processing route and test conditions, comparing linear models, Gaussian processes, Random Forest, Extra Trees and LightGBM by cross-validation on compositions they have never seen. It answers two questions that small, noisy data sets raise: how far can a model be trusted on a new composition or a new laboratory, and can it pick the next experiment better than a simple rule? A personal project on public data, not affiliated with any employer.
+High-entropy alloys, or multi-principal element alloys (MPEAs), have several main metals rather than one (in steel, iron is the only one). There are far too many possible combinations to make and test them all. This project therefore uses the public MPEA dataset (1,525 records covering 630 compositions, compiled from 265 publications) to predict six mechanical properties, including hardness and yield strength (the stress at which a metal starts to deform permanently), from composition, processing route and test conditions. It compares linear models, Gaussian processes (GP), Random Forest, Extra Trees and LightGBM by cross-validation (CV) on compositions they have never seen. It answers two questions that small, noisy data sets raise: how far can a model be trusted on a new composition or a new laboratory, and can it pick the next experiment better than a simple rule? A personal project on public data, not affiliated with any employer.
 
 ## Overview
 
