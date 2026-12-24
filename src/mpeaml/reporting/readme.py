@@ -117,8 +117,8 @@ def readme_rows(results: Results) -> list[dict]:
 README_COLUMNS = (
     ("property", ("特性", "Property")), ("task", ("タスク（単位）", "Task (unit)")),
     ("model", ("最終モデル", "Final model")), ("cv", "CV MAE ± SD"), ("cv_r2", "CV R²"),
-    ("test", ("テスト MAE", "Test MAE")), ("control", ("最良の単純予測（MAE）", "Best simple baseline (MAE)")),
-    ("gain", ("最良の単純予測に対する改善（テスト）", "Gain over baseline (test)")),
+    ("test", ("テスト MAE", "Test MAE")), ("control", ("最良のベースライン（MAE）", "Best simple baseline (MAE)")),
+    ("gain", ("最良のベースラインに対する改善（テスト）", "Gain over baseline (test)")),
     ("reading", ("判定", "Verdict")),
 )
 
@@ -150,13 +150,13 @@ def _below_cv_note(results: Results) -> str | None:
         return None
     easier = [t for t in below if float(t.evaluation["layer1"]["floor_mae_test"]) < float(t.selection["floor_mae"])]
     listed = L("、", ", ").join(f"`{t.task_id}`" for t in below)
-    text = L(f"テストの MAE が CV より小さい（{listed}）のは、最終モデルが開発データ全体で学習するため",
+    text = L(f"テストの MAE が CV より小さい（{listed}）のは、最終モデルを開発データ（テストセット以外）全体で学習するためである。",
              f"Test MAE below CV MAE ({listed}): the final model is trained on all development records")
     if easier:
         names = L("、", ", ").join(f"`{t.task_id}`" for t in easier)
-        return text + L(f"で、{names} ではテストセット自体が易しく、平均値でも誤差が小さくなる。",
+        return text + L(f"{names} では、テストセット自体が易しく、平均値でも誤差が小さくなる。",
                         f", and for {names} the test set is easier for the mean too.")
-    return text + L("。", ".")
+    return text + L("", ".")
 
 
 def readme_table_notes(results: Results) -> list[str]:
@@ -169,13 +169,13 @@ def readme_table_notes(results: Results) -> list[str]:
     below, r2 = cfg_report["reference_only_below_pct"], MIN_CV_R2
     lines = [
         L(f"**最終モデル**：テストセットを見る前に組成グループ CV（{_fold_counts(results)}）で決め、テストセット（内部ホールドアウト）は"
-          f"一度だけ使った。**最良の単純予測**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。",
+          f"一度だけ使った。**最良のベースライン**：単純な予測のうち誤差が最も小さいもの（{_controls_text(results)}）。",
           f"**Final model**: chosen by composition-grouped CV ({_fold_counts(results)}); the test set, an internal "
           f"hold-out, was used once. **Best simple baseline**: the trivial prediction with the lowest error "
           f"({_controls_text(results)}); the gain is how far the model's MAE falls below it."),
-        L(f"**判定**：1 つの組成グループがテストの {CV_ONLY_ABOVE:.0%} を超えれば CV のみ、改善が {below:g}% 未満か CV の R² が "
-          f"{r2:g} 未満なら参考、それ以外は実用可。この判定基準は、最初の結果を見た後に追加したものである（[docs/audit.md](docs/audit.md) "
-          "に記録、英語）。",
+        L(f"**判定**：1 つの組成グループがテストセットの {CV_ONLY_ABOVE:.0%} を超えれば「CV のみ」、改善が {below:g}% 未満か CV の R² が "
+          f"{r2:g} 未満なら「参考」、それ以外は「利用可」とする。この判定基準は、最初の結果を見た後に追加したものである"
+          "（[docs/audit.md](docs/audit.md) に記録、英語）。",
           f"**Verdict**: CV only if one composition group holds over {CV_ONLY_ABOVE:.0%} of the test records; indicative "
           f"if the gain is below {below:g}% or the CV R² below {r2:g}; usable otherwise; added after the first results "
           f"(logged in [docs/audit.md](docs/audit.md))."),
@@ -184,7 +184,7 @@ def readme_table_notes(results: Results) -> list[str]:
     starred = [t for t in passed if needs_reference_input(t)]
     if starred:
         names = L("、", ", ").join(f"`{t.task_id}`" for t in starred)
-        third.append(L(f"\\* {names} は同じ合金状態の室温の実測値を入力に使う。",
+        third.append(L(f"\\* {names} は同じ状態の合金を室温で測った値を入力に使う。",
                        f"\\* {names} needs a measured room-temperature value of the same alloy state."))
     note = _below_cv_note(results)
     if note:
@@ -294,7 +294,7 @@ def parity_notes(results: Results) -> list[str]:
                   else L(f"レコードは {n_same} 件", f"{n_same} records"))
         not_vickers = bool({d for d in str(top.get("doi") or "").split(";") if d} & CHECK_SOURCES)
         out.append(L(
-            f"`{t.task_id}`：{num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
+            f"`{t.task_id}` の {num(top['actual'])} {t.unit} のテスト点（予測 {num(top['predicted'])}）は "
             f"{formula_text(top['formula'])}（{top['processing']}、{single}"
             + ("、候補選択の候補プールで最も硬い組成" if pool_max else "")
             + ("。ビッカースではなくナノインデンテーションで測った値" if not_vickers else "") + "）。",
@@ -320,8 +320,8 @@ def readme_figures_block(results: Results, figures: Mapping[str, Sequence[str]])
              image("readme_parity", L(f"{len(results.evaluated)} つの最終モデルの予測 vs 実測",
                                       f"Predicted vs measured for the {len(results.evaluated)} final models")), ""]
     exploratory = ", ".join(f"`{x}`" for x in (t.task_id for t in results.evaluated if not t.has_test))
-    caption = L("塗りつぶし：テストセット（ホールドアウト）。白抜き：開発側のフォールド外予測。破線：y = x。"
-                + (f"テストセットのないタスク（{exploratory}）はフォールド外予測の点だけを示す。" if exploratory else ""),
+    caption = L("塗りつぶし：テストセット（ホールドアウト）。白抜き：開発データの out-of-fold（OOF）予測。破線：y = x。"
+                + (f"テストセットのないタスク（{exploratory}）は OOF 予測の点だけを示す。" if exploratory else ""),
                 "Filled: held-out test set; hollow: development out-of-fold; dashed: y = x."
                 + (f" Tasks without a test set ({exploratory}) show out-of-fold points only." if exploratory else ""))
     notes = parity_notes(results)
@@ -336,8 +336,8 @@ def split_caption(results: Results) -> str:
     if not split_ratios(results, "random"):
         return L("分割方式の感度は計算していない（`split_sensitivity: false`）。",
                  "Split sensitivity was not computed (`split_sensitivity: false`).")
-    return L("選定に使った組成グループ CV に対する各分割方式の CV MAE の比（縦線が 1.0）。同じ組成のレコードを両側に置く"
-             "ランダム KFold はリークを含む参考値で、選定には使わない。",
+    return L("モデル選定に使った組成グループ CV に対する、各分割方式の CV MAE の比（縦線が 1.0）。ランダム KFold では同じ組成が学習側と"
+             "評価側の両方に入り、リークが起きる。参考として示すだけで、モデル選定には使っていない。",
              "CV MAE of each split divided by that of the composition-grouped CV used for selection (line at 1.0); "
              "random KFold, which puts records of one composition on both sides, is a counterexample, never used for "
              "selection.")
@@ -388,7 +388,7 @@ def readme_literature_block(results: Results) -> str:
     random split would flatter each task here."""
     random, doi = split_ratios(results, "random"), split_ratios(results, "doi")
     trained = {t.task_id: t for t in results.trained}
-    sep = L("；", "; ")
+    sep = L("。", "; ")
     rows = []
     for ref in LITERATURE:
         t = trained.get(ref["task"])
@@ -402,23 +402,25 @@ def readme_literature_block(results: Results) -> str:
                 column, value, label = ref["subset"]
                 sub = _oof_subset_mae(results, t.task_id, column, value)
                 if sub is not None:
-                    ours += sep + L(f"{tx(label)}：MAE {num(sub[0])} {t.unit}（{integer(sub[1])} 件）",
+                    ours += sep + L(f"{tx(label)}では MAE {num(sub[0])} {t.unit}（{integer(sub[1])} 件）",
                                     f"{tx(label)}: MAE {num(sub[0])} {t.unit} ({integer(sub[1])} records)")
         rows.append({"study": f"[{ref['cite']}](https://doi.org/{ref['doi']})", "data": tx(ref["data"]),
                      "validation": tx(ref["validation"]), "reported": tx(ref["reported"]), "ours": ours})
     lines = [md_table(rows, LITERATURE_COLUMNS), ""]
     tasks = [ref["task"] for ref in LITERATURE if ref["task"] in random and ref["task"] in doi]
     if tasks:
-        flatter = L("、", ", ").join(f"`{x}` ×{dec(random[x])}" for x in tasks)
-        harder = L("、", ", ").join(f"`{x}` ×{dec(doi[x])}" for x in tasks)
+        times = L("", "×")                                    # the Japanese sentence sets the grouped CV to 1
+        flatter = L("、", ", ").join(f"`{x}` {times}{dec(random[x])}" for x in tasks)
+        harder = L("、", ", ").join(f"`{x}` {times}{dec(doi[x])}" for x in tasks)
         optimistic = L("、", ", ").join(f"`{x}`" for x in tasks if random[x] < LEAK_FLATTERS_BELOW)
         fair = L("、", ", ").join(f"`{x}`" for x in tasks if random[x] >= LEAK_FLATTERS_BELOW)
         verdict = L("、", " and ").join(filter(None, [
             L(f"{optimistic} では楽観的", f"optimistic for {optimistic}") if optimistic else "",
             L(f"{fair} ではほぼ妥当", f"close to fair for {fair}") if fair else ""]))
         lines.append(L(
-            f"データ・範囲・分割が違うので、優劣の比較ではなく参考として示す。ここではランダムな分割の誤差は組成グループ CV の "
-            f"{flatter}（文献の値は {verdict}）、文献単位でホールドアウトする（文献だけでグループ化する）と {harder}。",
+            f"データ・範囲・分割が違うので、優劣の比較ではなく参考として示す。本プロジェクトのデータでは、組成グループ CV の誤差を 1 と"
+            f"すると、ランダム分割の誤差は {flatter} になる。したがって先行研究の報告値は、{verdict}とみられる。出典文献単位でまとめて"
+            f"外すと（文献だけでグループ化）、{harder} になる。",
             f"Data, scope and splits differ, so this is context, not a ranking. Here a random split gives {flatter} of the "
             f"grouped-CV error, so published random-split errors are {verdict}; holding out whole publications (grouping "
             f"by publication alone) gives {harder}."))

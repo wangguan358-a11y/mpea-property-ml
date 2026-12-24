@@ -790,7 +790,25 @@ def test_an_interval_with_a_negative_bound_is_not_written_with_a_dash():
     assert interval_text([-25.4, 11.9]) == "-25.4 to 11.9"
     with readme_language("ja"):
         assert interval_text([-25.4, 11.9]) == "-25.4〜11.9"
-        assert interval_text([0.90, 0.98], fmt=lambda x: f"{x:.2f}") == "0.90–0.98"
+        assert interval_text([0.90, 0.98], fmt=lambda x: f"{x:.2f}") == "0.90〜0.98"
+
+
+def test_japanese_coverage_note_counts_every_new_composition():
+    """The sentences after the registered one of H5 give the compositions compared: P and S, not the main set alone."""
+    from types import SimpleNamespace
+
+    from mpeaml.reporting.external import coverage_note_ja
+
+    results = SimpleNamespace(cfg={"evaluation": {"strong_min_flags": 2}})
+    coverage = [{"coverage_status": s, "n": n, "mae": mae} for s, n, mae in (
+        ("In-domain", 7, 57.3), ("Partial extrapolation", 48, 249.0), ("Strong extrapolation", 26, 431.0))]
+    record = {"main": {"sets": ["P"]}, "sets": {"P": 39, "S": 42, "K": 1}, "dictionary_extension": {"elements": ["Ru"]},
+              "descriptive": {"coverage": coverage}, "hypotheses": {"H5": {"comparison": "partial_vs_strong"}}}
+    note = coverage_note_ja(results, record, "HV")
+    assert "外れた項目が 1 つなら Partial、2 つ以上なら Strong とする。" in note
+    assert note.endswith("この比較は、Ru を含む 42 組成を加えた 81 組成で行った（残り 7 組成は範囲内で 57.3 HV）。")
+    record["main"]["sets"], record["hypotheses"]["H5"]["comparison"] = ["P", "S"], "in_domain_vs_flagged"
+    assert coverage_note_ja(results, record, "HV").endswith("この比較は、81 組成で行った。")      # S is in the main set
 
 
 def test_compositions_are_shown_with_two_decimals_and_counts_agree_in_number():
@@ -862,6 +880,8 @@ def test_external_report_figures_summary_section_and_readme_blocks(locked):
     assert ENGLISH[("H1", hyp["H1"]["verdict"])] in finding and "figures/readme/fig4_external_validation.png" in finding
     assert "reports/07_external.md" in finding and len(finding.strip().split("\n")) == 3
     assert "**発見 4：" in japanese and JAPANESE[("H1", hyp["H1"]["verdict"])] in japanese
+    ratio = record["main"]["mae"] / record["references"]["cv_mae"]
+    assert f"誤差が組成グループ CV の {ratio:.1f} 倍になった" in japanese
     limitation = english.split("<!-- external_limitation:start -->")[1].split("<!-- external_limitation:end -->")[0]
     assert "one laboratory" in limitation and "not redistributed" in limitation
     assert "- hand-written limitation\n" in english and "- generated limitation\n" in english    # untouched

@@ -584,8 +584,8 @@ def bo_figure_inputs(results: Results) -> dict | None:
     }
 
 
-BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP 平均", "gp_qlognei": "GP + qLogNEI", "rule_al": "Al 優先の規則（事後）",
-               "rule_low_vec": "低 VEC の規則（事後）", "et_mean": "Extra Trees 平均（事後）"}
+BO_NAMES_JA = {"random": "ランダム選択", "gp_mean": "GP の予測値順", "gp_qlognei": "GP + qLogNEI",
+               "rule_al": "Al 含有量順（事後）", "rule_low_vec": "VEC の低い順（事後）", "et_mean": "Extra Trees の予測値順（事後）"}
 
 
 README_SELECTION_FIGURE = "figures/readme/fig3_selection_simulation.png"
@@ -595,7 +595,7 @@ SUBJECT_NAMES_EN = {"random": "random selection", "rule_al": "the Al-first rule"
 
 def _subject(plain: Mapping[str, str], strategy: str) -> str:
     """A strategy as the subject of a Finding 3 sentence: 'the Al-first rule' / 'GP + qLogNEI'; in Japanese the
-    name with a space before the particle only after Latin letters ('GP + qLogNEI は', 'Al 優先の規則は')."""
+    name with a space before the particle only after Latin letters ('GP + qLogNEI は', 'Al 含有量順は')."""
     if current_language() == "ja":
         name = plain[strategy]
         return name + (" " if name[-1:].isascii() else "")
@@ -660,50 +660,50 @@ def finding3_parts(results: Results) -> dict | None:
     c, pool = rec["config"], rec["pool"]
     names = BO_NAMES_JA if current_language() == "ja" else BO_NAMES_EN
     plain = {k: x.replace("（事後）", "").replace(" (post-hoc)", "") for k, x in names.items()}
-    surrogate_best = max(found[s] for s in v["surrogates"])
-    gain_over_rule = surrogate_best > found["rule_al"]
+    best = max(v["surrogates"], key=found.get)
+    model = "Extra Trees" if best == "et_mean" else "GP"      # the Japanese headline names the best surrogate
+    gain_over_rule = found[best] > found["rule_al"]
     ranked = sorted((s for s in v["surrogates"] if s in pubs), key=lambda s: -pubs[s])
     gap = None if not ranked or "rule_al" not in pubs else pubs[ranked[0]] - pubs["rule_al"]
     shown = ranked[:1] + ["rule_al"]
     close = gap is not None and gap <= CLOSE_PUBLICATIONS
     if gain_over_rule and close:
-        title = L("サロゲートモデルで候補を順位づけるとランダムを大きく上回るが、文献単位で数えると一行で書ける経験則との差は"
-                  "小さい。",
+        title = L(f"{model} で候補を順位づけるとランダム選択を大きく上回るが、出典文献の数で数えると単純な規則との差は小さい。",
                   "Ranking candidates with a surrogate model beats random picking; counted by source publication, its "
                   "lead over a one-line metallurgical rule is small.")
     elif gain_over_rule:
-        title = L("サロゲートモデルで候補を順位づけると、ランダムも一行で書ける経験則も上回る。",
+        title = L(f"{model} で候補を順位づけると、ランダム選択も単純な規則も上回る。",
                   "Ranking candidates with a surrogate model beats both random picking and a one-line metallurgical "
                   "rule.")
     else:
-        title = L("サロゲートモデルで候補を順位づけるとランダムより良いが、一行で書ける経験則は上回らない。",
+        title = L(f"{model} で候補を順位づけるとランダム選択より良いが、単純な規則は上回らない。",
                   "Ranking candidates with a surrogate model beats random picking but not a one-line metallurgical "
                   "rule.")
     setting = L(
-        f"鋳造材の硬さを対象に、過去データを用いて行ったシミュレーション（文献の {pool['n_candidates']} 組成、上位 "
-        f"{pool['K_actual']} 個が目標、"
-        f"{c['budget']} 回の実験、{c['n_seeds']} シード）。",
+        f"鋳造材の硬さを対象に、過去データを用いて行ったシミュレーション（文献の {pool['n_candidates']} 組成から、最も硬い "
+        f"{pool['K_actual']} 組成を {c['budget']} 回の実験で探す。{c['n_seeds']} シード）。",
         f"Retrospective simulation on cast-alloy hardness: {pool['n_candidates']} literature compositions, the top "
         f"{pool['K_actual']} as targets, {c['budget']} experiments, {c['n_seeds']} seeds.")
     points = [L(
-        f"見つけた目標の平均：GP の予測が最も高いものを常に選ぶと {dec(found['gp_mean'])} 個、Al 優先の規則は "
-        f"{dec(found['rule_al'])} 個、ランダム選択は {dec(found['random'])} 個。",
+        f"見つけた上位組成の数（平均）：GP の予測値が最も高いものを常に選ぶと {dec(found['gp_mean'])}、Al 含有量の多い順に選ぶと "
+        f"{dec(found['rule_al'])}、ランダム選択では {dec(found['random'])}。",
         f"Targets found on average: always testing the GP's highest prediction {dec(found['gp_mean'])}, the "
         f"highest-Al-first rule {dec(found['rule_al'])}, random selection {dec(found['random'])}.")]
     second = []
     if gap is not None:
-        listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" for s in shown)
+        listed = L("、", ", ").join(f"{plain[s]} {dec(pubs[s])}" + L(" 件", "") for s in shown)
         total = v["n_target_publications"]
         if gap <= 0:
-            second.append(L(f"文献単位で数えると、Al 優先の規則がサロゲートモデルと同じかそれ以上の文献に届いた（{listed}、文献は"
+            second.append(L(f"出典文献の数で数えると、Al 含有量順はモデルによる順位づけと同じか、それを上回った（{listed}、文献は"
                             f"全 {total} 件）。",
                             f"By source publication the Al rule reached as many as the surrogates ({listed}, of {total})."))
         elif close:
-            second.append(L(f"文献単位で数えると、Al 優先の規則との差は {dec(gap, 1)} 件分以下に縮む（{listed}、文献は全 {total} 件）。",
+            second.append(L(f"出典文献の数で数えると、Al 含有量順との差は最大でも {dec(gap, 1)} 件分にとどまる（{listed}、文献は"
+                            f"全 {total} 件）。",
                             f"By source publication the lead over the Al rule shrinks to {dec(gap, 1)} or less ({listed}, "
                             f"of {total})."))
         else:
-            second.append(L(f"文献単位で数えても、サロゲートモデルが上回る（{listed}、文献は全 {total} 件）。",
+            second.append(L(f"出典文献の数で数えても、モデルによる順位づけが上回る（{listed}、文献は全 {total} 件）。",
                             f"By source publication the surrogates stay ahead ({listed}, of {total})."))
     reach_n = v["reach_n"]
     reached = sorted((n, s) for s, n in reach_n.items() if n is not None)
@@ -721,13 +721,13 @@ def finding3_parts(results: Results) -> dict | None:
         if len(reached_second) > 1:
             n_next, s_next = reached_second[1]
             first, after = _subject(plain, s_first), _subject(plain, s_next)
-            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最初に届いたのは {first}だった"
+            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最も早く到達したのは {first}だった"
                      f"（{n_first} 回目。{after}は {n_next} 回目）。",
                      f"Judged by the median of the {seeds} seeds' best values, {first} reached {alloy} first, "
                      f"by experiment {n_first} ({after} by experiment {n_next});")
         else:
             first = _subject(plain, s_first)
-            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に届いたのは {first}だけだった（{n_first} 回目）。",
+            head = L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に到達したのは {first}だけだった（{n_first} 回目）。",
                      f"Judged by the median of the {seeds} seeds' best values, only {first} reached {alloy}, "
                      f"by experiment {n_first};")
         second.append(head + L(f"最も硬い {num(v['y_max'])} {unit} はビッカースではなくナノインデンテーションで測った値なので、"
@@ -743,11 +743,11 @@ def finding3_parts(results: Results) -> dict | None:
         alloy = L(f"最も硬い合金（{num(v['y_max'])} {unit}{note}）", f"the hardest alloy ({num(v['y_max'])} {unit}{note})")
         seeds = c["n_seeds"]
         if s_first == "rule_al" and all(reach_n.get(s) is None for s in v["surrogates"]):
-            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に届いたのは Al 優先の規則だけだった（{n_first} 回目）。",
+            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に到達したのは Al 含有量順だけだった（{n_first} 回目）。",
                             f"Judged by the median of the {seeds} seeds' best values, only the Al rule reached {alloy}, "
                             f"by experiment {n_first}."))
         else:
-            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最初に届いたのは {plain[s_first]} だった"
+            second.append(L(f"{seeds} シードの最良値の中央値で見ると、{alloy}に最も早く到達したのは {_subject(plain, s_first)}だった"
                             f"（{n_first} 回目）。",
                             f"Judged by the median of the {seeds} seeds' best values, {plain[s_first]} reached {alloy} "
                             f"first, by experiment {n_first}."))
@@ -755,14 +755,14 @@ def finding3_parts(results: Results) -> dict | None:
         points.append(L("", " ").join(second))
     ee = v["ee"]
     if ee.get("gp_mean_more", 0) > ee.get("qlognei_more", 0):
-        points.append(L(f"qLogNEI による探索を加えても、単純な順位づけを上回らなかった（{dec(found[BO_REFERENCE])} 個）。この結果"
-                        "から言えるのは、サロゲートモデルによる順位づけを小さな閉ループで試す価値がある、というところまでで、"
+        points.append(L(f"qLogNEI による探索を加えても、GP の予測値順に選ぶだけの場合を上回らなかった（{dec(found[BO_REFERENCE])} 組成）。"
+                        "この結果が示すのは、GP による順位づけを小規模なクローズドループ実験で試す価値があるという点までであり、"
                         "ベイズ最適化の有効性を示すものではない",
                         f"qLogNEI's exploration added nothing over the plain ranking ({dec(found[BO_REFERENCE])} "
                         "targets), so this supports a small closed-loop test, not a claim that Bayesian optimization "
                         "pays off"))
     else:
-        points.append(L(f"qLogNEI の探索は単純な順位づけと同等以上だった（{dec(found[BO_REFERENCE])} 個）",
+        points.append(L(f"qLogNEI の探索は、GP の予測値順に選ぶだけの場合と同等以上だった（{dec(found[BO_REFERENCE])} 組成）",
                         f"qLogNEI's exploration did at least as well as the plain ranking ({dec(found[BO_REFERENCE])} "
                         "targets)"))
     return {"title": title, "setting": setting, "points": points}

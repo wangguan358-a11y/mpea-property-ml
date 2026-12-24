@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from ..external import (
     ALLOYS_FILE, CONTROLS, NOT_EVALUABLE, REGISTRATION_FILE, folder as external_folder, registration_commit,
 )
+from ..features import COVERAGE_STATES
 from ..fileio import read_csv
 from .text import bullets, code, counted, dec, figure_links, L, md_table, MISSING, missing, num, pct, README_REPORT, tx
 from .results import Results
@@ -145,14 +146,13 @@ def verdict_text(hypothesis: str, verdict: str, min_effect_pct: float | None = N
 
 
 def interval_text(values: Sequence | None, fmt=num) -> str:
-    """'low–high'; 'low to high' (Japanese 'low〜high') when a bound is negative, so that a minus sign
-    is not read as the dash."""
+    """'low–high', or 'low to high' when a bound is negative, so that a minus sign is not read as the dash;
+    in Japanese always 'low〜high'."""
     if not values or missing(values[0]) or missing(values[1]):
         return MISSING
     low, high = fmt(values[0]), fmt(values[1])
-    if values[0] < 0 or values[1] < 0:
-        return L(f"{low}〜{high}", f"{low} to {high}")
-    return f"{low}–{high}"
+    dash = " to " if values[0] < 0 or values[1] < 0 else "–"
+    return L(f"{low}〜{high}", f"{low}{dash}{high}")
 
 
 def gain_interval(values: Sequence | None) -> str:
@@ -202,12 +202,13 @@ def readme_external_finding(results: Results) -> str:
     unit = results.cfg["tasks"][record["locked_model"]["task_id"]]["unit"]
     main, hyp, refs = record["main"], record["hypotheses"], record["references"]
     n = main["n"]
-    head = L("**発見 4：独立した研究室のデータで、数値を見る前に条件をコミットして固定した検証。**",
+    head = L(f"**発見 4：別の研究室の合金では、誤差が組成グループ CV の {dec(main['mae'] / refs['cv_mae'], 1)} 倍になった"
+             "（条件は、数値を見る前にコミットして固定）。**",
              "**Finding 4: An independent laboratory, with the rules committed before the data were read.**")
     first = L(
-        f"1 つの研究室（{LAB_CITE[0]}）が測った鋳造ままの高融点合金 {n} 組成を、再学習していない硬さモデルで予測した："
-        f"MAE {num(main['mae'])} {unit}（95% 区間 {interval_text(main.get('mae_ci'))}、組成グループ CV は "
-        f"{num(refs['cv_mae'])} {unit}）。",
+        f"1 つの研究室（{LAB_CITE[0]}）が測った鋳造ままの高融点合金 {n} 組成を、再学習していない硬さモデルで予測した。"
+        f"MAE は {num(main['mae'])} {unit}（95% 信頼区間 {interval_text(main.get('mae_ci'))}）で、組成グループ CV は "
+        f"{num(refs['cv_mae'])} {unit} だった。",
         f"{n} as-cast refractory alloys from one laboratory ({LAB_CITE[1]}), predicted by the locked hardness model "
         f"without retraining: MAE {num(main['mae'])} {unit} (95% interval {interval_text(main.get('mae_ci'))}; "
         f"composition-grouped CV {num(refs['cv_mae'])} {unit}).")
@@ -216,20 +217,20 @@ def readme_external_finding(results: Results) -> str:
                    f" Against the CV errors: {verdict_text('H1', NOT_EVALUABLE)}.")
     else:
         first += L(f"誤差は{verdict_text('H1', hyp['H1']['verdict'])}。また、{verdict_text('H2', hyp['H2']['verdict'])}"
-                   f"（{num(refs['strict_mae'])} {unit}）。",
+                   f"（{num(refs['strict_mae'])} {unit}。文献も未知の場合の誤差として、事前に見込んだ値）。",
                    f" The error is {verdict_text('H1', hyp['H1']['verdict'])}; it is "
                    f"{verdict_text('H2', hyp['H2']['verdict'])} ({num(refs['strict_mae'])} {unit}).")
     h3 = hyp["H3"]
     if h3["verdict"] == NOT_EVALUABLE or h3["strongest"] is None:
-        second = L(f"最良の単純予測との比較は{verdict_text('H3', NOT_EVALUABLE)}。",
+        second = L(f"最良のベースラインとの比較は{verdict_text('H3', NOT_EVALUABLE)}。",
                    f"Against the strongest trivial prediction: {verdict_text('H3', NOT_EVALUABLE)}.")
     else:
         control = main["controls"][h3["strongest"]]
         zero = tx(VERDICT_TEXTS["H3"]["zero"]) if h3["indistinguishable_from_zero"] else ""
         second = L(
-            f"最良の単純予測（{tx(CONTROL_NAMES[h3['strongest']])}、MAE {num(control['mae'])} {unit}）に対するモデルの"
-            f"改善は {pct(h3['improvement_pct'])}（95% 区間 {gain_interval(h3['improvement_ci'])}）で、判定は"
-            f"「{verdict_text('H3', h3['verdict'], h3['min_effect_pct'])}」{zero}。",
+            f"最良のベースライン（{tx(CONTROL_NAMES[h3['strongest']])}、MAE {num(control['mae'])} {unit}）に対するモデルの"
+            f"改善は {pct(h3['improvement_pct'])}（95% 信頼区間 {gain_interval(h3['improvement_ci'])}）で、判定は"
+            f"「{verdict_text('H3', h3['verdict'], h3['min_effect_pct'])}」{zero}だった（「単純予測」はベースラインのこと）。",
             f"The strongest trivial prediction was {tx(CONTROL_NAMES[h3['strongest']])} (MAE {num(control['mae'])} "
             f"{unit}; model gain {pct(h3['improvement_pct'])}, 95% interval {gain_interval(h3['improvement_ci'])}); "
             f"the model {verdict_text('H3', h3['verdict'], h3['min_effect_pct'])}" + (f" {zero}" if zero else "") + ".")
@@ -239,7 +240,7 @@ def readme_external_finding(results: Results) -> str:
     else:
         below = (L(f"、内部テストの {dec(h4['test_rho'])} より低い", f"; below the internal test's {dec(h4['test_rho'])}")
                  if h4.get("below_internal") else "")
-        third = L(f"{verdict_text('H4', h4['verdict'])}（Spearman ρ {dec(h4['rho'])}、95% 区間 "
+        third = L(f"{verdict_text('H4', h4['verdict'])}（Spearman ρ {dec(h4['rho'])}、95% 信頼区間 "
                   f"{interval_text(h4['interval'], dec)}{below}）。",
                   f"The model {verdict_text('H4', h4['verdict'])} (Spearman ρ {dec(h4['rho'])}, 95% interval "
                   f"{interval_text(h4['interval'], dec)}{below}).")
@@ -249,11 +250,28 @@ def readme_external_finding(results: Results) -> str:
     else:
         groups = h5_groups_text(h5, unit)
         text = verdict_text("H5", h5["verdict"])
-        third += L(f"{text}（{groups}）。", f" {text[0].upper()}{text[1:]} ({groups}).")
+        third += L(f"{text}（{groups}）。{coverage_note_ja(results, record, unit)}",
+                   f" {text[0].upper()}{text[1:]} ({groups}).")
     report = README_REPORT["07_external"]
     links = L(f"[図]({README_EXTERNAL_FIGURE})、[詳細]({report})（英語）。",
               f" [Figure]({README_EXTERNAL_FIGURE}), [details]({report}).")
     return "\n".join([f"- {head} {first}", f"  - {second}", f"  - {third}{links}"])
+
+
+def coverage_note_ja(results: Results, record: Mapping, unit: str) -> str:
+    """Two sentences of the Japanese README after the registered one of H5: what a coverage flag is, and that the
+    comparison takes every new composition (P and S), more than the main set."""
+    sets, coverage = record["sets"], {row["coverage_status"]: row for row in record["descriptive"]["coverage"]}
+    strong = int(results.cfg["evaluation"]["strong_min_flags"])
+    partial = "1 つ" if strong == 2 else f"1〜{strong - 1} つ"
+    added = ""
+    if sets["S"] and "S" not in record["main"]["sets"]:
+        added = f"{'、'.join(record['dictionary_extension']['elements'])} を含む {sets['S']} 組成を加えた "
+    inside, rest = coverage[COVERAGE_STATES[0]], ""
+    if record["hypotheses"]["H5"]["comparison"] == "partial_vs_strong" and inside["n"]:
+        rest = f"（残り {inside['n']} 組成は範囲内で {num(inside['mae'])} {unit}）"
+    return (f"カバレッジ警告とは、入力した合金が学習データの範囲を外れていることを知らせる表示で、外れた項目が {partial}なら Partial、"
+            f"{strong} つ以上なら Strong とする。この比較は、{added}{sum(row['n'] for row in coverage.values())} 組成で行った{rest}。")
 
 
 def h5_groups_text(h5: Mapping, unit: str) -> str:
@@ -273,7 +291,7 @@ def readme_external_limitation(results: Results) -> str:
         return ""
     n = record["sets"]["n_compositions"]
     return L(
-        f"- **外部検証は 1 研究室だけ：** 1 つの研究室（{LAB_CITE[0]}）の鋳造ままの高融点合金 {n} 組成の硬さだけなので、区間は合金の"
+        f"- **外部検証は 1 研究室だけ：** 1 つの研究室（{LAB_CITE[0]}）の鋳造ままの高融点合金 {n} 組成の硬さだけなので、信頼区間は合金の"
         "選び方のばらつきを表し、研究室間の違いは表さない。ファイルは Figshare でライセンスが示されていないので、ここでは取得して"
         "ハッシュで確かめるだけで、再配布しない。",
         f"- **External validation, one laboratory:** {n} as-cast refractory alloys and their hardness only, from one "
