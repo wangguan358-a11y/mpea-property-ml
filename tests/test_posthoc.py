@@ -92,7 +92,7 @@ def test_indicative_limitation_names_both_reasons():
     with readme_language("ja"):
         (ja,) = indicative_limitation(results)
     assert en == "- **`both` is indicative only:** only +19.0% better than the best simple baseline (mean), CV R² 0.29."
-    assert ja == "- **`both` は参考扱い：** 最良の単純予測（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
+    assert ja == "- **`both` は参考扱い：** 最良のベースライン（平均値）に対する改善が +19.0% にとどまり、CV の R² も 0.29 と低い。"
 
 
 def test_indicative_limitation_of_several_tasks_spaces_latin_text():
@@ -104,7 +104,7 @@ def test_indicative_limitation_of_several_tasks_spaces_latin_text():
         (ja,) = indicative_limitation(results)
     assert en == ("- **`weak` and `low_r2` are indicative only:** `weak` only +19.0% better than the best simple "
                   "baseline (mean); `low_r2` CV R² 0.29.")
-    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最良の単純予測（平均値）に対する改善が +19.0% にとどまる。"
+    assert ja == ("- **`weak`、`low_r2` は参考扱い：** `weak` は最良のベースライン（平均値）に対する改善が +19.0% にとどまる。"
                   "`low_r2` は CV の R² が 0.29 と低い。")
 
 
@@ -118,7 +118,7 @@ def test_indicative_limitation_shows_property_names():
         (ja,) = indicative_limitation(results)
     assert en == ("- **Tensile strength (`uts_t`) and elongation (`elong_t`) are indicative only:** tensile strength only "
                   "+19.0% better than the best simple baseline (mean), CV R² 0.29; elongation CV R² 0.29.")
-    assert ja == ("- **引張強さ（`uts_t`）と伸び（`elong_t`）は参考扱い：** 引張強さは最良の単純予測（平均値）に対する改善が "
+    assert ja == ("- **引張強さ（`uts_t`）と伸び（`elong_t`）は参考扱い：** 引張強さは最良のベースライン（平均値）に対する改善が "
                   "+19.0% にとどまり、CV の R² も 0.29 と低い。伸びは CV の R² が 0.29 と低い。")
     assert one == "- **Young's modulus (`e_exp`) is indicative only:** CV R² 0.29."
 
@@ -149,7 +149,7 @@ def test_holdout_limitation_shows_the_property_name():
     assert "test set; for Young's modulus (`e_exp`) the hold-out drew one S5 group of 5 records" in en
     assert en.endswith("so Young's modulus is read from CV only.") and en.count("e_exp") == 1
     assert "テストセットにした。ヤング率（`e_exp`）では 5 件のレコードを持つ S5 の 1 グループが" in ja
-    assert ja.endswith("件しか残らなかったので、ヤング率は CV の結果だけで評価する。") and ja.count("e_exp") == 1
+    assert ja.endswith("件しか残らなかった。そこで、ヤング率は CV の結果だけで評価する。") and ja.count("e_exp") == 1
 
 
 # ---------------------------------------------------------- scaled reference

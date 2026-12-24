@@ -29,7 +29,7 @@ POSTHOC_DATE = "2026-12-05"
 CV_ONLY_ABOVE = 0.40          # largest composition group's share of the test records (Reading rule 2)
 MIN_CV_R2 = 0.3               # CV R² below this reads "indicative" (Reading rule 3)
 READINGS = {"not_shown": ("示さない", "not shown"), "cv_only": ("CV のみ", "CV only"),
-            "indicative": ("参考", "indicative"), "usable": ("実用可", "usable")}
+            "indicative": ("参考", "indicative"), "usable": ("利用可", "usable")}
 SCALED_NAME = ("比で補正した室温の値", "scaled reference")
 
 
@@ -177,15 +177,15 @@ def holdout_limitation(results: Results) -> str:
         for t, b in cv_only:
             label, _ = property_label(t.task_id)
             parts.append(L(
-                f"{label}{latin_gap(label)}では {b['largest']} 件のレコードを持つ {b['system']} の 1 グループがテストセットに入り、"
-                f"{b['n_dev'] + b['n_test']} 件中 {b['n_test']} 件（{share(b['test_share'])}）がテスト（うち "
-                f"{share(b['largest_share'])} がこのグループ）、開発には {b['n_dev']} 件しか残らなかった",
+                f"{label}{latin_gap(label)}では {b['largest']} 件のレコードを持つ {b['system']} の 1 グループがテストセットに入った"
+                f"ため、{b['n_dev'] + b['n_test']} 件中 {b['n_test']} 件（{share(b['test_share'])}）がテストセットになり（うち "
+                f"{share(b['largest_share'])} がこのグループ）、開発データには {b['n_dev']} 件しか残らなかった",
                 f"for {label} the hold-out drew one {b['system']} group of {b['largest']} records into the test set, "
                 f"which then held {b['n_test']} of the {b['n_dev'] + b['n_test']} records ({share(b['test_share'])}; the "
                 f"group fills {share(b['largest_share'])} of them) and left {b['n_dev']} for development"))
-        text = L("、", "; ").join(parts)
+        text = L("。", "; ").join(parts)
         names = L("、", ", ").join(property_label(t.task_id)[1] for t, _ in cv_only)
-        body = L(f"。{text}ので、{names}{latin_gap(names)}は CV の結果だけで評価する",
+        body = L(f"。{text}。そこで、{names}{latin_gap(names)}は CV の結果だけで評価する",
                  f"; {text}, so {names} is read from CV only")
     else:
         body = ""
@@ -206,7 +206,7 @@ def indicative_limitation(results: Results) -> list[str]:
                       f"({control_name(t, r['strongest'])})")
         if r["low_r2"]:
             en.append(f"CV R² {dec(r['cv_r2'])}")
-        weak_ja = f"最良の単純予測（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \
+        weak_ja = f"最良のベースライン（{control_name(t, r['strongest'])}）に対する改善が {pct(r['improvement'])} にとどま" \
             if r["weak"] else ""
         if r["weak"] and r["low_r2"]:
             ja = f"{weak_ja}り、CV の R² も {dec(r['cv_r2'])} と低い"
