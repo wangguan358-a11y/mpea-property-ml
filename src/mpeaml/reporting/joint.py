@@ -4,7 +4,8 @@ block (joint evaluation of two properties; descriptive only, spec_version 2.2).
 Everything is read from runs/joint/joint.json and joint_pairs.csv (written by `python -m mpeaml.joint`);
 nothing here computes a new metric. The wording of the README block (LINK_TEXTS and the sentence in
 readme_joint_limitation) and the limitations were fixed here, in English and Japanese, before the first
-production run of the step. The rules are in docs/design_decisions.md (Joint evaluation (descriptive)).
+production run of the step; the Japanese sentence was reworded on 2026-12-24 to read more easily, with the
+same content (docs/audit.md). The rules are in docs/design_decisions.md (Joint evaluation (descriptive)).
 """
 
 from __future__ import annotations
@@ -131,9 +132,10 @@ def readme_joint_limitation(results: Results) -> str | None:
     product, observed = share(a["share_product"]), share(a["share_observed"])
     v, m = b["n_order_violations"], b["n_records"]
     return L(
-        f"- **物性ごとに別のモデル：** 同じ合金の予測は物性ごとに別々に出している。開発側の {n} 組成では、耐力と伸びの予測誤差{link}"
-        f"（Spearman ρ {rho}）。確率を掛け合わせると両方が中央値以上になる割合は {product} になるが、実測は {observed} だった。"
-        f"耐力の予測が引張強さの予測を上回る、物理的にありえない組は {m} 組中 {v} 組だった（[reports/08_joint.md](reports/08_joint.md)、英語）。",
+        f"- **特性ごとに別のモデル：** 予測は特性ごとに別々のモデルで出しており、特性どうしの関係は考慮していない。耐力と伸びの予測誤差{link}"
+        f"（開発データの {n} 組成で Spearman ρ {rho}）。2 つの予測を独立とみなし、それぞれが中央値以上になる確率を掛け合わせると "
+        f"{product} になるが、実際に両方が中央値以上だったのは {observed} だった。また、耐力の予測値が引張強さの予測値を上回る"
+        f"（物理的にありえない）ケースが、{m} レコード中 {v} 件あった（[reports/08_joint.md](reports/08_joint.md)、英語）。",
         f"- **One model per property:** the predictions for one alloy are made separately. On {n} development "
         f"compositions the errors of yield strength and elongation {link} (Spearman ρ {rho}): multiplying the two "
         f"probabilities puts the chance of both reaching their medians at {product}; {observed} did. In {v} of {m} "

@@ -216,8 +216,9 @@ def readme_external_finding(results: Results) -> str:
         first += L(f" CV の誤差との比較は{verdict_text('H1', NOT_EVALUABLE)}。",
                    f" Against the CV errors: {verdict_text('H1', NOT_EVALUABLE)}.")
     else:
-        first += L(f"誤差は{verdict_text('H1', hyp['H1']['verdict'])}。また、{verdict_text('H2', hyp['H2']['verdict'])}"
-                   f"（{num(refs['strict_mae'])} {unit}。文献も未知の場合の誤差として、事前に見込んだ値）。",
+        first += L(f"事前に決めた判定文では、「{verdict_text('H1', hyp['H1']['verdict'])}」と「"
+                   f"{verdict_text('H2', hyp['H2']['verdict'])}」に当たる（登録した値は、組成も文献も学習データにない場合の誤差として"
+                   f"見込んだ {num(refs['strict_mae'])} {unit}）。",
                    f" The error is {verdict_text('H1', hyp['H1']['verdict'])}; it is "
                    f"{verdict_text('H2', hyp['H2']['verdict'])} ({num(refs['strict_mae'])} {unit}).")
     h3 = hyp["H3"]
@@ -240,7 +241,7 @@ def readme_external_finding(results: Results) -> str:
     else:
         below = (L(f"、内部テストの {dec(h4['test_rho'])} より低い", f"; below the internal test's {dec(h4['test_rho'])}")
                  if h4.get("below_internal") else "")
-        third = L(f"{verdict_text('H4', h4['verdict'])}（Spearman ρ {dec(h4['rho'])}、95% 信頼区間 "
+        third = L(f"順位の判定は「{verdict_text('H4', h4['verdict'])}」だった（Spearman ρ {dec(h4['rho'])}、95% 信頼区間 "
                   f"{interval_text(h4['interval'], dec)}{below}）。",
                   f"The model {verdict_text('H4', h4['verdict'])} (Spearman ρ {dec(h4['rho'])}, 95% interval "
                   f"{interval_text(h4['interval'], dec)}{below}).")
@@ -250,7 +251,7 @@ def readme_external_finding(results: Results) -> str:
     else:
         groups = h5_groups_text(h5, unit)
         text = verdict_text("H5", h5["verdict"])
-        third += L(f"{text}（{groups}）。{coverage_note_ja(results, record, unit)}",
+        third += L(f"カバレッジ警告の判定は「{text}」だった（{groups}）。{coverage_note_ja(results, record, unit)}",
                    f" {text[0].upper()}{text[1:]} ({groups}).")
     report = README_REPORT["07_external"]
     links = L(f"[図]({README_EXTERNAL_FIGURE})、[詳細]({report})（英語）。",
@@ -289,11 +290,17 @@ def readme_external_limitation(results: Results) -> str:
     record = record_of(results)
     if record is None:
         return ""
-    n = record["sets"]["n_compositions"]
+    sets = record["sets"]
+    n = sets["n_compositions"]
+    parts = [f"主な評価対象の {sets['n_main']}"]                 # what the compositions are, for the Japanese text
+    if sets["S"] and "S" not in sets["main"]:
+        parts.append(f"{'、'.join(record['dictionary_extension']['elements'])} を含む {sets['S']}")
+    if sets["K"]:
+        parts.append(f"学習データに既にある {sets['K']}")
     return L(
-        f"- **外部検証は 1 研究室だけ：** 1 つの研究室（{LAB_CITE[0]}）の鋳造ままの高融点合金 {n} 組成の硬さだけなので、信頼区間は合金の"
-        "選び方のばらつきを表し、研究室間の違いは表さない。ファイルは Figshare でライセンスが示されていないので、ここでは取得して"
-        "ハッシュで確かめるだけで、再配布しない。",
+        f"- **外部検証は 1 研究室だけ：** 1 つの研究室（{LAB_CITE[0]}）が測った鋳造ままの高融点合金 {n} 組成（{'、'.join(parts)}）の"
+        "硬さだけなので、信頼区間は合金の選び方のばらつきを表し、研究室間の違いは表さない。ファイルは Figshare でライセンスが示されていない"
+        "ので、ここでは取得してハッシュ値でファイルの同一性を確認するだけで、再配布しない。",
         f"- **External validation, one laboratory:** {n} as-cast refractory alloys and their hardness only, from one "
         f"laboratory ({LAB_CITE[1]}), so the intervals reflect the sampling of alloys, not the spread between "
         "laboratories; the file states no license on Figshare, so it is downloaded and checked by its hash here, not "

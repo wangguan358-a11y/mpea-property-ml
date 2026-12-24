@@ -879,7 +879,10 @@ def test_external_report_figures_summary_section_and_readme_blocks(locked):
     assert "**Finding 4: An independent laboratory, with the rules committed before the data were read.**" in finding
     assert ENGLISH[("H1", hyp["H1"]["verdict"])] in finding and "figures/readme/fig4_external_validation.png" in finding
     assert "reports/07_external.md" in finding and len(finding.strip().split("\n")) == 3
-    assert "**発見 4：" in japanese and JAPANESE[("H1", hyp["H1"]["verdict"])] in japanese
+    assert "**発見 4：" in japanese
+    assert all(f"「{JAPANESE[h, hyp[h]['verdict']]}」" in japanese for h in ("H1", "H2"))     # quoted as registered
+    sets = record["sets"]
+    assert f"{sets['n_compositions']} 組成（主な評価対象の {sets['n_main']}" in japanese
     ratio = record["main"]["mae"] / record["references"]["cv_mae"]
     assert f"誤差が組成グループ CV の {ratio:.1f} 倍になった" in japanese
     limitation = english.split("<!-- external_limitation:start -->")[1].split("<!-- external_limitation:end -->")[0]
